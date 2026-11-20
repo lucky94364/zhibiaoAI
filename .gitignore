@@ -34,3 +34,9 @@ docs/current/progress/*
 !docs/current/progress/S01.md
 !docs/current/progress/development_status.json
 !docs/current/progress/S02.md
+
+# Review this documentation-only multimodal revision and its exact backup.
+!docs/current/progress/V2.1_多模态材料提取修订.md
+!docs/history/
+docs/history/*
+!docs/history/2026-11-20_多模态材料设计修订前/

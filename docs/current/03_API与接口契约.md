@@ -1,6 +1,6 @@
 # API 与接口契约
 
-机器可读文件：`contracts/openapi.json`；数据结构：`contracts/domain.schema.json`。V2.1 目标设计，非集团平台 API，也非当前服务能力清单。已实现只按 progress 与运行时 OpenAPI 判断；新增接口不得由前端假装可用。
+机器可读文件：`contracts/openapi.json`；数据结构：`contracts/domain.schema.json`。业务基线 V2.1，机器契约 2.1.1（2026-11-20 多模态增补），非集团平台 API，也非当前服务能力清单。已实现只按 progress 与运行时 OpenAPI 判断；新增接口不得由前端假装可用。
 
 ## 1. 公共约定
 
@@ -47,11 +47,25 @@
 | POST /projects/{project_id}/decision | 用户明确放弃/归档，保留原因 | S11 |
 | GET/POST /projects/{project_id}/responses | 简单商务响应版本记录；P1，P0 不开放 | S08/S10 后增强 |
 
-上传与补材分开：先上传 pending 新文件，supplements 传这些 file_id 及替换目标。普通首轮文件由解析/提取成功后进入当前集合；pending 上传不直接污染核验快照。
+上传与补材分开：先上传 pending 新文件，supplements 传这些 file_id 及替换目标。普通首轮文件由解析/提取产物达到可发布状态后进入当前集合；pending 上传不直接污染核验快照。可用性结合图像/文字覆盖与未解决项判断（见 02/04），不以 OCR 是否非空作单一门槛，也不抹除原解析失败。
 
 VerifyRequest.requirement_ids 定义整次报告范围；可选 recheck_requirement_ids 是其中需要重新计算的子集，不填时全算。服务端必须扩大遗漏的受影响项。补材内部继承最近核验范围；用户新增范围时明确重新选择，报告不扩大宣称。
 
 字段修订使用 MaterialCorrectionRequest，fact_id 和 source_block_id 必须属于当前材料。用户对照原页填写 transcription_text、规范值及理由；后端创建 method=manual_correction 的新来源块和新材料产物，记录操作人，旧 OCR 与字段不改。返回新材料，相关结果失效并进入重检；人工誊写的来源在界面显式标记。
+
+视觉观察的人工核实也用本接口：source_block_id 可指当前材料的视觉来源块，transcription_text 明确为人工观察/誊写；发布新来源和材料再重检，不用 reviews 将未知结论直接确认成支持。
+
+### 多模态内部契约（2026-11-20）
+
+MultimodalMaterialInput/VisualAsset/MaterialPageManifest 是后端与 AIWorkflowPort 的内部输入类型，不是集团平台已确认协议，也不是客户端可传任意路径/URL 的新接口。原件、页面资产由业务后端选择，适配器取得实际图像并发送。POST material-extractions 仍只接文件 ID、范围和输入版本，调用者不能提交模型观察假充事实。
+
+GET FileDetail 增加可选 visual_assets/page_manifest；现有原件/页面下载 API 沿用，存储路径和临时图像访问令牌不进入响应或日志。Capabilities 增加可选 material_multimodal，表示实际图片输入与模型理解能力；历史 health/项目接口必填结构保持兼容，S05/S12 再探测。
+
+AIMaterialsResponse 增加 visual_observations、processed_asset_ids、unresolved_asset_ids；FactCandidate 增加临时 visual_refs，MaterialCandidate 可附 visual_asset_ids。后端注册正式 visual_observation 来源块后映射到 Fact.source_refs；来源方法可由 SourceRef.source_method 指示。文字 quote 仍须来自原文，视觉 quote 只是观察表述。正式 Fact 不能包含未解析的 observation_key。
+
+视觉区域使用归一化左上坐标，缺区域只定位整页；区域/资产归属检查不代表视觉语义正确。错误增加 AI_IMAGE_INPUT_UNAVAILABLE、VISUAL_REFERENCE_INVALID、AI_INPUT_LIMIT；缺能力、越界/错版视觉引用、超限分别显式失败，不以纯 OCR/截断输入伪装完整多模态执行。
+
+发布的视觉 SourceBlock 用 quality.region 保留资产坐标下的观察区域，并记录 quality.visual_asset_id/producer_job_id；顶层 visual_asset_id 由后端派生。bbox 不用于猜测 OCR 字符框，前端按实际来源方法选择定位方式。
 
 ### V2.1 新接口行为
 

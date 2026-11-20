@@ -6,6 +6,7 @@ OpenAPI meta-schema validation and does not test any business application.
 """
 from pathlib import Path
 from datetime import date, datetime
+from copy import deepcopy
 import hashlib
 import json
 import re
@@ -64,12 +65,19 @@ def validate(value, schema, document):
                 validate(item, schema["items"], document)
     if isinstance(value, str):
         assert len(value) >= schema.get("minLength", 0)
+        if "pattern" in schema:
+            assert re.search(schema["pattern"], value), value
         if schema.get("format") == "date-time":
             assert datetime.fromisoformat(value.replace("Z", "+00:00")).tzinfo is not None
         if schema.get("format") == "date":
             date.fromisoformat(value)
-    if isinstance(value, (int, float)) and not isinstance(value, bool) and "minimum" in schema:
-        assert value >= schema["minimum"]
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema:
+            assert value >= schema["minimum"]
+        if "maximum" in schema:
+            assert value <= schema["maximum"]
+        if "exclusiveMinimum" in schema:
+            assert value > schema["exclusiveMinimum"]
 
 
 refs_checked = 0
@@ -108,6 +116,14 @@ for filename, schema_name in fixtures.items():
 blocks = read_json(CONTRACTS / "fixtures/source_blocks.json")["blocks"]
 for block in blocks:
     validate(block, domain["$defs"]["SourceBlock"], domain)
+multimodal_case = read_json(CONTRACTS / "fixtures/multimodal_material_case.json")
+validate(multimodal_case["input"], domain["$defs"]["MultimodalMaterialInput"], domain)
+validate(multimodal_case["output"], domain["$defs"]["AIMaterialsResponse"], domain)
+for block in multimodal_case["published_blocks"]:
+    validate(block, domain["$defs"]["SourceBlock"], domain)
+for fact in multimodal_case["published_facts"]:
+    validate(fact, domain["$defs"]["Fact"], domain)
+blocks += multimodal_case["published_blocks"]
 lookup = {b["block_id"]: b["text"] for b in blocks}
 quote_count = 0
 
@@ -128,6 +144,68 @@ def check_quotes(value):
 
 for filename in fixtures:
     check_quotes(read_json(CONTRACTS / "fixtures" / filename))
+check_quotes(multimodal_case)
+
+
+def check_multimodal_example(case):
+    """Check this synthetic contract example, not a runtime business validator."""
+    source, output = case["input"], case["output"]
+    assets = {a["asset_id"]: a for a in source["visual_assets"]}
+    assert len(assets) == len(source["visual_assets"])
+    processed, unresolved = output["processed_asset_ids"], output["unresolved_asset_ids"]
+    assert len(set(processed)) == len(processed) and len(set(unresolved)) == len(unresolved)
+    assert not set(processed) & set(unresolved)
+    assert set(processed) | set(unresolved) == set(assets)
+    observations = {o["observation_key"]: o for o in output["visual_observations"]}
+    assert len(observations) == len(output["visual_observations"])
+    for observation in observations.values():
+        assert observation["asset_id"] in assets
+        region = observation["region"]
+        if region is not None:
+            validate(region, domain["$defs"]["NormalizedVisualRegion"], domain)
+            assert region["x"] + region["width"] <= 1
+            assert region["y"] + region["height"] <= 1
+        assert set(observation["ocr_block_ids"]) <= {b["block_id"] for b in source["blocks"] if b["method"] == "ocr"}
+    for material in output["material_candidates"]:
+        assert set(material.get("visual_asset_ids", [])) <= set(assets)
+        for fact in material["facts"]:
+            for pointer in fact.get("visual_refs", []):
+                assert pointer["observation_key"] in observations
+            if fact["normalized_value"] is not None or fact["raw_value"] is not None:
+                assert fact["source_refs"] or fact.get("visual_refs")
+    for page in source["page_manifest"]:
+        if page["asset_id"] is not None:
+            asset = assets[page["asset_id"]]
+            assert all(page[k] == asset[k] for k in ("file_id", "parse_job_id", "page_index"))
+    for block in case["published_blocks"]:
+        asset = assets[block["visual_asset_id"]]
+        assert block["method"] == "visual_observation"
+        assert all(block[k] == asset[k] for k in ("file_id", "parse_job_id", "page_index"))
+        assert block["text"] in {o["observation"] for o in observations.values() if o["asset_id"] == asset["asset_id"]}
+        assert block["quality"]["critical_visual_confirmation_required"] is True
+    for fact in case["published_facts"]:
+        assert "visual_refs" not in fact
+        assert all(r["source_method"] == "visual_observation" for r in fact["source_refs"])
+
+
+check_multimodal_example(multimodal_case)
+negative_examples = []
+bad = deepcopy(multimodal_case)
+bad["output"]["visual_observations"][0]["region"]["width"] = 0.9
+negative_examples.append(bad)
+bad = deepcopy(multimodal_case)
+bad["output"]["visual_observations"][0]["asset_id"] = "AST-not-in-input"
+negative_examples.append(bad)
+bad = deepcopy(multimodal_case)
+bad["output"]["processed_asset_ids"] = []
+negative_examples.append(bad)
+for bad in negative_examples:
+    try:
+        check_multimodal_example(bad)
+    except (AssertionError, KeyError):
+        pass
+    else:
+        raise AssertionError("Invalid multimodal example was accepted")
 
 
 def markdown_targets(content):
@@ -196,6 +274,16 @@ for item in backup_manifest["files"]:
     data = (ROOT / item["backup_path"]).read_bytes()
     assert len(data) == item["bytes"] and hashlib.sha256(data).hexdigest() == item["sha256"], item["original_path"]
 assert status["baseline_version"] == "2.1"
-report = {"date": "2026-11-19", "documentation_validation_passed": True, "original_inventory_entries": len(inventory["files"]), "preserved_content_files_hash_verified": preserved_content_files, "filesystem_metadata_differences": metadata_differences, "revision_backup_files_hash_verified": len(backup_manifest["files"]), "original_content_paths_unchanged_except_backed_up_root_readme": True, "markdown_files_checked": len(markdown_files), "local_links_checked": link_count, "json_code_blocks_parsed": json_blocks, "schema_definitions": len(domain["$defs"]), "local_references_checked": refs_checked, "openapi_operations_structurally_checked": len(operation_ids), "fixture_files_type_checked": len(fixtures) + 1, "fixture_quotes_checked": quote_count, "development_stages": 14, "stage_statuses": {x["id"]: x["status"] for x in status["stages"]}, "application_tests": "not_run_by_this_script: documentation validation only; stage evidence tracked separately", "external_platform_api": "unconfirmed", "validation_scope": "local refs, used-schema-subset fixtures, structural OpenAPI, links and file hashes; not full OpenAPI meta-schema validation or business validation"}
+multimodal_backup = read_json(ROOT / "docs/history/2026-11-20_多模态材料设计修订前/manifest.json")
+for item in multimodal_backup["files"]:
+    data = (ROOT / item["backup_path"]).read_bytes()
+    assert len(data) == item["bytes"] and hashlib.sha256(data).hexdigest() == item["sha256"], item["original_path"]
+backup_status = read_json(ROOT / "docs/history/2026-11-20_多模态材料设计修订前/docs/current/progress/development_status.json")
+stages_unchanged = status["stages"] == backup_status["stages"]
+frontend_demo_unchanged = status["frontend_demo"] == backup_status["frontend_demo"]
+# Application hashes are a point-in-time audit, not a permanent restriction on
+# later authorized implementation. Record differences without overwriting files.
+application_differences = [name for name, sha in multimodal_backup["protected_application_files"].items() if not (ROOT / name).is_file() or hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != sha]
+report = {"date": "2026-11-20", "documentation_validation_passed": True, "contract_version": openapi["info"]["version"], "original_inventory_entries": len(inventory["files"]), "preserved_content_files_hash_verified": preserved_content_files, "filesystem_metadata_differences": metadata_differences, "revision_backup_files_hash_verified": len(backup_manifest["files"]), "multimodal_backup_files_hash_verified": len(multimodal_backup["files"]), "application_files_audited": len(multimodal_backup["protected_application_files"]), "application_differences_since_multimodal_backup": application_differences, "stage_statuses_match_multimodal_backup": stages_unchanged, "frontend_demo_matches_multimodal_backup": frontend_demo_unchanged, "original_content_paths_unchanged_except_backed_up_root_readme": True, "markdown_files_checked": len(markdown_files), "local_links_checked": link_count, "json_code_blocks_parsed": json_blocks, "schema_definitions": len(domain["$defs"]), "local_references_checked": refs_checked, "openapi_operations_structurally_checked": len(operation_ids), "fixture_files_type_checked": len(fixtures) + 2, "fixture_quotes_checked": quote_count, "multimodal_negative_examples_rejected": len(negative_examples), "development_stages": 14, "stage_statuses": {x["id"]: x["status"] for x in status["stages"]}, "application_tests": "not_run_by_this_script: documentation validation only; stage evidence tracked separately", "external_platform_api": "unconfirmed", "real_image_provider": "not_probed", "validation_scope": "local refs, used-schema-subset fixtures including synthetic visual mapping, structural OpenAPI, links and file hashes; not full OpenAPI meta-schema validation or business/visual ability validation"}
 (CURRENT / "validation_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 print(json.dumps(report, ensure_ascii=False))

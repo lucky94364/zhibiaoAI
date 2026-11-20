@@ -1,0 +1,257 @@
+{
+  "date": "2026-11-20",
+  "purpose": "WF02图像、OCR和业务规则联合理解设计修订前备份",
+  "files": [
+    {
+      "original_path": "AGENTS.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/AGENTS.md",
+      "bytes": 2628,
+      "sha256": "ef92c81674e9502ff20d7760ecc184b34ed4f2fa6697975463d362360e4463c1"
+    },
+    {
+      "original_path": "README.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/README.md",
+      "bytes": 2707,
+      "sha256": "0716caefa6296720f129c79adc19ed44b99e9a17e4dca5aa3a77c9d9200934eb"
+    },
+    {
+      "original_path": "docs/README.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/README.md",
+      "bytes": 2484,
+      "sha256": "762f9f3666b26b3b549b817c53118f45b5855a32d8bcecfd233e96141394c630"
+    },
+    {
+      "original_path": "docs/current/00_开发总纲与范围.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/00_开发总纲与范围.md",
+      "bytes": 8122,
+      "sha256": "7c62814873d0b9602a14f23d4cd77e38b668c52f9bda27a1b13106bbc59a6496"
+    },
+    {
+      "original_path": "docs/current/01_系统架构与目录规范.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/01_系统架构与目录规范.md",
+      "bytes": 6835,
+      "sha256": "3efdf8502c6ca3f78e6232ca458d8d28273ff90c470b671c475dbbb67822defb"
+    },
+    {
+      "original_path": "docs/current/02_数据模型与状态机.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/02_数据模型与状态机.md",
+      "bytes": 18032,
+      "sha256": "ffb7836cd82f079fecfefe3f03ac67bdd5f5697c28828774a744b5f36e9506fd"
+    },
+    {
+      "original_path": "docs/current/03_API与接口契约.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/03_API与接口契约.md",
+      "bytes": 8614,
+      "sha256": "a8c5a73a3c58cef46375eeba5343e2028c914de35c1d937298a55d465fd0622b"
+    },
+    {
+      "original_path": "docs/current/04_文件解析与OCR开发说明.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/04_文件解析与OCR开发说明.md",
+      "bytes": 7387,
+      "sha256": "1738fa72a288f92aee61f2469f0de00deadbb8949f31ca206b2e3f4ed7600ae6"
+    },
+    {
+      "original_path": "docs/current/05_AI工作流与适配开发说明.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/05_AI工作流与适配开发说明.md",
+      "bytes": 7398,
+      "sha256": "cfc99803f520c4f468b9076575b6cdcdb43e4952e461eba80e3e95772295bd3b"
+    },
+    {
+      "original_path": "docs/current/06_前端工作台开发说明.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/06_前端工作台开发说明.md",
+      "bytes": 6135,
+      "sha256": "3869f684c637e47ba76ba3eb54d386b56834a93e15ce9c4424690c7169447b26"
+    },
+    {
+      "original_path": "docs/current/07_AI分步开发与执行提示.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/07_AI分步开发与执行提示.md",
+      "bytes": 15805,
+      "sha256": "8aab106b129cff8e34c3b18c78a9ff81e70f1304b36bf55b40b2a1dca00e0dda"
+    },
+    {
+      "original_path": "docs/current/08_测试验收与演示说明.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/08_测试验收与演示说明.md",
+      "bytes": 11126,
+      "sha256": "7061f6998e5c428bf68ea2bac7ea5c7713e8af9ab22cbfceec2b3513e181146d"
+    },
+    {
+      "original_path": "docs/current/09_决策记录与待确认事项.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/09_决策记录与待确认事项.md",
+      "bytes": 4782,
+      "sha256": "a36e73ee190f3e8895daae5c85790bea2a109acb30a80e015f3029e3ec960318"
+    },
+    {
+      "original_path": "docs/current/10_招标要求标注与数据集使用规范.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/10_招标要求标注与数据集使用规范.md",
+      "bytes": 9705,
+      "sha256": "c7d519978435a5a341aaa7c6845eb67ba545ccd0da6ea24f769b1f51d6d2937e"
+    },
+    {
+      "original_path": "docs/current/README.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/README.md",
+      "bytes": 4389,
+      "sha256": "10f156b9366813fbf1499e94af49ac3e758e6a82b7cb2379a0e5a8d54184e5e4"
+    },
+    {
+      "original_path": "docs/current/contracts/README.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/contracts/README.md",
+      "bytes": 2356,
+      "sha256": "24cf8cece07f12081c8c20d2fcf25bd63cb1f612b04b07648f64f9dfb02d23d5"
+    },
+    {
+      "original_path": "docs/current/contracts/domain.schema.json",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/contracts/domain.schema.json",
+      "bytes": 62402,
+      "sha256": "a7c5fb8b8a542c008a5780302f38ef7b012f7e2761c1a0f625f33fde6059db25"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/ai_check_response.json",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/contracts/fixtures/ai_check_response.json",
+      "bytes": 726,
+      "sha256": "ff23c05c1b6802ad2220eb932c9f0ab2095c75c58058a67e91d2bcf373d2679c"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/ai_materials_response.json",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/contracts/fixtures/ai_materials_response.json",
+      "bytes": 837,
+      "sha256": "7bd75b8740daa77f544f930e92b1feca548566b11fe8a27eb0c29b3d480feb10"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/ai_requirements_response.json",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/contracts/fixtures/ai_requirements_response.json",
+      "bytes": 1205,
+      "sha256": "abe1fd50d868f96056529f6fcddf171c51fd64c7e4191c465b97207bfed1d9f8"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/error.json",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/contracts/fixtures/error.json",
+      "bytes": 218,
+      "sha256": "298a68b5f95e505f61b248ab7f7c48fc5ea12a8f7d497bdf722ab01515f0d938"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/material_group_request.json",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/contracts/fixtures/material_group_request.json",
+      "bytes": 286,
+      "sha256": "721c3d3e8e7d7229a26c84da26e9be203c0c9c2c521b37710ccd18e99f9ad3a0"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/project_create.json",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/contracts/fixtures/project_create.json",
+      "bytes": 357,
+      "sha256": "6afec258404167e5657bcbc3b3a3b1128d74f6b1c41c27dc8bfff9d5606f1ac2"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/requirements_export_request.json",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/contracts/fixtures/requirements_export_request.json",
+      "bytes": 111,
+      "sha256": "fba80a499216ffa6a8b3f85bb59b0831c050d8e375cba6b6ea15c25aec13f797"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/response_create_p1.json",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/contracts/fixtures/response_create_p1.json",
+      "bytes": 208,
+      "sha256": "51ac0f41a6d503dff30479f19c01ff186dce52c1b408a2d5fde45d20f97a99cb"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/source_blocks.json",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/contracts/fixtures/source_blocks.json",
+      "bytes": 986,
+      "sha256": "6c7a3a0d6b0177ccac44a67565085f475da41bd2a73a043717b715fd95edd7b0"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/supplement_request.json",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/contracts/fixtures/supplement_request.json",
+      "bytes": 164,
+      "sha256": "7f4423b6ed37b06772ba12939c795a0dc17c5fcac522f6136b70d97476dda609"
+    },
+    {
+      "original_path": "docs/current/contracts/openapi.json",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/contracts/openapi.json",
+      "bytes": 116711,
+      "sha256": "523a9de5930bf61fd1b5c95fc538da888c9ed23f0cfa49623be841c625ad5f66"
+    },
+    {
+      "original_path": "docs/current/design_source/build_contracts.py",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/design_source/build_contracts.py",
+      "bytes": 27320,
+      "sha256": "de3d24b1aebb3ce1e729bfd1a092610879bbb91b30de3ad19dc255b6de2783c1"
+    },
+    {
+      "original_path": "docs/current/design_source/validate_documentation.py",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/design_source/validate_documentation.py",
+      "bytes": 9695,
+      "sha256": "83b60a9fe07564f02be776b2fe6ffc68efe0669943ab5bef524cc7b0849a3caf"
+    },
+    {
+      "original_path": "docs/current/progress/README.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/progress/README.md",
+      "bytes": 675,
+      "sha256": "d214b78c0c26cf57bf545ddcd4a0b302314cb635aa9b14d152d60897e019753c"
+    },
+    {
+      "original_path": "docs/current/progress/development_status.json",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/progress/development_status.json",
+      "bytes": 2966,
+      "sha256": "0e6ab93689d40b602927aaa921fcaa9269e882a8629ec82933888b4d6df4a352"
+    },
+    {
+      "original_path": "docs/current/validation_report.json",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/current/validation_report.json",
+      "bytes": 1343,
+      "sha256": "5d7d60475a7d84dc6084c98172143b3fcec61b6f37fce213f2ad5f3b45e17cea"
+    },
+    {
+      "original_path": "docs/history/README.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/history/README.md",
+      "bytes": 782,
+      "sha256": "0ee565d44be19385a998b15cd3e6637214e80f30eb1aa499d8fd4ab0c006f6e1"
+    },
+    {
+      "original_path": "docs/文档版本与来源索引.md",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/docs/文档版本与来源索引.md",
+      "bytes": 3225,
+      "sha256": "43306674218a5103f407d7dc9e7e668343c09315621a1623b5856a3a32042f6c"
+    },
+    {
+      "original_path": ".gitignore",
+      "backup_path": "docs/history/2026-11-20_多模态材料设计修订前/gitignore.before",
+      "bytes": 595,
+      "sha256": "82f796c8d006a8d38fb6d284dfc6f183e6dc2d8c3eb193cf2e66a22223d2b321"
+    }
+  ],
+  "protected_application_files": {
+    "frontend/src/main.tsx": "1dc4da4d63c25fb92dbdd0aad5fa856b4c5084d2009143153b369b7bbb9f8e83",
+    "frontend/src/vite-env.d.ts": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5",
+    "frontend/src/app/App.tsx": "322e6c075b8bcfe666c71631b2ec6e4cf4b26f05b857c62ae54b95d43f0c227e",
+    "frontend/src/app/ServiceApp.tsx": "a854b0d2cf12bdcb8725dbed38506c6dea8ebee3764d2a30323e29319afae236",
+    "frontend/src/features/demo/data.ts": "7a289d73d7c803d9f8ac8574d0306ae0db42c675a6a20b7f2c481ba831d82c91",
+    "frontend/src/features/demo/demo.css": "303f9e452f32b5030d87607d91058c74e0ee45532bfb112f5aa36bc7e8c9c880",
+    "frontend/src/features/demo/TenderViewer.tsx": "7d1bb67844efbcf430956f4d25b489b7118416c695bba5307374da8ba40dcfc2",
+    "frontend/src/features/demo/Demo.tsx": "76bceb57e99b549c237c2a53602e55d36c31d74a2e4803c9432ddfcd2965a176",
+    "frontend/src/features/demo/viewer.css": "7c2c40abc1aa137cf6d438e97fd19e1cef52301082622dc395a74766eef6cfe8",
+    "frontend/src/api/client.ts": "c5f00d2196c8ddb7d5c8f23f295d0092a7f37e20cbd8f708ccd3e48d291c826b",
+    "backend/app/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "backend/app/settings.py": "a5367efee0c1147f1923cee699f0d41eb6b2ee81cb56516177d3d15e9f25ae0a",
+    "backend/app/main.py": "34b52ff966341a030b95337a0f4b7847e667a0894009feddbb9241ef045dd752",
+    "backend/app/tasks/worker.py": "7a6d25047931a937db69aa24df393ae87337c689e7b641dd6f239dc2ae160b18",
+    "backend/app/tasks/store.py": "5cc759d4036f2537f06864f130bee666c57aef0a60dc958328b4a5bae76732b7",
+    "backend/app/tasks/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "backend/app/repositories/database.py": "f23ffe8e9d850f618878795269e23581c206124608065c3d20212c7c6df209f9",
+    "backend/app/repositories/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "backend/app/models/__init__.py": "7c3f3f7549ec007c4b76ea41353989b5d5d7bf34382fd80018bd43e825ad02d4",
+    "backend/app/schemas/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "backend/app/schemas/core.py": "7dbf3c5d2fab8651c7899dd922b178f9a6f04efd315cb2e2554804674431b613",
+    "backend/app/api/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "backend/app/api/core.py": "59f4f91ef5f35bdafb7b0cd762e6d264eb828035d8f9e3f76cf7e58ba5fce7e8",
+    "backend/app/services/idempotency.py": "6b8d0f9dbd9ae87818a883c53a539f3f3dcc96a779be8e5b35388995d41b8a10",
+    "backend/app/services/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "backend/app/services/common.py": "1acbdfeba2e3361adf91b4b812303641a1a898065835d68045df3bb094f55112",
+    "backend/app/services/projects.py": "f74be76ca0c3f8dd8069e0c5316285684abbcca9a66669322e47ac465b0fab4f",
+    "backend/migrations/script.py.mako": "3be30278d513059e62a5855bc2b24b0c7204ef621d9c67997b10369b8bd3b727",
+    "backend/migrations/env.py": "308114d315831564b2e6417b09ac677008506473ca754e8e5af14b1a174bd9bf",
+    "backend/migrations/versions/0001_s02_initial.py": "d717093a39e66072c72045318171472f540b659c99f4f4ea1f9b021fc7f74ef8",
+    "backend/migrations/versions/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "backend/tests/test_s02.py": "a2a08a3f9ef8e00398d4ec098a1b876bd973edbd40af6990ae2d11c0055da2aa",
+    "backend/tests/test_foundation.py": "c694a1a325718ec94eaaa25aadc7d89824c3d90c48aa90dc083c54f7ab171bd9"
+  }
+}

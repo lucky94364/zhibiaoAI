@@ -1,6 +1,6 @@
 {
   "baseline_version": "2.1",
-  "updated_on": "2026-11-19",
+  "updated_on": "2026-11-20",
   "application_implemented": false,
   "document_preparation": "complete",
   "external_workflow_api": "unconfirmed",
@@ -106,5 +106,13 @@
     "status": "designed",
     "evidence_file": "V2.1_需求修订.md",
     "scope": "独立招标要求清单、混放材料标签/归组/重复关系、处理方式区分；P1标注PDF/响应录入保留设计；不改变已有阶段状态"
+  },
+  "material_multimodal_design": {
+    "contract_version": "2.1.1",
+    "status": "designed",
+    "evidence_file": "V2.1_多模态材料提取修订.md",
+    "scope": "WF02实际图像＋OCR/原生文字＋提示词联合理解，视觉来源/逐页覆盖/人工订正及验收契约；未实现新业务，不改变阶段与前端原型状态",
+    "real_image_protocol": "unconfirmed",
+    "real_image_probe": "not_run"
   }
 }

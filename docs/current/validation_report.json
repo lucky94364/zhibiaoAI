@@ -1,21 +1,28 @@
 {
-  "date": "2026-11-19",
+  "date": "2026-11-20",
   "documentation_validation_passed": true,
+  "contract_version": "2.1.1",
   "original_inventory_entries": 74,
   "preserved_content_files_hash_verified": 73,
   "filesystem_metadata_differences": [
     ".DS_Store"
   ],
   "revision_backup_files_hash_verified": 31,
+  "multimodal_backup_files_hash_verified": 36,
+  "application_files_audited": 33,
+  "application_differences_since_multimodal_backup": [],
+  "stage_statuses_match_multimodal_backup": true,
+  "frontend_demo_matches_multimodal_backup": true,
   "original_content_paths_unchanged_except_backed_up_root_readme": true,
-  "markdown_files_checked": 26,
-  "local_links_checked": 52,
+  "markdown_files_checked": 27,
+  "local_links_checked": 62,
   "json_code_blocks_parsed": 5,
-  "schema_definitions": 59,
-  "local_references_checked": 312,
+  "schema_definitions": 66,
+  "local_references_checked": 350,
   "openapi_operations_structurally_checked": 33,
-  "fixture_files_type_checked": 10,
-  "fixture_quotes_checked": 4,
+  "fixture_files_type_checked": 11,
+  "fixture_quotes_checked": 5,
+  "multimodal_negative_examples_rejected": 3,
   "development_stages": 14,
   "stage_statuses": {
     "S01": "verified",
@@ -35,5 +42,6 @@
   },
   "application_tests": "not_run_by_this_script: documentation validation only; stage evidence tracked separately",
   "external_platform_api": "unconfirmed",
-  "validation_scope": "local refs, used-schema-subset fixtures, structural OpenAPI, links and file hashes; not full OpenAPI meta-schema validation or business validation"
+  "real_image_provider": "not_probed",
+  "validation_scope": "local refs, used-schema-subset fixtures including synthetic visual mapping, structural OpenAPI, links and file hashes; not full OpenAPI meta-schema validation or business/visual ability validation"
 }

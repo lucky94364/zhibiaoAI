@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zhb.example.invalid/design/v2/domain.schema.json",
-  "title": "智标AI招标要求与材料核验设计数据类型 V2.1",
+  "title": "智标AI招标要求与材料核验设计数据类型 V2.1（契约2.1.1，多模态增补）",
   "$defs": {
     "Id": {
       "type": "string",
@@ -125,6 +125,15 @@
       ],
       "additionalProperties": false
     },
+    "SourceMethod": {
+      "type": "string",
+      "enum": [
+        "native_text",
+        "ocr",
+        "manual_correction",
+        "visual_observation"
+      ]
+    },
     "SourceRef": {
       "type": "object",
       "properties": {
@@ -134,13 +143,17 @@
         "quote": {
           "type": "string",
           "minLength": 1
+        },
+        "source_method": {
+          "$ref": "#/$defs/SourceMethod"
         }
       },
       "required": [
         "block_id",
         "quote"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "source_method由后端按正式源块派生；视觉观察quote不是OCR逐字原文。"
     },
     "SourceBlock": {
       "type": "object",
@@ -189,12 +202,7 @@
           "type": "string"
         },
         "method": {
-          "type": "string",
-          "enum": [
-            "native_text",
-            "ocr",
-            "manual_correction"
-          ]
+          "$ref": "#/$defs/SourceMethod"
         },
         "bbox": {
           "anyOf": [
@@ -228,6 +236,16 @@
               "type": "null"
             }
           ]
+        },
+        "visual_asset_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -239,6 +257,281 @@
         "method",
         "bbox",
         "quality"
+      ],
+      "additionalProperties": false
+    },
+    "NormalizedVisualRegion": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false,
+      "description": "资产图像左上原点的归一化区域；服务端另验x+width<=1、y+height<=1并按变换回原图。null区域仅支持整页定位。"
+    },
+    "VisualAsset": {
+      "type": "object",
+      "properties": {
+        "asset_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "file_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "parse_job_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "document_artifact_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "page_index": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rotation": {
+          "type": "integer",
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        },
+        "source_transform": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "asset_id",
+        "file_id",
+        "parse_job_id",
+        "document_artifact_id",
+        "page_index",
+        "sha256",
+        "width",
+        "height",
+        "rotation",
+        "source_transform"
+      ],
+      "additionalProperties": false,
+      "description": "不可变受控图像清单，不是图片内容；VisualAssetResolver另按已验证协议实际交付图像。source_transform保存原图/冻结页与旋转裁剪映射；不接收客户端任意URL。"
+    },
+    "MaterialPageManifest": {
+      "type": "object",
+      "properties": {
+        "file_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "parse_job_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "page_index": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "asset_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "image_state": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "failed"
+          ]
+        },
+        "ocr_state": {
+          "type": "string",
+          "enum": [
+            "succeeded",
+            "empty",
+            "failed",
+            "not_configured"
+          ]
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "file_id",
+        "parse_job_id",
+        "page_index",
+        "asset_id",
+        "image_state",
+        "ocr_state",
+        "issues"
+      ],
+      "additionalProperties": false
+    },
+    "MultimodalMaterialInput": {
+      "type": "object",
+      "properties": {
+        "prompt_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "material_types": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "field_definitions": {
+          "type": "object"
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceBlock"
+          }
+        },
+        "visual_assets": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/VisualAsset"
+          }
+        },
+        "page_manifest": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/MaterialPageManifest"
+          }
+        }
+      },
+      "required": [
+        "prompt_version",
+        "material_types",
+        "field_definitions",
+        "blocks",
+        "visual_assets",
+        "page_manifest"
+      ],
+      "additionalProperties": false,
+      "description": "后端内部输入，非集团协议；按prompt_version加载提示词，与实际图像、OCR/原生文本联合交付。逐页含失败清单，资产允许集/版本/交付/处理覆盖仍需服务端校验。"
+    },
+    "VisualObservationCandidate": {
+      "type": "object",
+      "properties": {
+        "observation_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "asset_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NormalizedVisualRegion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "clear",
+            "unclear",
+            "conflicting"
+          ]
+        },
+        "ocr_block_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "observation_key",
+        "asset_id",
+        "region",
+        "observation",
+        "state",
+        "ocr_block_ids",
+        "questions"
+      ],
+      "additionalProperties": false
+    },
+    "VisualObservationPointer": {
+      "type": "object",
+      "properties": {
+        "observation_key": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "observation_key"
       ],
       "additionalProperties": false
     },
@@ -425,6 +718,15 @@
               "annotated_tender"
             ]
           }
+        },
+        "material_multimodal": {
+          "type": "string",
+          "enum": [
+            "available",
+            "unavailable",
+            "not_configured",
+            "unknown"
+          ]
         }
       },
       "required": [
@@ -557,6 +859,18 @@
           "items": {
             "type": "string"
           }
+        },
+        "visual_assets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VisualAsset"
+          }
+        },
+        "page_manifest": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MaterialPageManifest"
+          }
         }
       },
       "required": [
@@ -648,6 +962,12 @@
           "items": {
             "$ref": "#/$defs/SourceRef"
           }
+        },
+        "visual_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VisualObservationPointer"
+          }
         }
       },
       "required": [
@@ -658,7 +978,8 @@
         "extraction_state",
         "source_refs"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "非空事实至少有有效source_refs或visual_refs；后者只关联本响应观察键，后端校验并生成正式源块后改成Fact.source_refs。"
     },
     "Condition": {
       "type": "object",
@@ -1090,6 +1411,12 @@
               "unknown"
             ]
           }
+        },
+        "visual_asset_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -1203,6 +1530,12 @@
               "performance_package",
               "unknown"
             ]
+          }
+        },
+        "visual_asset_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         },
         "material_id": {
@@ -1464,9 +1797,20 @@
       "properties": {
         "member_block_ids": {
           "type": "array",
-          "minItems": 2,
           "items": {
-            "$ref": "#/$defs/Id"
+            "type": "string"
+          }
+        },
+        "member_asset_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "visual_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VisualObservationPointer"
           }
         },
         "relation_kind": {
@@ -1489,12 +1833,12 @@
         }
       },
       "required": [
-        "member_block_ids",
         "relation_kind",
         "reason",
         "source_refs"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "至少两个可解析的独立成员，基于block或asset定位候选；依据为source_refs或visual_refs，跨字段由服务端校验；仅建议，人确认后建组。"
     },
     "MaterialEvidenceRef": {
       "type": "object",
@@ -2751,6 +3095,24 @@
             "type": "string"
           }
         },
+        "visual_observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VisualObservationCandidate"
+          }
+        },
+        "processed_asset_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unresolved_asset_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "group_suggestions": {
           "type": "array",
           "items": {
@@ -2761,7 +3123,10 @@
       "required": [
         "material_candidates",
         "questions",
-        "unclassified_block_ids"
+        "unclassified_block_ids",
+        "visual_observations",
+        "processed_asset_ids",
+        "unresolved_asset_ids"
       ],
       "additionalProperties": false
     },

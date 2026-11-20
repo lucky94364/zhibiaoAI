@@ -1,0 +1,150 @@
+{
+  "note": "完全合成的图像元数据、模型候选与后端映射示例；没有真实图片/调用，零值hash只作占位，不能交付给真实provider或证明视觉能力。主体未知，关键视觉事实未经人工确认，不能支持资格。",
+  "input": {
+    "prompt_version": "wf02-mm-example-v1",
+    "material_types": [
+      "credit_query",
+      "unknown"
+    ],
+    "field_definitions": {
+      "visible_query_result": "仅记录页面明确可见结果；空白/未加载不等于无记录",
+      "entity_name": "仅页面可见主体，缺失为空"
+    },
+    "blocks": [],
+    "visual_assets": [
+      {
+        "asset_id": "AST-synthetic-credit",
+        "file_id": "DOC-synthetic-credit",
+        "parse_job_id": "JOB-synthetic-parse",
+        "document_artifact_id": null,
+        "page_index": 1,
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "width": 1000,
+        "height": 800,
+        "rotation": 0,
+        "source_transform": {
+          "kind": "identity",
+          "coordinate_space": "original_image"
+        }
+      }
+    ],
+    "page_manifest": [
+      {
+        "file_id": "DOC-synthetic-credit",
+        "parse_job_id": "JOB-synthetic-parse",
+        "page_index": 1,
+        "asset_id": "AST-synthetic-credit",
+        "image_state": "ready",
+        "ocr_state": "empty",
+        "issues": [
+          "合成案例假定图像可用但OCR为空，不代表实际读取成功"
+        ]
+      }
+    ]
+  },
+  "output": {
+    "material_candidates": [
+      {
+        "material_type": "credit_query",
+        "title": "合成信用查询截图",
+        "entity_name": null,
+        "person_name": null,
+        "product_model": null,
+        "source_block_ids": [],
+        "visual_asset_ids": [
+          "AST-synthetic-credit"
+        ],
+        "labels": [
+          "credit_query"
+        ],
+        "facts": [
+          {
+            "field_key": "visible_query_result",
+            "raw_value": "暂无记录",
+            "normalized_value": "no_records_displayed",
+            "unit": null,
+            "extraction_state": "clear",
+            "source_refs": [],
+            "visual_refs": [
+              {
+                "observation_key": "obs-local-1"
+              }
+            ]
+          }
+        ],
+        "questions": [
+          "查询主体未显示，不能绑定投标主体；关键无记录结论待人工对照"
+        ]
+      }
+    ],
+    "questions": [
+      "仅页面显示结果，不证明实时信用状态或资格通过"
+    ],
+    "unclassified_block_ids": [],
+    "visual_observations": [
+      {
+        "observation_key": "obs-local-1",
+        "asset_id": "AST-synthetic-credit",
+        "region": {
+          "x": 0.2,
+          "y": 0.4,
+          "width": 0.6,
+          "height": 0.2
+        },
+        "observation": "结果区域显示暂无记录；查询主体未显示。",
+        "state": "clear",
+        "ocr_block_ids": [],
+        "questions": [
+          "主体不可见"
+        ]
+      }
+    ],
+    "processed_asset_ids": [
+      "AST-synthetic-credit"
+    ],
+    "unresolved_asset_ids": []
+  },
+  "published_blocks": [
+    {
+      "block_id": "BLK-synthetic-visual",
+      "file_id": "DOC-synthetic-credit",
+      "parse_job_id": "JOB-synthetic-parse",
+      "page_index": 1,
+      "text": "结果区域显示暂无记录；查询主体未显示。",
+      "method": "visual_observation",
+      "bbox": null,
+      "visual_asset_id": "AST-synthetic-credit",
+      "quality": {
+        "visual_asset_id": "AST-synthetic-credit",
+        "producer_job_id": "JOB-synthetic-extraction",
+        "region": {
+          "x": 0.2,
+          "y": 0.4,
+          "width": 0.6,
+          "height": 0.2
+        },
+        "model": "synthetic_fixture_only",
+        "prompt_version": "wf02-mm-example-v1",
+        "critical_visual_confirmation_required": true,
+        "note": "合成观察来源，非OCR原文或已核实业务事实"
+      }
+    }
+  ],
+  "published_facts": [
+    {
+      "field_key": "visible_query_result",
+      "raw_value": "暂无记录",
+      "normalized_value": "no_records_displayed",
+      "unit": null,
+      "extraction_state": "clear",
+      "source_refs": [
+        {
+          "block_id": "BLK-synthetic-visual",
+          "quote": "结果区域显示暂无记录",
+          "source_method": "visual_observation"
+        }
+      ],
+      "fact_id": "FCT-synthetic-visible-result"
+    }
+  ]
+}

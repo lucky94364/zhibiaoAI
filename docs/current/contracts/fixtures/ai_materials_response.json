@@ -31,5 +31,8 @@
     }
   ],
   "questions": [],
-  "unclassified_block_ids": []
+  "unclassified_block_ids": [],
+  "visual_observations": [],
+  "processed_asset_ids": [],
+  "unresolved_asset_ids": []
 }

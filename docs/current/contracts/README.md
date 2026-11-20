@@ -1,6 +1,6 @@
 # 当前设计契约
 
-V2.1，2026-11-19。目标设计领先于实现；S01/S02 基础已验证，业务阶段仍未启动。
+业务基线 V2.1；机器契约 2.1.1，2026-11-20 多模态增补。目标设计领先于实现；S01/S02 基础已验证，业务阶段仍未启动。
 
 - `domain.schema.json`：JSON Schema 2020-12，API 与 AI 数据类型。
 - `openapi.json`：OpenAPI 3.1 设计，业务地址 /api/v1；不是集团平台接口，也不是已运行服务。
@@ -21,3 +21,13 @@ V2.1，2026-11-19。目标设计领先于实现；S01/S02 基础已验证，业�
 - 追加迁移与快照/导出约束见 02 第 10 节，阶段归属见 07。本次不改应用模型/迁移，不把 schema 生成当成功能完成。
 
 新 fixtures 均为合成结构示例：requirements_export_request（无需核验的要求清单请求）、material_group_request（人工归组请求）、response_create_p1（未来用户声明请求）。它们不证明实际文件分组、签章或模型效果。
+
+## 2.1.1 多模态增补
+
+- 新增 MultimodalMaterialInput、VisualAsset、MaterialPageManifest、VisualObservationCandidate 等内部类型；清单不是图像内容，实际交付由 VisualAssetResolver 和经探针验证的 provider 协议完成，不代表集团平台兼容任何既定协议。
+- FactCandidate.visual_refs 是对象数组（每项 observation_key），只在本响应关联观察。后端验证 asset、版本、区域和唯一键后生成 method=visual_observation 的正式源块，再落成 Fact.source_refs；正式 Fact 不含临时键。source_method 由后端派生，视觉描述不是 OCR 逐字摘录。
+- AIMaterialsResponse 的 visual_observations、processed_asset_ids、unresolved_asset_ids 为必填数组；两份资产去向须互斥、完整覆盖本次输入，含未处理/超限页。区域为归一化左上坐标，null 仅整页定位，服务端另验区域边界和变换。
+- FileDetail.visual_assets/page_manifest、Capabilities.material_multimodal 为可选新增字段；Project/Context/Job 的既有必填结构保持兼容。P0 不新增视觉资产表或 HTTP 路由，来源/任务 JSON 扩展和必要追加迁移在对应开发阶段落实。
+- `ai_materials_response.json` 仍是文字引用的类型兼容示例，其视觉数组为空，不能证明新 WF02 完成。`multimodal_material_case.json` 展示“假定 OCR 空”的合成输入、候选视觉引用和后端映射；**无实际图片、无真实调用**，零值 hash 不可用于真实 provider。关键视觉事实未核实、主体未知，不能据此支持资格。
+
+文档校验增加该合成示例及三类非法引用/区域/漏资产反例；这些检查不是运行时业务实现，也不验证视觉语义。实际图像交付、分类和反例必须按 07/08 在 S12/S13 单独验收。
