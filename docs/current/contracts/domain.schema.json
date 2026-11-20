@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zhb.example.invalid/design/v2/domain.schema.json",
-  "title": "智标AI材料核验设计数据类型 V2",
+  "title": "智标AI招标要求与材料核验设计数据类型 V2.1",
   "$defs": {
     "Id": {
       "type": "string",
@@ -100,6 +100,24 @@
           "items": {
             "type": "string"
           }
+        },
+        "requirement_domains": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "supplier",
+              "commercial",
+              "unknown"
+            ]
+          }
+        },
+        "selection_mode": {
+          "type": "string",
+          "enum": [
+            "human_selected",
+            "section_extraction"
+          ]
         }
       },
       "required": [
@@ -190,6 +208,26 @@
         },
         "quality": {
           "type": "object"
+        },
+        "document_artifact_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "native_anchor": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -375,6 +413,18 @@
             "not_configured",
             "unknown"
           ]
+        },
+        "export_kinds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "requirements_list",
+              "report",
+              "reviewed_bundle",
+              "annotated_tender"
+            ]
+          }
         }
       },
       "required": [
@@ -764,6 +814,29 @@
           "items": {
             "type": "string"
           }
+        },
+        "requirement_domain": {
+          "type": "string",
+          "enum": [
+            "supplier",
+            "commercial",
+            "unknown"
+          ]
+        },
+        "handling_type": {
+          "type": "string",
+          "enum": [
+            "evidence",
+            "response",
+            "future_obligation",
+            "unknown"
+          ]
+        },
+        "proof_forms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -775,7 +848,10 @@
         "logic",
         "phase",
         "source_refs",
-        "ambiguities"
+        "ambiguities",
+        "requirement_domain",
+        "handling_type",
+        "proof_forms"
       ],
       "additionalProperties": false
     },
@@ -836,6 +912,29 @@
             "type": "string"
           }
         },
+        "requirement_domain": {
+          "type": "string",
+          "enum": [
+            "supplier",
+            "commercial",
+            "unknown"
+          ]
+        },
+        "handling_type": {
+          "type": "string",
+          "enum": [
+            "evidence",
+            "response",
+            "future_obligation",
+            "unknown"
+          ]
+        },
+        "proof_forms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "requirement_id": {
           "$ref": "#/$defs/Id"
         },
@@ -865,6 +964,9 @@
         "phase",
         "source_refs",
         "ambiguities",
+        "requirement_domain",
+        "handling_type",
+        "proof_forms",
         "requirement_id",
         "revision",
         "review_state",
@@ -901,6 +1003,15 @@
             "financial_report",
             "performance_contract",
             "product_document",
+            "bank_credit_proof",
+            "tax_payment_proof",
+            "social_security_proof",
+            "credit_query",
+            "performance_acceptance",
+            "invoice",
+            "commitment",
+            "commercial_response",
+            "performance_package",
             "unknown"
           ]
         },
@@ -955,6 +1066,30 @@
           "items": {
             "type": "string"
           }
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "business_license",
+              "qualification_certificate",
+              "personnel_certificate",
+              "financial_report",
+              "performance_contract",
+              "product_document",
+              "bank_credit_proof",
+              "tax_payment_proof",
+              "social_security_proof",
+              "credit_query",
+              "performance_acceptance",
+              "invoice",
+              "commitment",
+              "commercial_response",
+              "performance_package",
+              "unknown"
+            ]
+          }
         }
       },
       "required": [
@@ -965,7 +1100,8 @@
         "product_model",
         "source_block_ids",
         "facts",
-        "questions"
+        "questions",
+        "labels"
       ],
       "additionalProperties": false
     },
@@ -981,6 +1117,15 @@
             "financial_report",
             "performance_contract",
             "product_document",
+            "bank_credit_proof",
+            "tax_payment_proof",
+            "social_security_proof",
+            "credit_query",
+            "performance_acceptance",
+            "invoice",
+            "commitment",
+            "commercial_response",
+            "performance_package",
             "unknown"
           ]
         },
@@ -1036,6 +1181,30 @@
             "type": "string"
           }
         },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "business_license",
+              "qualification_certificate",
+              "personnel_certificate",
+              "financial_report",
+              "performance_contract",
+              "product_document",
+              "bank_credit_proof",
+              "tax_payment_proof",
+              "social_security_proof",
+              "credit_query",
+              "performance_acceptance",
+              "invoice",
+              "commitment",
+              "commercial_response",
+              "performance_package",
+              "unknown"
+            ]
+          }
+        },
         "material_id": {
           "$ref": "#/$defs/Id"
         },
@@ -1046,7 +1215,14 @@
           }
         },
         "extraction_job_id": {
-          "$ref": "#/$defs/Id"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "artifact_state": {
           "type": "string",
@@ -1076,6 +1252,34 @@
               "type": "null"
             }
           ]
+        },
+        "relation_kind": {
+          "type": "string",
+          "enum": [
+            "atomic",
+            "same_document",
+            "evidence_set",
+            "duplicate_views"
+          ]
+        },
+        "group_members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MaterialMember"
+          }
+        },
+        "canonical_member_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "type": "object"
         }
       },
       "required": [
@@ -1087,6 +1291,7 @@
         "source_block_ids",
         "facts",
         "questions",
+        "labels",
         "material_id",
         "file_ids",
         "extraction_job_id",
@@ -1096,9 +1301,210 @@
       ],
       "additionalProperties": false
     },
-    "EvidenceRef": {
+    "MaterialMember": {
       "type": "object",
       "properties": {
+        "material_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "canonical",
+            "supporting",
+            "duplicate_view"
+          ]
+        }
+      },
+      "required": [
+        "material_id",
+        "role"
+      ],
+      "additionalProperties": false
+    },
+    "MaterialClassificationRequest": {
+      "type": "object",
+      "properties": {
+        "expected_input_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "material_type": {
+          "type": "string",
+          "enum": [
+            "business_license",
+            "qualification_certificate",
+            "personnel_certificate",
+            "financial_report",
+            "performance_contract",
+            "product_document",
+            "bank_credit_proof",
+            "tax_payment_proof",
+            "social_security_proof",
+            "credit_query",
+            "performance_acceptance",
+            "invoice",
+            "commitment",
+            "commercial_response",
+            "performance_package",
+            "unknown"
+          ]
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "business_license",
+              "qualification_certificate",
+              "personnel_certificate",
+              "financial_report",
+              "performance_contract",
+              "product_document",
+              "bank_credit_proof",
+              "tax_payment_proof",
+              "social_security_proof",
+              "credit_query",
+              "performance_acceptance",
+              "invoice",
+              "commitment",
+              "commercial_response",
+              "performance_package",
+              "unknown"
+            ]
+          }
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "expected_input_revision",
+        "material_type",
+        "labels",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "MaterialGroupRequest": {
+      "type": "object",
+      "properties": {
+        "expected_input_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "material_type": {
+          "type": "string",
+          "enum": [
+            "business_license",
+            "qualification_certificate",
+            "personnel_certificate",
+            "financial_report",
+            "performance_contract",
+            "product_document",
+            "bank_credit_proof",
+            "tax_payment_proof",
+            "social_security_proof",
+            "credit_query",
+            "performance_acceptance",
+            "invoice",
+            "commitment",
+            "commercial_response",
+            "performance_package",
+            "unknown"
+          ]
+        },
+        "member_material_ids": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "relation_kind": {
+          "type": "string",
+          "enum": [
+            "same_document",
+            "evidence_set",
+            "duplicate_views"
+          ]
+        },
+        "canonical_member_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "expected_input_revision",
+        "title",
+        "material_type",
+        "member_material_ids",
+        "relation_kind",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "MaterialGroupingSuggestion": {
+      "type": "object",
+      "properties": {
+        "member_block_ids": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "relation_kind": {
+          "type": "string",
+          "enum": [
+            "same_document",
+            "evidence_set",
+            "duplicate_views"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          }
+        }
+      },
+      "required": [
+        "member_block_ids",
+        "relation_kind",
+        "reason",
+        "source_refs"
+      ],
+      "additionalProperties": false
+    },
+    "MaterialEvidenceRef": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "material"
+          ]
+        },
         "material_id": {
           "$ref": "#/$defs/Id"
         },
@@ -1120,6 +1526,151 @@
         "quote"
       ],
       "additionalProperties": false
+    },
+    "ResponseCreateRequest": {
+      "type": "object",
+      "properties": {
+        "expected_input_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "requirement_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "requirement_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "expected_response_revision": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "declared_text": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "expected_input_revision",
+        "requirement_id",
+        "requirement_revision",
+        "declared_text"
+      ],
+      "additionalProperties": false
+    },
+    "ResponseRecord": {
+      "type": "object",
+      "properties": {
+        "response_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "project_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "requirement_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "requirement_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "declared_text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_kind": {
+          "type": "string",
+          "enum": [
+            "user_declaration"
+          ]
+        },
+        "actor_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "content_hash": {
+          "type": "string",
+          "minLength": 1
+        },
+        "supersedes_response_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "response_id",
+        "project_id",
+        "revision",
+        "requirement_id",
+        "requirement_revision",
+        "declared_text",
+        "source_kind",
+        "actor_id",
+        "created_at",
+        "content_hash",
+        "supersedes_response_id"
+      ],
+      "additionalProperties": false
+    },
+    "ResponseEvidenceRef": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "response_record"
+          ]
+        },
+        "response_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "response_id",
+        "revision",
+        "quote"
+      ],
+      "additionalProperties": false,
+      "description": "P1 only: 用户声明来源，不证明签章、外部事实或已履约；P0必须拒绝此证据种类。"
+    },
+    "EvidenceRef": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MaterialEvidenceRef"
+        },
+        {
+          "$ref": "#/$defs/ResponseEvidenceRef"
+        }
+      ]
     },
     "ConditionResult": {
       "type": "object",
@@ -1352,7 +1903,8 @@
           "enum": [
             "computed",
             "reused",
-            "pending"
+            "pending",
+            "action_only"
           ]
         },
         "validity": {
@@ -1391,6 +1943,27 @@
               "type": "null"
             }
           ]
+        },
+        "action_state": {
+          "type": "string",
+          "enum": [
+            "awaiting_material",
+            "awaiting_response",
+            "awaiting_clarification",
+            "future_reminder",
+            "ready_for_review",
+            "done"
+          ]
+        },
+        "action_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1401,7 +1974,8 @@
         "validity",
         "review_state",
         "review_record_id",
-        "reuse_reason"
+        "reuse_reason",
+        "action_state"
       ],
       "additionalProperties": false
     },
@@ -1937,8 +2511,10 @@
         "kind": {
           "type": "string",
           "enum": [
+            "requirements_list",
             "report",
-            "reviewed_bundle"
+            "reviewed_bundle",
+            "annotated_tender"
           ]
         },
         "expected_input_revision": {
@@ -1951,6 +2527,13 @@
             "$ref": "#/$defs/Id"
           },
           "minItems": 1
+        },
+        "annotation_policy": {
+          "type": "string",
+          "enum": [
+            "allow_page_index",
+            "require_precise"
+          ]
         }
       },
       "required": [
@@ -1982,8 +2565,10 @@
         "kind": {
           "type": "string",
           "enum": [
+            "requirements_list",
             "report",
-            "reviewed_bundle"
+            "reviewed_bundle",
+            "annotated_tender"
           ]
         },
         "state": {
@@ -2017,6 +2602,18 @@
               "type": "null"
             }
           ]
+        },
+        "source_bindings": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -2153,6 +2750,12 @@
           "items": {
             "type": "string"
           }
+        },
+        "group_suggestions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MaterialGroupingSuggestion"
+          }
         }
       },
       "required": [
@@ -2253,6 +2856,26 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Material"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "items",
+        "total"
+      ],
+      "additionalProperties": false
+    },
+    "ResponseRecordList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResponseRecord"
           }
         },
         "total": {

@@ -35,7 +35,12 @@
           "quote": "有效期须覆盖投标截止日期"
         }
       ],
-      "ambiguities": []
+      "ambiguities": [],
+      "requirement_domain": "supplier",
+      "handling_type": "evidence",
+      "proof_forms": [
+        "负责人证书"
+      ]
     }
   ],
   "questions": [],

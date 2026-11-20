@@ -1,6 +1,6 @@
 {
-  "baseline_version": "2.0",
-  "updated_on": "2026-11-17",
+  "baseline_version": "2.1",
+  "updated_on": "2026-11-19",
   "application_implemented": false,
   "document_preparation": "complete",
   "external_workflow_api": "unconfirmed",
@@ -93,5 +93,18 @@
     }
   ],
   "application_skeleton_implemented": true,
-  "data_task_foundation_implemented": true
+  "data_task_foundation_implemented": true,
+  "frontend_demo": {
+    "status": "implemented_mock",
+    "entry": "/",
+    "evidence_file": "S10.md",
+    "scope": "用户单独授权的前端展示原型；内存模拟，不代表 S03—S11 API 实现或 S10 集成验收",
+    "document_preview": "implemented_mock: 十页模拟排版、要求定位高亮、分页；DOC→PDF仅展示关系，非真实转换"
+  },
+  "requirements_revision": {
+    "version": "2.1",
+    "status": "designed",
+    "evidence_file": "V2.1_需求修订.md",
+    "scope": "独立招标要求清单、混放材料标签/归组/重复关系、处理方式区分；P1标注PDF/响应录入保留设计；不改变已有阶段状态"
+  }
 }

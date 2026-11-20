@@ -1,0 +1,192 @@
+{
+  "date": "2026-11-19",
+  "purpose": "V2.1需求修订前逐字节备份，包含已有用户改动",
+  "files": [
+    {
+      "original_path": "AGENTS.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/AGENTS.md",
+      "bytes": 2024,
+      "sha256": "2c421de6dfbd995a478f9e2a9d365d2e0fbbdfb9c5a5e8e1271e19570451d876"
+    },
+    {
+      "original_path": "README.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/README.md",
+      "bytes": 2250,
+      "sha256": "28ab75105973750db0f72207cfe12c6a1a328f77421c092152112991cca1440b"
+    },
+    {
+      "original_path": "docs/README.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/README.md",
+      "bytes": 2073,
+      "sha256": "6f4609ce01ced733eb65fe17076c39e48b2237d4e6e6cb081be8262bbdbf26fd"
+    },
+    {
+      "original_path": "docs/current/00_开发总纲与范围.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/00_开发总纲与范围.md",
+      "bytes": 4792,
+      "sha256": "8dfea0ed6d8da3a765d052b64819ff75d0d9756f1d8bb90a93bf937502726e5d"
+    },
+    {
+      "original_path": "docs/current/01_系统架构与目录规范.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/01_系统架构与目录规范.md",
+      "bytes": 5765,
+      "sha256": "3297146815896ffc36bb9735867c9e9b337c4c15117d1a3f7c187b063ebcaf4d"
+    },
+    {
+      "original_path": "docs/current/02_数据模型与状态机.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/02_数据模型与状态机.md",
+      "bytes": 10585,
+      "sha256": "ad6911692d8d2b99d280f9c60f4861810d97ae052135b72bd718b3440749cdb3"
+    },
+    {
+      "original_path": "docs/current/03_API与接口契约.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/03_API与接口契约.md",
+      "bytes": 5808,
+      "sha256": "07afcce1d745b483e4e37a5b525b598b2957ed8fb1f48f9a687ce01122a9d1ec"
+    },
+    {
+      "original_path": "docs/current/04_文件解析与OCR开发说明.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/04_文件解析与OCR开发说明.md",
+      "bytes": 4467,
+      "sha256": "5ab485728f77c9509504126b7e467176c281e3571a8e0c596cbff087549942bf"
+    },
+    {
+      "original_path": "docs/current/05_AI工作流与适配开发说明.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/05_AI工作流与适配开发说明.md",
+      "bytes": 5129,
+      "sha256": "ca6fbd5e8a5c66623392639a0a468e625696725b0751bd71b643699414aa1d16"
+    },
+    {
+      "original_path": "docs/current/06_前端工作台开发说明.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/06_前端工作台开发说明.md",
+      "bytes": 4004,
+      "sha256": "7c456c0e61f96f9317f1faa56f943b560074641228a53d448dd04d0c766fa725"
+    },
+    {
+      "original_path": "docs/current/07_AI分步开发与执行提示.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/07_AI分步开发与执行提示.md",
+      "bytes": 11441,
+      "sha256": "dc9174b4efa6d4102a974335df4ffa6b5838d4f95d837df6c0681def7af01482"
+    },
+    {
+      "original_path": "docs/current/08_测试验收与演示说明.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/08_测试验收与演示说明.md",
+      "bytes": 4500,
+      "sha256": "43a911bcbd88f2fad6c167051b6ba37d49f16522f46b5eb5dbc731c438ff16c0"
+    },
+    {
+      "original_path": "docs/current/09_决策记录与待确认事项.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/09_决策记录与待确认事项.md",
+      "bytes": 2367,
+      "sha256": "65430dd9e6db00f4c85c425007ed7293723691cc1e5f16304f0127d26dafb7af"
+    },
+    {
+      "original_path": "docs/current/README.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/README.md",
+      "bytes": 2884,
+      "sha256": "9cf1824152c9e3c199d595f353ff2a4537b6fa872a06fc5dfb6ae6dc1457ec24"
+    },
+    {
+      "original_path": "docs/current/contracts/README.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/contracts/README.md",
+      "bytes": 895,
+      "sha256": "ce1baa3981c8c0a8f100f8518ba4334710e5cd65289f6098a553a41fa43136a8"
+    },
+    {
+      "original_path": "docs/current/contracts/domain.schema.json",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/contracts/domain.schema.json",
+      "bytes": 47638,
+      "sha256": "2b2cd24e415a5f74ba20ab2d4199a6377c55b95490cd1f954cad61e32fc79f6a"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/ai_check_response.json",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/contracts/fixtures/ai_check_response.json",
+      "bytes": 726,
+      "sha256": "ff23c05c1b6802ad2220eb932c9f0ab2095c75c58058a67e91d2bcf373d2679c"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/ai_materials_response.json",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/contracts/fixtures/ai_materials_response.json",
+      "bytes": 778,
+      "sha256": "916a932a9342a893fc1ed860d8f8340d735807c3b90cdbf108c3ab408073756a"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/ai_requirements_response.json",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/contracts/fixtures/ai_requirements_response.json",
+      "bytes": 1072,
+      "sha256": "b98ddec044667cb958e9360afa47fa8fbb11117baf27387477f3bc8f2ccdfd2d"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/error.json",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/contracts/fixtures/error.json",
+      "bytes": 218,
+      "sha256": "298a68b5f95e505f61b248ab7f7c48fc5ea12a8f7d497bdf722ab01515f0d938"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/project_create.json",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/contracts/fixtures/project_create.json",
+      "bytes": 357,
+      "sha256": "6afec258404167e5657bcbc3b3a3b1128d74f6b1c41c27dc8bfff9d5606f1ac2"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/source_blocks.json",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/contracts/fixtures/source_blocks.json",
+      "bytes": 986,
+      "sha256": "6c7a3a0d6b0177ccac44a67565085f475da41bd2a73a043717b715fd95edd7b0"
+    },
+    {
+      "original_path": "docs/current/contracts/fixtures/supplement_request.json",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/contracts/fixtures/supplement_request.json",
+      "bytes": 164,
+      "sha256": "7f4423b6ed37b06772ba12939c795a0dc17c5fcac522f6136b70d97476dda609"
+    },
+    {
+      "original_path": "docs/current/contracts/openapi.json",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/contracts/openapi.json",
+      "bytes": 93621,
+      "sha256": "4331f07ff24eb290882521dde755080442df59d5a6b4a843d040109eaf50573a"
+    },
+    {
+      "original_path": "docs/current/design_source/build_contracts.py",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/design_source/build_contracts.py",
+      "bytes": 21578,
+      "sha256": "f781d32ce69211c24fee1de2cb3200088945741dbdfeec7d90029c4480239173"
+    },
+    {
+      "original_path": "docs/current/design_source/validate_documentation.py",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/design_source/validate_documentation.py",
+      "bytes": 8189,
+      "sha256": "b692c7a6685d3c060e598a0e398f61b2775a967f068387365e8eeceb2ba89789"
+    },
+    {
+      "original_path": "docs/current/progress/README.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/progress/README.md",
+      "bytes": 423,
+      "sha256": "7597f6bb95a4f504b5f89a3470e44e6b3a0b67b3020c66b7ccc3c158ab4eee01"
+    },
+    {
+      "original_path": "docs/current/progress/development_status.json",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/progress/development_status.json",
+      "bytes": 2668,
+      "sha256": "e53f73b7cfa02be98d63a9a8de6e5c65bfeec10e0d32a1660e11e30807e177cb"
+    },
+    {
+      "original_path": "docs/current/validation_report.json",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/current/validation_report.json",
+      "bytes": 721,
+      "sha256": "e42cdffc0b6256cef79f7e0d2d1177743d696361cd191b45d519c89b6ee3d7d7"
+    },
+    {
+      "original_path": "docs/history/README.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/history/README.md",
+      "bytes": 499,
+      "sha256": "365ed38526d5814d56c5323e9df6b378f8f33c8b8250cca9d4022b804e035d05"
+    },
+    {
+      "original_path": "docs/文档版本与来源索引.md",
+      "backup_path": "docs/history/2026-11-19_V2.1修订前/docs/文档版本与来源索引.md",
+      "bytes": 2585,
+      "sha256": "dd68a67fdbdf6332d9013ed521133e88a90d59d2fb99a778b7b60404a911ef5a"
+    }
+  ]
+}

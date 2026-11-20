@@ -24,7 +24,10 @@
           ]
         }
       ],
-      "questions": []
+      "questions": [],
+      "labels": [
+        "personnel_certificate"
+      ]
     }
   ],
   "questions": [],

@@ -1,14 +1,14 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "智标AI材料核验设计 API",
-    "version": "2.0.0",
-    "description": "设计契约，当前尚未实现业务服务；集团平台协议尚未确认。X-Actor-Id仅为本机试验标签。"
+    "title": "智标AI招标要求与材料核验设计 API",
+    "version": "2.1.0",
+    "description": "目标设计含P0/P1，非已实现能力；S01/S02基础已验证，业务处理未实现。集团平台协议尚未确认。X-Actor-Id仅为本机试验标签。"
   },
   "servers": [
     {
       "url": "http://localhost:8000/api/v1",
-      "description": "S01以后约定的开发地址，当前无服务"
+      "description": "开发地址；实际已实现子集以运行时OpenAPI和progress为准"
     }
   ],
   "paths": {
@@ -1038,6 +1038,142 @@
         }
       }
     },
+    "/materials/{material_id}/classification": {
+      "post": {
+        "operationId": "revise_material_classification",
+        "summary": "revise_material_classification",
+        "parameters": [
+          {
+            "name": "material_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-Actor-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "demo-user"
+            },
+            "description": "本机试验操作标签，不是认证"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "设计成功响应；技术成功不等于条件满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Material"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "类型化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialClassificationRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/material-groups": {
+      "post": {
+        "operationId": "create_material_group",
+        "summary": "create_material_group",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-Actor-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "demo-user"
+            },
+            "description": "本机试验操作标签，不是认证"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "设计成功响应；技术成功不等于条件满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Material"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "类型化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialGroupRequest"
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{project_id}/verifications": {
       "post": {
         "operationId": "start_verification",
@@ -1534,6 +1670,115 @@
           }
         }
       }
+    },
+    "/projects/{project_id}/responses": {
+      "get": {
+        "operationId": "list_response_records",
+        "summary": "list_response_records",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "设计成功响应；技术成功不等于条件满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseRecordList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "类型化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-priority": "P1",
+        "description": "后续增强接口，P0不开放；需追加响应表、快照绑定、证据类型校验和界面。"
+      },
+      "post": {
+        "operationId": "create_response_record",
+        "summary": "create_response_record",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-Actor-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "demo-user"
+            },
+            "description": "本机试验操作标签，不是认证"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "设计成功响应；技术成功不等于条件满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseRecord"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "类型化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponseCreateRequest"
+              }
+            }
+          }
+        },
+        "x-priority": "P1",
+        "description": "后续增强接口，P0不开放；需追加响应表、快照绑定、证据类型校验和界面。"
+      }
     }
   },
   "components": {
@@ -1635,6 +1880,24 @@
             "items": {
               "type": "string"
             }
+          },
+          "requirement_domains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "supplier",
+                "commercial",
+                "unknown"
+              ]
+            }
+          },
+          "selection_mode": {
+            "type": "string",
+            "enum": [
+              "human_selected",
+              "section_extraction"
+            ]
           }
         },
         "required": [
@@ -1725,6 +1988,26 @@
           },
           "quality": {
             "type": "object"
+          },
+          "document_artifact_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "native_anchor": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1910,6 +2193,18 @@
               "not_configured",
               "unknown"
             ]
+          },
+          "export_kinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "requirements_list",
+                "report",
+                "reviewed_bundle",
+                "annotated_tender"
+              ]
+            }
           }
         },
         "required": [
@@ -2299,6 +2594,29 @@
             "items": {
               "type": "string"
             }
+          },
+          "requirement_domain": {
+            "type": "string",
+            "enum": [
+              "supplier",
+              "commercial",
+              "unknown"
+            ]
+          },
+          "handling_type": {
+            "type": "string",
+            "enum": [
+              "evidence",
+              "response",
+              "future_obligation",
+              "unknown"
+            ]
+          },
+          "proof_forms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -2310,7 +2628,10 @@
           "logic",
           "phase",
           "source_refs",
-          "ambiguities"
+          "ambiguities",
+          "requirement_domain",
+          "handling_type",
+          "proof_forms"
         ],
         "additionalProperties": false
       },
@@ -2371,6 +2692,29 @@
               "type": "string"
             }
           },
+          "requirement_domain": {
+            "type": "string",
+            "enum": [
+              "supplier",
+              "commercial",
+              "unknown"
+            ]
+          },
+          "handling_type": {
+            "type": "string",
+            "enum": [
+              "evidence",
+              "response",
+              "future_obligation",
+              "unknown"
+            ]
+          },
+          "proof_forms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "requirement_id": {
             "$ref": "#/components/schemas/Id"
           },
@@ -2400,6 +2744,9 @@
           "phase",
           "source_refs",
           "ambiguities",
+          "requirement_domain",
+          "handling_type",
+          "proof_forms",
           "requirement_id",
           "revision",
           "review_state",
@@ -2436,6 +2783,15 @@
               "financial_report",
               "performance_contract",
               "product_document",
+              "bank_credit_proof",
+              "tax_payment_proof",
+              "social_security_proof",
+              "credit_query",
+              "performance_acceptance",
+              "invoice",
+              "commitment",
+              "commercial_response",
+              "performance_package",
               "unknown"
             ]
           },
@@ -2490,6 +2846,30 @@
             "items": {
               "type": "string"
             }
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "business_license",
+                "qualification_certificate",
+                "personnel_certificate",
+                "financial_report",
+                "performance_contract",
+                "product_document",
+                "bank_credit_proof",
+                "tax_payment_proof",
+                "social_security_proof",
+                "credit_query",
+                "performance_acceptance",
+                "invoice",
+                "commitment",
+                "commercial_response",
+                "performance_package",
+                "unknown"
+              ]
+            }
           }
         },
         "required": [
@@ -2500,7 +2880,8 @@
           "product_model",
           "source_block_ids",
           "facts",
-          "questions"
+          "questions",
+          "labels"
         ],
         "additionalProperties": false
       },
@@ -2516,6 +2897,15 @@
               "financial_report",
               "performance_contract",
               "product_document",
+              "bank_credit_proof",
+              "tax_payment_proof",
+              "social_security_proof",
+              "credit_query",
+              "performance_acceptance",
+              "invoice",
+              "commitment",
+              "commercial_response",
+              "performance_package",
               "unknown"
             ]
           },
@@ -2571,6 +2961,30 @@
               "type": "string"
             }
           },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "business_license",
+                "qualification_certificate",
+                "personnel_certificate",
+                "financial_report",
+                "performance_contract",
+                "product_document",
+                "bank_credit_proof",
+                "tax_payment_proof",
+                "social_security_proof",
+                "credit_query",
+                "performance_acceptance",
+                "invoice",
+                "commitment",
+                "commercial_response",
+                "performance_package",
+                "unknown"
+              ]
+            }
+          },
           "material_id": {
             "$ref": "#/components/schemas/Id"
           },
@@ -2581,7 +2995,14 @@
             }
           },
           "extraction_job_id": {
-            "$ref": "#/components/schemas/Id"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "artifact_state": {
             "type": "string",
@@ -2611,6 +3032,34 @@
                 "type": "null"
               }
             ]
+          },
+          "relation_kind": {
+            "type": "string",
+            "enum": [
+              "atomic",
+              "same_document",
+              "evidence_set",
+              "duplicate_views"
+            ]
+          },
+          "group_members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaterialMember"
+            }
+          },
+          "canonical_member_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provenance": {
+            "type": "object"
           }
         },
         "required": [
@@ -2622,6 +3071,7 @@
           "source_block_ids",
           "facts",
           "questions",
+          "labels",
           "material_id",
           "file_ids",
           "extraction_job_id",
@@ -2631,9 +3081,210 @@
         ],
         "additionalProperties": false
       },
-      "EvidenceRef": {
+      "MaterialMember": {
         "type": "object",
         "properties": {
+          "material_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "canonical",
+              "supporting",
+              "duplicate_view"
+            ]
+          }
+        },
+        "required": [
+          "material_id",
+          "role"
+        ],
+        "additionalProperties": false
+      },
+      "MaterialClassificationRequest": {
+        "type": "object",
+        "properties": {
+          "expected_input_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "material_type": {
+            "type": "string",
+            "enum": [
+              "business_license",
+              "qualification_certificate",
+              "personnel_certificate",
+              "financial_report",
+              "performance_contract",
+              "product_document",
+              "bank_credit_proof",
+              "tax_payment_proof",
+              "social_security_proof",
+              "credit_query",
+              "performance_acceptance",
+              "invoice",
+              "commitment",
+              "commercial_response",
+              "performance_package",
+              "unknown"
+            ]
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "business_license",
+                "qualification_certificate",
+                "personnel_certificate",
+                "financial_report",
+                "performance_contract",
+                "product_document",
+                "bank_credit_proof",
+                "tax_payment_proof",
+                "social_security_proof",
+                "credit_query",
+                "performance_acceptance",
+                "invoice",
+                "commitment",
+                "commercial_response",
+                "performance_package",
+                "unknown"
+              ]
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expected_input_revision",
+          "material_type",
+          "labels",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "MaterialGroupRequest": {
+        "type": "object",
+        "properties": {
+          "expected_input_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "material_type": {
+            "type": "string",
+            "enum": [
+              "business_license",
+              "qualification_certificate",
+              "personnel_certificate",
+              "financial_report",
+              "performance_contract",
+              "product_document",
+              "bank_credit_proof",
+              "tax_payment_proof",
+              "social_security_proof",
+              "credit_query",
+              "performance_acceptance",
+              "invoice",
+              "commitment",
+              "commercial_response",
+              "performance_package",
+              "unknown"
+            ]
+          },
+          "member_material_ids": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          "relation_kind": {
+            "type": "string",
+            "enum": [
+              "same_document",
+              "evidence_set",
+              "duplicate_views"
+            ]
+          },
+          "canonical_member_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expected_input_revision",
+          "title",
+          "material_type",
+          "member_material_ids",
+          "relation_kind",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "MaterialGroupingSuggestion": {
+        "type": "object",
+        "properties": {
+          "member_block_ids": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          "relation_kind": {
+            "type": "string",
+            "enum": [
+              "same_document",
+              "evidence_set",
+              "duplicate_views"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_refs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceRef"
+            }
+          }
+        },
+        "required": [
+          "member_block_ids",
+          "relation_kind",
+          "reason",
+          "source_refs"
+        ],
+        "additionalProperties": false
+      },
+      "MaterialEvidenceRef": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "material"
+            ]
+          },
           "material_id": {
             "$ref": "#/components/schemas/Id"
           },
@@ -2655,6 +3306,151 @@
           "quote"
         ],
         "additionalProperties": false
+      },
+      "ResponseCreateRequest": {
+        "type": "object",
+        "properties": {
+          "expected_input_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "requirement_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "requirement_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "expected_response_revision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "declared_text": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expected_input_revision",
+          "requirement_id",
+          "requirement_revision",
+          "declared_text"
+        ],
+        "additionalProperties": false
+      },
+      "ResponseRecord": {
+        "type": "object",
+        "properties": {
+          "response_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "requirement_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "requirement_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "declared_text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "user_declaration"
+            ]
+          },
+          "actor_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "content_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "supersedes_response_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "response_id",
+          "project_id",
+          "revision",
+          "requirement_id",
+          "requirement_revision",
+          "declared_text",
+          "source_kind",
+          "actor_id",
+          "created_at",
+          "content_hash",
+          "supersedes_response_id"
+        ],
+        "additionalProperties": false
+      },
+      "ResponseEvidenceRef": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "response_record"
+            ]
+          },
+          "response_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "response_id",
+          "revision",
+          "quote"
+        ],
+        "additionalProperties": false,
+        "description": "P1 only: 用户声明来源，不证明签章、外部事实或已履约；P0必须拒绝此证据种类。"
+      },
+      "EvidenceRef": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/MaterialEvidenceRef"
+          },
+          {
+            "$ref": "#/components/schemas/ResponseEvidenceRef"
+          }
+        ]
       },
       "ConditionResult": {
         "type": "object",
@@ -2887,7 +3683,8 @@
             "enum": [
               "computed",
               "reused",
-              "pending"
+              "pending",
+              "action_only"
             ]
           },
           "validity": {
@@ -2926,6 +3723,27 @@
                 "type": "null"
               }
             ]
+          },
+          "action_state": {
+            "type": "string",
+            "enum": [
+              "awaiting_material",
+              "awaiting_response",
+              "awaiting_clarification",
+              "future_reminder",
+              "ready_for_review",
+              "done"
+            ]
+          },
+          "action_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2936,7 +3754,8 @@
           "validity",
           "review_state",
           "review_record_id",
-          "reuse_reason"
+          "reuse_reason",
+          "action_state"
         ],
         "additionalProperties": false
       },
@@ -3472,8 +4291,10 @@
           "kind": {
             "type": "string",
             "enum": [
+              "requirements_list",
               "report",
-              "reviewed_bundle"
+              "reviewed_bundle",
+              "annotated_tender"
             ]
           },
           "expected_input_revision": {
@@ -3486,6 +4307,13 @@
               "$ref": "#/components/schemas/Id"
             },
             "minItems": 1
+          },
+          "annotation_policy": {
+            "type": "string",
+            "enum": [
+              "allow_page_index",
+              "require_precise"
+            ]
           }
         },
         "required": [
@@ -3517,8 +4345,10 @@
           "kind": {
             "type": "string",
             "enum": [
+              "requirements_list",
               "report",
-              "reviewed_bundle"
+              "reviewed_bundle",
+              "annotated_tender"
             ]
           },
           "state": {
@@ -3552,6 +4382,18 @@
                 "type": "null"
               }
             ]
+          },
+          "source_bindings": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -3688,6 +4530,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "group_suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaterialGroupingSuggestion"
+            }
           }
         },
         "required": [
@@ -3788,6 +4636,26 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Material"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "ResponseRecordList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseRecord"
             }
           },
           "total": {

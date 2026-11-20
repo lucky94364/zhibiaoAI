@@ -1,0 +1,11 @@
+{
+  "expected_input_revision": 3,
+  "title": "模拟合同连续页",
+  "material_type": "performance_contract",
+  "member_material_ids": [
+    "MAT-page-1",
+    "MAT-page-2"
+  ],
+  "relation_kind": "same_document",
+  "reason": "人工核对为同一合同连续页（合成示例）"
+}

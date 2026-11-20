@@ -1,0 +1,451 @@
+{
+  "date": "2026-11-17",
+  "method": "keep_original_paths; root README backed up before replacement",
+  "original_file_count": 74,
+  "files": [
+    {
+      "path": ".DS_Store",
+      "bytes": 6148,
+      "sha256": "06ea498890439cd38f347744911f8b79e15c569a50e48762f44ad1ce21f74796",
+      "preserved_path": ".DS_Store"
+    },
+    {
+      "path": "README.md",
+      "bytes": 1923,
+      "sha256": "ffb54f7b2427c1ed907016da6a7096b506de66409e9760ab1e11b194fd4e3a47",
+      "preserved_path": "docs/history/README_2026-11-17_整理前.md"
+    },
+    {
+      "path": "docs/competition_officials/poster.jpg",
+      "bytes": 332415,
+      "sha256": "3908b68ebca6d1368d3b62894ee2f9e181b98cb885d407ec183311dbfad3a232",
+      "preserved_path": "docs/competition_officials/poster.jpg"
+    },
+    {
+      "path": "docs/competition_officials/评分依据.jpg",
+      "bytes": 284486,
+      "sha256": "40fde4d739b2a7eba9da93f81c83035dc6b0cf83df20616c7f3dcb4fd27c4cd7",
+      "preserved_path": "docs/competition_officials/评分依据.jpg"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/00_集团平台搭建指南.md",
+      "bytes": 21877,
+      "sha256": "e201b8d4adf5ec34c97431a1f696f8033b629ac8cd99987a76dd2c0d78aa4e9b",
+      "preserved_path": "docs/group_platform_materials_v1/00_集团平台搭建指南.md"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/01_数据与编号约定.md",
+      "bytes": 11239,
+      "sha256": "282fd437b12ef320ce02d432e488cf9326a4c77930a724bf3bca4bb2ec4d989e",
+      "preserved_path": "docs/group_platform_materials_v1/01_数据与编号约定.md"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/02_可复制提示词.md",
+      "bytes": 11210,
+      "sha256": "eb322099d8556f29067ebcc28bae0d92a8723cc0e859730ad4c70f30bf94beb2",
+      "preserved_path": "docs/group_platform_materials_v1/02_可复制提示词.md"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/03_能力探针与验收用例.md",
+      "bytes": 7523,
+      "sha256": "60574a0a4ec2d09536dac1d0509ae94c94e188a27db9b126aec60ce5d9a8e582",
+      "preserved_path": "docs/group_platform_materials_v1/03_能力探针与验收用例.md"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/04_代码节点接线参考.md",
+      "bytes": 4150,
+      "sha256": "84a8d34bdce6abae706e5b32d7bc07230dab1708b552dabd4ab0e59d14acbfdb",
+      "preserved_path": "docs/group_platform_materials_v1/04_代码节点接线参考.md"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/README.md",
+      "bytes": 1864,
+      "sha256": "7a88b137edd1357cd8a6d9a765cf08dbda32b4546f4201a8efeae25150cdc415",
+      "preserved_path": "docs/group_platform_materials_v1/README.md"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/code_nodes_reference.py",
+      "bytes": 6778,
+      "sha256": "84071a055d82eb481678db22d553ccbfed8db71bdd9cf15593d5e0cbe9705059",
+      "preserved_path": "docs/group_platform_materials_v1/code_nodes_reference.py"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/design_source/build_samples.py",
+      "bytes": 10971,
+      "sha256": "7f3dad0627a764329db66a1eba02aee878ae3c83c986ace51724e392e1f422ca",
+      "preserved_path": "docs/group_platform_materials_v1/design_source/build_samples.py"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/design_source/previews/样本总览.png",
+      "bytes": 227181,
+      "sha256": "824382d4a7d425b25349a86b14b37659baff9a83d488bbb888aa7af39c897925",
+      "preserved_path": "docs/group_platform_materials_v1/design_source/previews/样本总览.png"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/design_source/previews/模拟招标要求.png",
+      "bytes": 195861,
+      "sha256": "b98adb40de7ad31011ecaf0c5f4909eda914819577668d873cace16822396155",
+      "preserved_path": "docs/group_platform_materials_v1/design_source/previews/模拟招标要求.png"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/design_source/previews/模拟负责人证书_过期_扫描版.png",
+      "bytes": 90968,
+      "sha256": "8b22683a54c734efc4a8bd47a025c76d5a806ae46cd219135e0b6ce489545d6a",
+      "preserved_path": "docs/group_platform_materials_v1/design_source/previews/模拟负责人证书_过期_扫描版.png"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/design_source/previews/模拟财务资料_2025_文字版.png",
+      "bytes": 105885,
+      "sha256": "3bc159f8bd7587fb2d452a66366956d96131910b7f18f5f49ff238dc9fc553dc",
+      "preserved_path": "docs/group_platform_materials_v1/design_source/previews/模拟财务资料_2025_文字版.png"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/design_source/previews/过期证书扫描源.png",
+      "bytes": 108121,
+      "sha256": "6201d6f4e6b4cf139ff41bb1adf3f4b8db4525208590140857a3d29241daeb59",
+      "preserved_path": "docs/group_platform_materials_v1/design_source/previews/过期证书扫描源.png"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/samples/context.json",
+      "bytes": 311,
+      "sha256": "b24ab27006273e10f4a4fb90807a202d7802bfa3c405b471e42e0e5254bb586f",
+      "preserved_path": "docs/group_platform_materials_v1/samples/context.json"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/samples/expected_results.json",
+      "bytes": 1874,
+      "sha256": "80c3ded3bcc0ad689e249addc5a022674cde403c0aa24b6b0561d74fa7817cd5",
+      "preserved_path": "docs/group_platform_materials_v1/samples/expected_results.json"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/samples/initial/01_营业执照_模拟.png",
+      "bytes": 96283,
+      "sha256": "8d94fc469c087c23717c18e1800a286b7cc32dbc19eb4c4d1b906cb450f92c23",
+      "preserved_path": "docs/group_platform_materials_v1/samples/initial/01_营业执照_模拟.png"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/samples/manifest.json",
+      "bytes": 1283,
+      "sha256": "868dc501a1029b92e60f8757be5fd8e4ed35554612014794c7752b01877adc80",
+      "preserved_path": "docs/group_platform_materials_v1/samples/manifest.json"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/samples/output/pdf/模拟招标要求.pdf",
+      "bytes": 74714,
+      "sha256": "734badee638b76ab819d158c14f59edd04f7ab303f7bd353d0a53ee1bfe4dda0",
+      "preserved_path": "docs/group_platform_materials_v1/samples/output/pdf/模拟招标要求.pdf"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/samples/output/pdf/模拟负责人证书_过期_扫描版.pdf",
+      "bytes": 92772,
+      "sha256": "2f9c26949122b5daf1f2fd8a0453c9c1b637a73e9072b16d254c2f719e1a1425",
+      "preserved_path": "docs/group_platform_materials_v1/samples/output/pdf/模拟负责人证书_过期_扫描版.pdf"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/samples/output/pdf/模拟财务资料_2025_文字版.pdf",
+      "bytes": 63541,
+      "sha256": "f8284e8c3c461f3fc1c6560ada411a35364ef0f2888048c94771e089b341238e",
+      "preserved_path": "docs/group_platform_materials_v1/samples/output/pdf/模拟财务资料_2025_文字版.pdf"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/samples/supplement/01_负责人证书_有效_模拟.png",
+      "bytes": 115870,
+      "sha256": "bda3709104cd66d2719e3ad0744d95735805273a18ad0016adf5b7dcd9073e98",
+      "preserved_path": "docs/group_platform_materials_v1/samples/supplement/01_负责人证书_有效_模拟.png"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/samples/supplement/02_实施服务合同_模拟.png",
+      "bytes": 120543,
+      "sha256": "325b4d7a901abb502cfa0d6821896c666d41c2a9b989fc0b16ca752bc884b342",
+      "preserved_path": "docs/group_platform_materials_v1/samples/supplement/02_实施服务合同_模拟.png"
+    },
+    {
+      "path": "docs/group_platform_materials_v1/verification.json",
+      "bytes": 1890,
+      "sha256": "78162f2f397dfe7b1a4bc5740e63949151ebcff28aa7ca62167926056ac291d5",
+      "preserved_path": "docs/group_platform_materials_v1/verification.json"
+    },
+    {
+      "path": "docs/project_plan_v1/00_项目执行计划书.md",
+      "bytes": 14564,
+      "sha256": "871e16e8f3ce239eae35f73d3fa046a64038c9ede8350fd730e2c05460f4bc4b",
+      "preserved_path": "docs/project_plan_v1/00_项目执行计划书.md"
+    },
+    {
+      "path": "docs/project_plan_v1/01_MVP需求与验收标准.md",
+      "bytes": 32625,
+      "sha256": "6387b7919b8daed129847db3530cf53a46c2bda4fb31ac9013e4e47e4b1140d3",
+      "preserved_path": "docs/project_plan_v1/01_MVP需求与验收标准.md"
+    },
+    {
+      "path": "docs/project_plan_v1/02_架构数据与接口设计.md",
+      "bytes": 19757,
+      "sha256": "3c791fd88934af1cb7b851a9711b044afbc3d234bd31401e2915ea49889e269e",
+      "preserved_path": "docs/project_plan_v1/02_架构数据与接口设计.md"
+    },
+    {
+      "path": "docs/project_plan_v1/03_八人分工与执行任务.md",
+      "bytes": 22700,
+      "sha256": "c6c08ec2b4761430640c533a3dfb0f511db666d2f5e7f3dad9f43b5d596acd9f",
+      "preserved_path": "docs/project_plan_v1/03_八人分工与执行任务.md"
+    },
+    {
+      "path": "docs/project_plan_v1/04_数据评测与试验方案.md",
+      "bytes": 40430,
+      "sha256": "04ce4eff0a365d0fc8a4b897ff2a9f8e673d4a7dadcdff361d73fe6847f1ed92",
+      "preserved_path": "docs/project_plan_v1/04_数据评测与试验方案.md"
+    },
+    {
+      "path": "docs/project_plan_v1/05_评审决策与工作模板.md",
+      "bytes": 10223,
+      "sha256": "346cb99ee3b861e66376d363fbe89f915a31afda5dc409b60d25577436314567",
+      "preserved_path": "docs/project_plan_v1/05_评审决策与工作模板.md"
+    },
+    {
+      "path": "docs/project_plan_v1/README.md",
+      "bytes": 3883,
+      "sha256": "46b19fdebcc698743d178daa80adae92f812bda6a6279dbe6f16199cbb891b0b",
+      "preserved_path": "docs/project_plan_v1/README.md"
+    },
+    {
+      "path": "docs/project_plan_v1/contracts/domain.schema.json",
+      "bytes": 89155,
+      "sha256": "58bb5a47c55c6f2292bfd6b87a00340077f33c4d0b312d00c5ae16de9858d67e",
+      "preserved_path": "docs/project_plan_v1/contracts/domain.schema.json"
+    },
+    {
+      "path": "docs/project_plan_v1/contracts/example_snapshot.json",
+      "bytes": 6476,
+      "sha256": "d7d8c6412ca6559cd59f76c97707c13eeeb0afdc456494aacbb4a831c6cceb74",
+      "preserved_path": "docs/project_plan_v1/contracts/example_snapshot.json"
+    },
+    {
+      "path": "docs/project_plan_v1/contracts/fictional-tender.txt",
+      "bytes": 66,
+      "sha256": "fff12912919a54bd626d688a2f2d0106660f76b69c4b30fe4657d13aa33c9532",
+      "preserved_path": "docs/project_plan_v1/contracts/fictional-tender.txt"
+    },
+    {
+      "path": "docs/project_plan_v1/contracts/openapi.json",
+      "bytes": 201862,
+      "sha256": "71e1dc4a66c93fa3066c1ffe51ae4c9a609ab2fedc492a31e7813fe0c73064e2",
+      "preserved_path": "docs/project_plan_v1/contracts/openapi.json"
+    },
+    {
+      "path": "docs/project_plan_v1/智标AI项目执行计划书V1.0.docx",
+      "bytes": 156465,
+      "sha256": "1cdaeab6be4f8d1797b09b87fb252f69d6b4a70a4b67f9cda4ce4ad76cddda93",
+      "preserved_path": "docs/project_plan_v1/智标AI项目执行计划书V1.0.docx"
+    },
+    {
+      "path": "docs/ui_workflow_demo/README.md",
+      "bytes": 7315,
+      "sha256": "61e5fff32efc4d1f98409cd7ec5436071489e893839f775e47bd2e2521d916e0",
+      "preserved_path": "docs/ui_workflow_demo/README.md"
+    },
+    {
+      "path": "docs/ui_workflow_demo/app.css",
+      "bytes": 21597,
+      "sha256": "0a26e6ab4143f28565b61a8088f26d7c07a30edf8e126a6e906d92d4ac8189a8",
+      "preserved_path": "docs/ui_workflow_demo/app.css"
+    },
+    {
+      "path": "docs/ui_workflow_demo/app.js",
+      "bytes": 36227,
+      "sha256": "de5a07c48a5b88f9466d1f14b4b7d9c9bc1ef9ef4a24861c6d6f0b14c37c2b07",
+      "preserved_path": "docs/ui_workflow_demo/app.js"
+    },
+    {
+      "path": "docs/ui_workflow_demo/data.js",
+      "bytes": 10886,
+      "sha256": "cfabef43d701196eb52362512317a4fbbfb43a660ba54eb8614f14eff47203ab",
+      "preserved_path": "docs/ui_workflow_demo/data.js"
+    },
+    {
+      "path": "docs/ui_workflow_demo/design-source/build_diagrams.py",
+      "bytes": 37271,
+      "sha256": "a164c9b89de3c24a908b2141434628e1904a93dd413ddbd4dcdfe0c263ba61f9",
+      "preserved_path": "docs/ui_workflow_demo/design-source/build_diagrams.py"
+    },
+    {
+      "path": "docs/ui_workflow_demo/design-source/build_standalone.py",
+      "bytes": 663,
+      "sha256": "eb10a4df5f3a9cd58481491b6dee106571f866137b874180d7f5df944afbf7a9",
+      "preserved_path": "docs/ui_workflow_demo/design-source/build_standalone.py"
+    },
+    {
+      "path": "docs/ui_workflow_demo/design-source/verification.json",
+      "bytes": 493,
+      "sha256": "0e7d0eb01af3dc6337fd16b9a85aeb91fd4dba2c60a2b996f1d59d5d77cb0c16",
+      "preserved_path": "docs/ui_workflow_demo/design-source/verification.json"
+    },
+    {
+      "path": "docs/ui_workflow_demo/design-source/verify_demo.cjs",
+      "bytes": 7057,
+      "sha256": "8b2ac04d42652a8924419e7fda749155966802ef5200822f44d0dea1c397a4cc",
+      "preserved_path": "docs/ui_workflow_demo/design-source/verify_demo.cjs"
+    },
+    {
+      "path": "docs/ui_workflow_demo/diagrams/system-architecture.svg",
+      "bytes": 12484,
+      "sha256": "2b1e8e989d1c33262c760659ac4e5dcf4d3410c700017b2fb34b26a74854de5d",
+      "preserved_path": "docs/ui_workflow_demo/diagrams/system-architecture.svg"
+    },
+    {
+      "path": "docs/ui_workflow_demo/diagrams/wf1-requirements.svg",
+      "bytes": 21552,
+      "sha256": "ef165ac496da90ae9f121323465417ee5546746e7129a39a0350749818c43dc4",
+      "preserved_path": "docs/ui_workflow_demo/diagrams/wf1-requirements.svg"
+    },
+    {
+      "path": "docs/ui_workflow_demo/diagrams/wf2-evidence.svg",
+      "bytes": 22186,
+      "sha256": "1ad7fb52b6e630166026359bf061f7b7d85b74e3e32361a5eecf94c3977cb6b0",
+      "preserved_path": "docs/ui_workflow_demo/diagrams/wf2-evidence.svg"
+    },
+    {
+      "path": "docs/ui_workflow_demo/diagrams/wf3-drafting.svg",
+      "bytes": 19882,
+      "sha256": "4a7ad8e703ad0a9d9bc5ff8312f25f54a4d1355971ecca441de5d8fcbc92a8b8",
+      "preserved_path": "docs/ui_workflow_demo/diagrams/wf3-drafting.svg"
+    },
+    {
+      "path": "docs/ui_workflow_demo/flow-data.js",
+      "bytes": 105888,
+      "sha256": "c0e2d719d018b61da684472ebc78a95ed38d09be1c63066a4961f6b34fc2308c",
+      "preserved_path": "docs/ui_workflow_demo/flow-data.js"
+    },
+    {
+      "path": "docs/ui_workflow_demo/index.html",
+      "bytes": 2624,
+      "sha256": "6fa6e012de888f9895f9a5cf93eb22d3d319607a0b9e63864fc6344bd262fbc7",
+      "preserved_path": "docs/ui_workflow_demo/index.html"
+    },
+    {
+      "path": "docs/ui_workflow_demo/screenshots/01-project-materials.png",
+      "bytes": 235933,
+      "sha256": "280f9e3582bf2eb0212c85fd4f128bd6daf2e490f08396c7e0fdc11638ac13b9",
+      "preserved_path": "docs/ui_workflow_demo/screenshots/01-project-materials.png"
+    },
+    {
+      "path": "docs/ui_workflow_demo/screenshots/02-response-review.png",
+      "bytes": 280769,
+      "sha256": "4ee64fc3441ba3d773fded8efcbc8bc72dab1fab221de2652e62b1484a278843",
+      "preserved_path": "docs/ui_workflow_demo/screenshots/02-response-review.png"
+    },
+    {
+      "path": "docs/ui_workflow_demo/screenshots/03-section-draft.png",
+      "bytes": 235723,
+      "sha256": "45bffd10b4ee9d55a5fec4e0a1db211efe9fc6c119a51631f0a791bbabceb50a",
+      "preserved_path": "docs/ui_workflow_demo/screenshots/03-section-draft.png"
+    },
+    {
+      "path": "docs/ui_workflow_demo/screenshots/04-wf1-studio.png",
+      "bytes": 254157,
+      "sha256": "c06b6268a0c117cc8c8ffdef82add83758744eeda42f9563d213c5b4ee6e5222",
+      "preserved_path": "docs/ui_workflow_demo/screenshots/04-wf1-studio.png"
+    },
+    {
+      "path": "docs/ui_workflow_demo/screenshots/04-wf2-studio.png",
+      "bytes": 264062,
+      "sha256": "a9367d96c97e9b456272c9543a5a0fd1fa642050212e5342625003f5535b3a45",
+      "preserved_path": "docs/ui_workflow_demo/screenshots/04-wf2-studio.png"
+    },
+    {
+      "path": "docs/ui_workflow_demo/screenshots/04-wf3-studio.png",
+      "bytes": 235809,
+      "sha256": "1b2f7afa7b9a326bf6bf490d80b085d8d4bef2c372d2664cdf9dab1e2ee10119",
+      "preserved_path": "docs/ui_workflow_demo/screenshots/04-wf3-studio.png"
+    },
+    {
+      "path": "docs/ui_workflow_demo/screenshots/05-mobile-review.png",
+      "bytes": 210037,
+      "sha256": "daadd0a3991c3309ec3a5e2bd8b288f1f6f6b19fd10ad73781cf212938aff34c",
+      "preserved_path": "docs/ui_workflow_demo/screenshots/05-mobile-review.png"
+    },
+    {
+      "path": "docs/ui_workflow_demo/screenshots/system-architecture.png",
+      "bytes": 315995,
+      "sha256": "a9868267ee5d22ae9dd0f6884615f6d354c2e758478c1c180a710e8ea4362a5e",
+      "preserved_path": "docs/ui_workflow_demo/screenshots/system-architecture.png"
+    },
+    {
+      "path": "docs/ui_workflow_demo/screenshots/wf1-requirements.png",
+      "bytes": 283254,
+      "sha256": "00b4f6cbca8527efc6c0d9ab3d683722613a796b099fde9c84d618e53945891d",
+      "preserved_path": "docs/ui_workflow_demo/screenshots/wf1-requirements.png"
+    },
+    {
+      "path": "docs/ui_workflow_demo/screenshots/wf2-evidence.png",
+      "bytes": 317591,
+      "sha256": "452765736c14448b5f8f8b5a7b436508b8f444f9f29632c1243b5d5d792f99cb",
+      "preserved_path": "docs/ui_workflow_demo/screenshots/wf2-evidence.png"
+    },
+    {
+      "path": "docs/ui_workflow_demo/screenshots/wf3-drafting.png",
+      "bytes": 255869,
+      "sha256": "f6b58722b992e4ceef21a80178a837e2a74cf933867eb940988a79de55c0a1c1",
+      "preserved_path": "docs/ui_workflow_demo/screenshots/wf3-drafting.png"
+    },
+    {
+      "path": "docs/ui_workflow_demo/工作流逐节点说明.md",
+      "bytes": 19040,
+      "sha256": "74ad23263c9cfd3d4e83f4614a02627cf3df5a377413c01d989098aca4814a6b",
+      "preserved_path": "docs/ui_workflow_demo/工作流逐节点说明.md"
+    },
+    {
+      "path": "docs/ui_workflow_demo/智标AI界面与工作流演示.html",
+      "bytes": 177161,
+      "sha256": "aefe5a5a9b298c91878ddf284b72167726642073ede1ebdc7f9c59eb9681631d",
+      "preserved_path": "docs/ui_workflow_demo/智标AI界面与工作流演示.html"
+    },
+    {
+      "path": "docs/【定稿招标文件】智慧产教融合实训共享服务平台及配套应用设施建设项目(2).doc",
+      "bytes": 482304,
+      "sha256": "8ada246fc55dde1e4802cc85e09865df7b6f4323a87e5d59eaf1d6fa66f49fbb",
+      "preserved_path": "docs/【定稿招标文件】智慧产教融合实训共享服务平台及配套应用设施建设项目(2).doc"
+    },
+    {
+      "path": "docs/智标AI参赛分析与方案建议.md",
+      "bytes": 24871,
+      "sha256": "679271bd439f481510f0620b9e1733351033c1b01b8acc6360695ea53a343f93",
+      "preserved_path": "docs/智标AI参赛分析与方案建议.md"
+    },
+    {
+      "path": "docs/智标AI可执行方案文档包V1.0.zip",
+      "bytes": 836997,
+      "sha256": "d411c4dfb29ba3df210fe0c13a7573aed1de2b6eb5f168fb0536e2745c0a15ac",
+      "preserved_path": "docs/智标AI可执行方案文档包V1.0.zip"
+    },
+    {
+      "path": "docs/智标AI界面与工作流设计演示包.zip",
+      "bytes": 2902753,
+      "sha256": "e1eafc85e8db7e6d19e4093ea665ee9cc84dac3193c6a9da2cea2d5ee149fa13",
+      "preserved_path": "docs/智标AI界面与工作流设计演示包.zip"
+    },
+    {
+      "path": "docs/智标AI系统构思与MVP方案_讨论版.md",
+      "bytes": 30512,
+      "sha256": "4a33cf2c658161500175c2893c591a0d8cc13c180774f86803607283a1ce69ab",
+      "preserved_path": "docs/智标AI系统构思与MVP方案_讨论版.md"
+    },
+    {
+      "path": "docs/智标AI集团平台材料核验搭建包V1.zip",
+      "bytes": 1248275,
+      "sha256": "e47c0677337d5a24054de3a1b62a9731041ad06ecac7c8a1f3904af560f68757",
+      "preserved_path": "docs/智标AI集团平台材料核验搭建包V1.zip"
+    },
+    {
+      "path": "docs/材料核验MVP_混合架构实施建议.md",
+      "bytes": 13616,
+      "sha256": "2a24535989c04f1b987e787fbe2dca07e6a4acadb98060e69d95c737b6a158cb",
+      "preserved_path": "docs/材料核验MVP_混合架构实施建议.md"
+    },
+    {
+      "path": "docs/标书撰写工作流程.doc",
+      "bytes": 35328,
+      "sha256": "9d218ab22f63df28284eb0a691a629892f0f2e8e9b1375ab1e642237ed2af4d9",
+      "preserved_path": "docs/标书撰写工作流程.doc"
+    }
+  ]
+}

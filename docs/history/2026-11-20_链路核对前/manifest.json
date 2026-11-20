@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-20",
+  "purpose": "链路核对时统一Word转换器能力字段命名；业务范围及阶段状态不变",
+  "files": [
+    {
+      "original_path": "docs/current/04_文件解析与OCR开发说明.md",
+      "backup_path": "docs/history/2026-11-20_链路核对前/docs/current/04_文件解析与OCR开发说明.md",
+      "bytes": 7341,
+      "sha256": "5003423bfb3f1ead2bbfc8ab422bcffd413f5ebd034e910ea498d3e4c5974f73"
+    },
+    {
+      "original_path": "docs/current/09_决策记录与待确认事项.md",
+      "backup_path": "docs/history/2026-11-20_链路核对前/docs/current/09_决策记录与待确认事项.md",
+      "bytes": 4503,
+      "sha256": "75144f07efefbaeb2d028195a8b1d182bbbf540345efa2fe642cf460a116d9b7"
+    }
+  ]
+}

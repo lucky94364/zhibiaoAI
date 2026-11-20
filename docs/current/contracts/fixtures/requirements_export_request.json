@@ -1,0 +1,7 @@
+{
+  "kind": "requirements_list",
+  "expected_input_revision": 3,
+  "requirement_ids": [
+    "REQ-EXAMPLE"
+  ]
+}

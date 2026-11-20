@@ -102,7 +102,7 @@ for path, methods in openapi["paths"].items():
         if method in {"post", "put", "patch"}:
             assert any(p["name"] == "Idempotency-Key" for p in operation["parameters"])
 
-fixtures = {"project_create.json": "ProjectCreate", "ai_requirements_response.json": "AIRequirementsResponse", "ai_materials_response.json": "AIMaterialsResponse", "ai_check_response.json": "AICheckResponse", "supplement_request.json": "SupplementRequest", "error.json": "Error"}
+fixtures = {"project_create.json": "ProjectCreate", "ai_requirements_response.json": "AIRequirementsResponse", "ai_materials_response.json": "AIMaterialsResponse", "ai_check_response.json": "AICheckResponse", "supplement_request.json": "SupplementRequest", "error.json": "Error", "requirements_export_request.json": "ExportRequest", "material_group_request.json": "MaterialGroupRequest", "response_create_p1.json": "ResponseCreateRequest"}
 for filename, schema_name in fixtures.items():
     validate(read_json(CONTRACTS / "fixtures" / filename), domain["$defs"][schema_name], domain)
 blocks = read_json(CONTRACTS / "fixtures/source_blocks.json")["blocks"]
@@ -170,15 +170,32 @@ for path in markdown_files:
         json_blocks += 1
 
 inventory = read_json(ROOT / "docs/history/文件保留清单_2026-11-17.json")
+metadata_differences = []
+preserved_content_files = 0
 for item in inventory["files"]:
     path = ROOT / item["preserved_path"]
     assert path.is_file(), item["path"]
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == item["sha256"], item["path"]
+    matches = hashlib.sha256(path.read_bytes()).hexdigest() == item["sha256"]
+    if path.name == ".DS_Store":
+        if not matches:
+            metadata_differences.append(item["preserved_path"])
+        continue  # Finder metadata is reported separately, never restored or called content evidence.
+    assert matches, item["path"]
+    preserved_content_files += 1
 status = read_json(CURRENT / "progress/development_status.json")
-assert len(status["stages"]) == 14
-assert all(x["status"] == "not_started" for x in status["stages"]), "Preparation validation only applies before implementation"
+assert [x["id"] for x in status["stages"]] == [f"S{i:02}" for i in range(1, 15)]
+allowed_stage_states = {"not_started", "in_progress", "designed", "implemented_mock", "integrated", "verified", "blocked_external", "partial"}
 for stage in status["stages"]:
+    assert stage["status"] in allowed_stage_states
+    if stage["status"] in {"implemented_mock", "integrated", "verified"}:
+        assert stage.get("evidence_file"), stage["id"]
+        assert (CURRENT / "progress" / stage["evidence_file"]).is_file(), stage["id"]
     assert f'## {stage["id"]} ' in (CURRENT / "07_AI分步开发与执行提示.md").read_text(encoding="utf-8")
-report = {"date": "2026-11-17", "documentation_validation_passed": True, "preserved_original_files": len(inventory["files"]), "original_paths_unchanged_except_backed_up_root_readme": True, "markdown_files_checked": len(markdown_files), "local_links_checked": link_count, "json_code_blocks_parsed": json_blocks, "schema_definitions": len(domain["$defs"]), "local_references_checked": refs_checked, "openapi_operations_structurally_checked": len(operation_ids), "fixture_files_type_checked": len(fixtures) + 1, "fixture_quotes_checked": quote_count, "development_stages": 14, "application_tests": "not_run: application not initialized", "external_platform_api": "unconfirmed", "validation_scope": "local refs, used-schema-subset fixtures, structural OpenAPI, links and file hashes; not full OpenAPI meta-schema validation"}
+backup_manifest = read_json(ROOT / "docs/history/2026-11-19_V2.1修订前/manifest.json")
+for item in backup_manifest["files"]:
+    data = (ROOT / item["backup_path"]).read_bytes()
+    assert len(data) == item["bytes"] and hashlib.sha256(data).hexdigest() == item["sha256"], item["original_path"]
+assert status["baseline_version"] == "2.1"
+report = {"date": "2026-11-19", "documentation_validation_passed": True, "original_inventory_entries": len(inventory["files"]), "preserved_content_files_hash_verified": preserved_content_files, "filesystem_metadata_differences": metadata_differences, "revision_backup_files_hash_verified": len(backup_manifest["files"]), "original_content_paths_unchanged_except_backed_up_root_readme": True, "markdown_files_checked": len(markdown_files), "local_links_checked": link_count, "json_code_blocks_parsed": json_blocks, "schema_definitions": len(domain["$defs"]), "local_references_checked": refs_checked, "openapi_operations_structurally_checked": len(operation_ids), "fixture_files_type_checked": len(fixtures) + 1, "fixture_quotes_checked": quote_count, "development_stages": 14, "stage_statuses": {x["id"]: x["status"] for x in status["stages"]}, "application_tests": "not_run_by_this_script: documentation validation only; stage evidence tracked separately", "external_platform_api": "unconfirmed", "validation_scope": "local refs, used-schema-subset fixtures, structural OpenAPI, links and file hashes; not full OpenAPI meta-schema validation or business validation"}
 (CURRENT / "validation_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 print(json.dumps(report, ensure_ascii=False))
