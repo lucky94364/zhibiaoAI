@@ -1,0 +1,26 @@
+from typing import Literal
+from app.schemas.core import StrictModel
+
+class FileRecord(StrictModel):
+    file_id: str
+    project_id: str
+    logical_file_id: str
+    version_no: int
+    replaces_file_id: str | None
+    source_kind: Literal['tender', 'material']
+    original_name: str
+    relative_path: str
+    sha256: str
+    active_state: Literal['pending', 'active', 'superseded', 'disabled']
+    parse_state: Literal['pending', 'processing', 'succeeded', 'partial', 'failed']
+    page_count: int | None
+    error: dict | None
+
+class FileDetail(StrictModel):
+    file: FileRecord
+    blocks: list[dict]
+    issues: list[str]
+
+class FileRecordList(StrictModel):
+    items: list[FileRecord]
+    total: int

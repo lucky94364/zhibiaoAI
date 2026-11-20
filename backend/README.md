@@ -43,3 +43,13 @@ uv run --frozen python scripts/smoke_s02.py
 项目创建的幂等键全局唯一，PATCH 按项目和操作隔离，任务键按项目隔离。为了保持 11 张业务表，项目内部 operation_records_json 保存幂等结果，不额外增加业务表；当前适合试点规模，后续大规模使用再迁移独立账本。perform_once 支持在同一短事务内保护数据库副作用及幂等结果，不能把文件/网络写入当作数据库事务；相应文件副作用检查点在 S03/S09 实现。
 
 已验证 SQLite；PostgreSQL 驱动与事务测试未运行。JSON 列中的多值来源归属及 review 的多态目标归属需要各后续业务服务校验，不能仅靠外键。当前快照只有表和类型，不生成或发布核验结果。
+
+## S03 原件持久保存
+
+新增 python-multipart 0.0.34，请 uv sync --frozen；没有新增迁移。POST /api/v1/projects/{project_id}/files 使用 multipart file、source_kind=tender/material、可选 relative_path，以及必填 Idempotency-Key。GET 同一路径为项目文件列表。GET /api/v1/files/{id} 为详情，/content 下载原件，/pages/{page_index} 返回 INPUT_NOT_READY。没有 parse API。
+
+相同文件名独立 logical_file_id，版本为1，active_state=pending，不改变输入版本。不支持扩展名保留原件及失败记录并返回422（details.file_id）；支持扩展名也不表示解析成功，深层损坏检测与 DOC 转换在 S04。非法路径或超限请求不保留完整原件。限制文件 ZB_MAX_UPLOAD_MB，multipart 总量另加64KiB，包括 chunked 请求。
+
+对象键由服务端计算。暂存 fsync、硬链接禁止覆盖、目录 fsync 后再提交登记和幂等账本。数据库提交前崩溃留下的对象可由同键同体重试校验复用；下载校验指纹。硬崩溃遗留无登记对象/.upload-* 不自动删除，需运维对照数据库审查；这不是跨文件系统/数据库的原子事务。存储目录应由服务账户独占管理。当前无认证，按全局文件ID查询沿用契约，项目列表隔离不等于生产鉴权。
+
+验证：uv run pytest -q；进程重启验收 uv run python scripts/smoke_s03.py，使用 var/s03-smoke-* 独立库和存储。前端原型未改变。

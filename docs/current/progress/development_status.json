@@ -22,8 +22,9 @@
     {
       "id": "S03",
       "title": "文件上传与持久保存",
-      "status": "not_started",
-      "evidence_file": null
+      "status": "verified",
+      "evidence_file": "S03.md",
+      "scope": "本地原件上传、登记、列表、下载及故障重试；不包含解析或AI"
     },
     {
       "id": "S04",
