@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import pdfplumber
 import pypdfium2 as pdfium
 from PIL import Image, ImageOps
-from app.ocr.tesseract import recognize, orientation, probe
+from app.ocr.provider import recognize, orientation, probe
 from app.parsers.word import convert, native_docx, converter
 from importlib.metadata import version as package_version
 from app.services.common import digest, new_id

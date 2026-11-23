@@ -6,13 +6,13 @@
 
 2026-11-20 确认材料链路采用多模态模型联合“页面图像＋OCR/原生文字＋业务提示词”，分类、字段和视觉观察均保留来源；程序做覆盖与规则检查，歧义交人工。实际图片接口仍待验证，当前是设计，未接入真实多模态能力。
 
-**开发从 [docs/current/README.md](docs/current/README.md) 开始。**采用自写前后端、解析/OCR和持久存储，集团平台承接三条 AI 工作流。工作流外部 API 尚未确认，保留直接内部模型适配。
+**开发从 [docs/current/README.md](docs/current/README.md) 开始。**2026-11-23 决策：三条 AI 工作流在项目代码内编排，通过可替换适配层调用集团私有模型 API；按模型官方协议替换 base_url。不再使用集团 Agent 平台。
 
 ## 当前项目状态
 
-S01—S03 已验证。S04 已实现真实 PDF/PNG 解析、Tesseract OCR、页面来源与合成 DOCX 冻结预览；公开 DOC/实际业务 DOCX 尚未验收，阶段状态 partial。可按 frontend/backend README 启动，证据见 docs/current/progress/S04.md。AI 及完整业务核验未实现，S05—S14 未启动。
+S01—S03 已验证。S04 已实现真实 PDF/PNG 解析、Tesseract OCR、页面来源与合成 DOCX 冻结预览；公开 DOC/实际业务 DOCX 尚未验收，阶段状态 partial。可按 frontend/backend README 启动，证据见 docs/current/progress/S04.md。S05 AI port、mock、校验及官方 Chat Completions 文本客户端已实现，结构反例已验证；真实集团模型/图像和 MinerU 尚未联通。S06—S14 未启动，完整业务闭环未完成。
 
-另有单独授权的前端模拟原型，不代表完整 S10 或后端业务已完成。本次只修订需求文档和目标契约；P1 标注 PDF/响应录入、P2 原生 Word 回写均保留设计，未实现。售前标注与样本使用见 [标注和数据集规范](docs/current/10_招标要求标注与数据集使用规范.md)。
+另有单独授权的前端模拟原型，不代表完整 S10 或后端业务已完成。当前 P0 按阶段实现；P1 标注 PDF/响应录入、P2 原生 Word 回写均保留设计，未实现。售前标注与样本使用见 [标注和数据集规范](docs/current/10_招标要求标注与数据集使用规范.md)。
 
 ```text
 frontend/       React＋TypeScript 工作台
@@ -25,7 +25,7 @@ var/            后续运行数据，不纳入版本库
 
 ## 交给 AI 开发
 
-使用 [分阶段开发模板](docs/current/07_AI分步开发与执行提示.md)，检查代码与进度后从当前未完成阶段执行，当前下一阶段 S03。每阶段需要实际实现、验证并记录进度；mock、真实 OCR 和真实 AI 接入分别验收。
+使用 [分阶段开发模板](docs/current/07_AI分步开发与执行提示.md)，检查代码与进度后从当前未完成阶段执行，S05 收尾记录见 progress/S05.md，S06 仅在授权后执行。每阶段需要实际实现、验证并记录进度；mock、真实 OCR 和真实 AI 接入分别验收。
 
 目录规范见 [架构](docs/current/01_系统架构与目录规范.md)，配置约定见 [.env.example](.env.example)，协作规则见 [AGENTS.md](AGENTS.md)。
 

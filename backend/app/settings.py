@@ -1,6 +1,6 @@
 from pathlib import Path
 from typing import Literal
-from pydantic import SecretStr, field_validator
+from pydantic import SecretStr, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -15,13 +15,28 @@ class Settings(BaseSettings):
     max_upload_mb: int = 50
     task_concurrency: Literal[1] = 1
     ai_provider: Literal["mock", "haier_workflow", "internal_model"] = "mock"
-    ai_timeout_seconds: int = 120
+    ai_timeout_seconds: int = Field(default=120, ge=1, le=600)
+    ai_max_retries: int = Field(default=1, ge=0, le=3)
     workflow_base_url: str = ""
     workflow_api_key: SecretStr = SecretStr("")
     model_base_url: str = ""
     model_api_key: SecretStr = SecretStr("")
     model_name: str = ""
-    ocr_provider: Literal["none", "paddleocr", "tesseract"] = "none"
+    model_protocol: str = "openai_chat"
+    model_json_mode: bool = False
+    model_max_tokens: int = Field(default=1024, ge=1, le=65536)
+    model_enable_thinking: bool | None = None
+    model_reasoning_effort: str = ""
+    wf01_model_id: str = ""
+    wf02_model_id: str = ""
+    wf03_model_id: str = ""
+    ocr_provider: Literal["none", "paddleocr", "tesseract", "mineru"] = "none"
+    mineru_base_url: str = ""
+    mineru_api_key: SecretStr = SecretStr("")
+    mineru_protocol: str = "haier_chat"
+    mineru_model_id: str = ""
+    mineru_timeout_seconds: int = Field(default=120, ge=1, le=600)
+    mineru_max_tokens: int = Field(default=1024, ge=1, le=65536)
     tesseract_bin: str = "tesseract"
     tessdata_dir: Path = PROJECT_ROOT / "var/tools/tessdata"
     word_font_dir: Path = PROJECT_ROOT / "var/tools/fonts"
@@ -30,6 +45,12 @@ class Settings(BaseSettings):
     render_scale: float = 2.0
     libreoffice_bin: str = ""
     demo_actor_id: str = "demo-user"
+
+    @field_validator("task_concurrency", mode="before")
+    @classmethod
+    def single_worker_config(cls, value):
+        # Environment and dotenv values arrive as strings; retain Literal[1].
+        return 1 if isinstance(value, str) and value.strip() == "1" else value
 
     @field_validator("storage_dir", "tessdata_dir", "word_font_dir")
     @classmethod

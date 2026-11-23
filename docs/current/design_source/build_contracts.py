@@ -68,6 +68,7 @@ S["Capabilities"] = obj({"ai_provider": enum("mock", "haier_workflow", "internal
 export_kind = enum("requirements_list", "report", "reviewed_bundle", "annotated_tender")
 S["Capabilities"]["properties"]["export_kinds"] = array(export_kind)
 S["Capabilities"]["properties"]["material_multimodal"] = status
+S["Capabilities"]["properties"]["model_api"] = status
 S["FileRecord"] = obj({"file_id": ref("Id"), "project_id": ref("Id"), "logical_file_id": ref("Id"), "version_no": revision, "replaces_file_id": nullable(ref("Id")), "source_kind": enum("tender", "material"), "original_name": nonempty, "relative_path": text, "sha256": text, "active_state": enum("pending", "active", "superseded", "disabled"), "parse_state": enum("pending", "processing", "succeeded", "partial", "failed"), "page_count": nullable(integer), "error": nullable(json_object)})
 S["FileDetail"] = obj({"file": ref("FileRecord"), "blocks": array(ref("SourceBlock")), "issues": strings})
 S["FileDetail"]["properties"].update({"visual_assets": array(ref("VisualAsset")), "page_manifest": array(ref("MaterialPageManifest"))})

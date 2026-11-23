@@ -1,9 +1,9 @@
 {
   "baseline_version": "2.1",
-  "updated_on": "2026-11-20",
+  "updated_on": "2026-11-23",
   "application_implemented": false,
   "document_preparation": "complete",
-  "external_workflow_api": "unconfirmed",
+  "external_workflow_api": "retired_by_decision_2026-11-23",
   "stages": [
     {
       "id": "S01",
@@ -17,7 +17,9 @@
       "title": "数据、任务与迁移",
       "status": "verified",
       "evidence_file": "S02.md",
-      "scope": "SQLite 数据、迁移、项目接口与任务基础；非完整业务闭环"
+      "scope": "SQLite 数据、迁移、项目接口与任务基础；非完整业务闭环",
+      "last_verified_on": "2026-11-23",
+      "verification": "16项基础测试通过；本机HTTP幂等、版本更新与进程重启读取通过；临时空库迁移至当前head及alembic check通过"
     },
     {
       "id": "S03",
@@ -36,8 +38,11 @@
     {
       "id": "S05",
       "title": "AI接口与校验",
-      "status": "not_started",
-      "evidence_file": null
+      "status": "implemented_mock",
+      "evidence_file": "S05.md",
+      "scope": "三业务port、显式mock、真实PNG字节解析、来源/逻辑/视觉/覆盖校验、官方文本及集团MinerU图像chat客户端；模拟HTTP/结构反例验证，真实模型及OCR尚未验收",
+      "last_verified_on": "2026-11-23",
+      "verification": "S05 64 passed；全量98 passed；临时空库upgrade/current/check最终复核通过；锁文件、文档契约/历史保留校验与diff检查通过；无真实集团网络请求"
     },
     {
       "id": "S06",
@@ -113,8 +118,28 @@
     "contract_version": "2.1.1",
     "status": "designed",
     "evidence_file": "V2.1_多模态材料提取修订.md",
-    "scope": "WF02实际图像＋OCR/原生文字＋提示词联合理解，视觉来源/逐页覆盖/人工订正及验收契约；未实现新业务，不改变阶段与前端原型状态",
-    "real_image_protocol": "unconfirmed",
+    "scope": "2.1.1契约；S05受控图像解析与视觉结构校验已验证，mock交付真实PNG字节；真实模型图像理解和业务闭环未验收",
+    "real_image_protocol": "official_protocol_selected_private_capability_unverified",
     "real_image_probe": "not_run"
+  },
+  "model_integration": {
+    "decision_on": "2026-11-23",
+    "orchestration": "local_code",
+    "provider": "internal_model",
+    "protocol": "official_openai_chat",
+    "protocol_implementation": "implemented_mock_transport_verified",
+    "candidate_names": [
+      "DeepSeek-V4.1-Flash",
+      "Qwen3.8-27B"
+    ],
+    "private_text_probe": "not_run",
+    "private_image_probe": "not_run",
+    "ocr_candidate": "MinerU2.5-Pro",
+    "mineru_adapter": "image_chat_client_mock_transport_verified_parser_unavailable",
+    "evidence_file": "S05.md",
+    "provided_text_model_id": "DeepSeek-V4-Flash",
+    "provided_ocr_model_id": "mineru2_5",
+    "provided_base_url": "https://modelapi-test.haier.net/model/v1",
+    "mineru_protocol": "group_supplied_chat_completions"
   }
 }

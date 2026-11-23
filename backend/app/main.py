@@ -19,7 +19,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.engine import make_url
 
 from app.settings import Settings
-from app.ocr.tesseract import probe as ocr_probe
+from app.ocr.provider import probe as ocr_probe
 from app.parsers.word import converter
 
 CapabilityState = Literal["available", "unavailable", "not_configured", "unknown"]
@@ -40,6 +40,8 @@ class Capabilities(BaseModel):
     storage: CapabilityState
     database: CapabilityState
     workflow_api: CapabilityState = "unavailable"
+    model_api: CapabilityState = "unavailable"
+    material_multimodal: CapabilityState = "unavailable"
 
 def probe_storage(settings: Settings) -> CapabilityState:
     try:

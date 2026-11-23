@@ -6,6 +6,20 @@ from app.main import create_app
 from app.settings import PROJECT_ROOT, Settings
 
 
+def test_single_worker_environment_configuration(tmp_path, monkeypatch):
+    import pytest
+    from pydantic import ValidationError
+    config = tmp_path / 'worker.env'
+    config.write_text('ZB_TASK_CONCURRENCY=1\n')
+    monkeypatch.delenv('ZB_TASK_CONCURRENCY', raising=False)
+    assert Settings(_env_file=config).task_concurrency == 1
+    monkeypatch.setenv('ZB_TASK_CONCURRENCY', '1')
+    assert Settings(_env_file=None).task_concurrency == 1
+    monkeypatch.setenv('ZB_TASK_CONCURRENCY', '2')
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
 def test_health_and_capabilities_match_design(tmp_path):
     settings = Settings(_env_file=None, storage_dir=tmp_path / 'storage', database_url=f'sqlite:///{tmp_path}/app.db')
     client = TestClient(create_app(settings))

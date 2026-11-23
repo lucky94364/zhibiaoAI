@@ -79,3 +79,38 @@ uv run python scripts/smoke_s04.py
 部分失败的技术 job 标 failed（可明确重试），file 可为 partial；成功页、旧块和旧产物保留。有效发布同时检查 file.current_parse_job_id、文件指纹、running/claim_token；迟到结果只留历史。普通上传文件始终 pending，本阶段不发布材料或替换版本。已生成页面图不代表模型已看图。中断任务需恢复后明确重试，不自动重放。
 
 全测试需要本机真实中文 OCR/LibreOffice 与可用 CJK 字体；缺这些工具时真实测试会失败，不拿 fixture 冒充。已验证模拟 PDF/PNG 及合成 DOCX；公开 DOC 和授权真实 DOCX 的业务内容抽查尚未完成。依赖因官方源超时使用阿里云 PyPI 镜像，索引和精确版本已写配置/uv.lock。
+
+## S05 AI 工作流与模型配置
+
+WF01/WF02/WF03 由 `app/ai/port.py` 编排；`model.py` 负责通信请求与官方 Chat Completions 文本适配，validators 检查来源/条件/覆盖。默认 `ZB_AI_PROVIDER=mock`，候选源于确定性逻辑或显式测试 fixture；不是模型答案，不读取金标准。没有新增业务 API/处理器，要求及材料发布仍归 S06/S07。
+
+2026-11-23 已取消集团 Agent 平台路线。真实文本配置使用根 .env：
+
+```dotenv
+ZB_AI_PROVIDER=internal_model
+ZB_MODEL_BASE_URL=
+ZB_MODEL_NAME=
+ZB_MODEL_API_KEY=
+ZB_MODEL_PROTOCOL=openai_chat
+ZB_AI_TIMEOUT_SECONDS=120
+ZB_AI_MAX_RETRIES=1
+ZB_WF01_MODEL_ID=
+ZB_WF02_MODEL_ID=
+ZB_WF03_MODEL_ID=
+```
+
+BASE_URL 填集团 API 根（包括实际 /v1 等前缀），客户端追加 `/chat/completions`；NAME 为集团实际 model ID，分任务 ID 为空则使用默认。候选 DeepSeek-V4.1-Flash / Qwen3.8-27B 不自动当 ID 或视觉能力。官方依据见 docs/current/05 第9节。旧 haier_workflow 与 WORKFLOW_* 只保留兼容报错，不发请求。
+
+文本官方客户端通过 MockTransport 验证，**尚未真实连接集团**；capabilities.model_api/material_multimodal/workflow_api 均 unavailable。WF02 真实图片客户端未开放，避免没有图像探针就声称多模态。mock 使用当前 S04 清单解析真实 PNG 字节，仍全程 is_simulated=true；默认 mock 将图像全部列 unresolved。
+
+MinerU OCR 独立配置 ZB_MINERU_BASE_URL、ZB_MINERU_MODEL_ID、ZB_MINERU_API_KEY、ZB_MINERU_PROTOCOL、ZB_MINERU_TIMEOUT_SECONDS；按用户集团示例实现图像 chat 客户端 MinerUChatClient（mineru2_5），支持实际 Base64 PNG；S12 再验真实 OCR 文字与页/坐标映射，parser 当前仍不可用。Tesseract 保持原验证能力；MinerU 不替代 WF02 联合理解。
+
+运行验证：
+
+```sh
+uv run --frozen --offline pytest tests/test_s05.py -q
+```
+
+jsonschema/httpx 为运行依赖。当前运行时从仓库 `docs/current/contracts/domain.schema.json` 加载 2.1.1 契约，打包部署须包含该文件；每次模型请求附本操作所需输出 schema。AIResult 由代码附 provider/is_simulated、模型/提示词/契约版本、运行 ID 和已交付图像指纹。只在内存准备视觉来源 ID 与引用映射，S07 才事务持久化。真实网络/模型语义未验证，未部署。
+
+用户最新 curl 确认 BASE_URL 示例为 `https://modelapi-test.haier.net/model/v1`，文本示例 model 为 `DeepSeek-V4-Flash`，OCR 为 `mineru2_5`；配置仍为空占位，按实际服务填写。MinerU 使用 `ZB_MINERU_PROTOCOL=haier_chat`。这份集团图像 chat 示例优先于公开 MinerU 异步 API。`ZB_MODEL_JSON_MODE=false` 与示例一致，仍严格解析工作流 JSON；`ZB_MODEL_MAX_TOKENS` / `ZB_MINERU_MAX_TOKENS` 默认1024，截断拒绝。可选 `ZB_MODEL_ENABLE_THINKING=true` / `ZB_MODEL_REASONING_EFFORT=high` 对应示例扩展，需显式启用。两个客户端均以模拟 HTTP 验证，不代表集团真实连接已验收。

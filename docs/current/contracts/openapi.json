@@ -2507,6 +2507,15 @@
               "not_configured",
               "unknown"
             ]
+          },
+          "model_api": {
+            "type": "string",
+            "enum": [
+              "available",
+              "unavailable",
+              "not_configured",
+              "unknown"
+            ]
           }
         },
         "required": [

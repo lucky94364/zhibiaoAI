@@ -1,6 +1,6 @@
 # API 与接口契约
 
-机器可读文件：`contracts/openapi.json`；数据结构：`contracts/domain.schema.json`。业务基线 V2.1，机器契约 2.1.1（2026-11-20 多模态增补），非集团平台 API，也非当前服务能力清单。已实现只按 progress 与运行时 OpenAPI 判断；新增接口不得由前端假装可用。
+机器可读文件：`contracts/openapi.json`；数据结构：`contracts/domain.schema.json`。业务基线 V2.1，机器契约 2.1.1（2026-11-20 多模态增补），非集团私有模型 API，也非当前服务能力清单。已实现只按 progress 与运行时 OpenAPI 判断；新增接口不得由前端假装可用。
 
 ## 1. 公共约定
 
@@ -59,7 +59,7 @@ VerifyRequest.requirement_ids 定义整次报告范围；可选 recheck_requirem
 
 MultimodalMaterialInput/VisualAsset/MaterialPageManifest 是后端与 AIWorkflowPort 的内部输入类型，不是集团平台已确认协议，也不是客户端可传任意路径/URL 的新接口。原件、页面资产由业务后端选择，适配器取得实际图像并发送。POST material-extractions 仍只接文件 ID、范围和输入版本，调用者不能提交模型观察假充事实。
 
-GET FileDetail 增加可选 visual_assets/page_manifest；现有原件/页面下载 API 沿用，存储路径和临时图像访问令牌不进入响应或日志。Capabilities 增加可选 material_multimodal，表示实际图片输入与模型理解能力；历史 health/项目接口必填结构保持兼容，S05/S12 再探测。
+GET FileDetail 增加可选 visual_assets/page_manifest；现有原件/页面下载 API 沿用，存储路径和临时图像访问令牌不进入响应或日志。Capabilities 增加可选 model_api（模型 API 真实联通状态）与 material_multimodal，表示实际图片输入与模型理解能力；历史 health/项目接口必填结构保持兼容。workflow_api 作为历史兼容字段保持 unavailable；S05 客户端已实现但未真实探测，model_api/material_multimodal 仍 unavailable，由 S12 验证。
 
 AIMaterialsResponse 增加 visual_observations、processed_asset_ids、unresolved_asset_ids；FactCandidate 增加临时 visual_refs，MaterialCandidate 可附 visual_asset_ids。后端注册正式 visual_observation 来源块后映射到 Fact.source_refs；来源方法可由 SourceRef.source_method 指示。文字 quote 仍须来自原文，视觉 quote 只是观察表述。正式 Fact 不能包含未解析的 observation_key。
 

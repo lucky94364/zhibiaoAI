@@ -1,0 +1,175 @@
+from collections import Counter
+from copy import deepcopy
+from app.ai.contracts import invalid, schema_validate
+
+
+def unique(values):
+    if len(values) != len(set(values)):
+        invalid('重复逻辑键或引用键')
+    return set(values)
+
+
+def partition(processed, unresolved, allowed):
+    p, u = unique(processed), unique(unresolved)
+    if p & u or p | u != set(allowed):
+        invalid('处理与未解决去向未完整互斥覆盖输入')
+
+
+def refs(references, context, allowed=None):
+    for ref in references:
+        block = context.blocks.get(ref['block_id'])
+        if not block or (allowed is not None and ref['block_id'] not in allowed) or ref['quote'] not in block['text']:
+            invalid('原文引用不存在、超范围或摘录不匹配')
+        if ref.get('source_method', block['method']) != block['method']:
+            invalid('来源方法伪装')
+        ref['source_method'] = block['method']
+
+
+def logic_keys(logic, depth=0):
+    if depth > 30:
+        invalid('逻辑树过深')
+    if isinstance(logic, str):
+        return [logic]
+    if not isinstance(logic, dict) or len(logic) != 1 or next(iter(logic)) not in ('all', 'any'):
+        invalid('逻辑结构无效')
+    return [key for child in next(iter(logic.values())) for key in logic_keys(child, depth + 1)]
+
+
+def requirements(data, context):
+    context.assert_current()
+    if context.source_kind != 'tender' or any(b['method'] == 'visual_observation' for b in context.blocks.values()):
+        invalid('招标条款不得采用材料视觉观察')
+    partition(data['processed_block_ids'], data['unresolved_block_ids'], context.blocks)
+    for candidate in data['candidates']:
+        if not candidate['source_refs']:
+            invalid('要求没有原文依据')
+        refs(candidate['source_refs'], context, set(data['processed_block_ids']))
+        keys = unique([c['condition_key'] for c in candidate['conditions']])
+        if Counter(logic_keys(candidate['logic'])) != Counter(keys):
+            invalid('逻辑键不完整或重复')
+        for condition in candidate['conditions']:
+            refs(condition['source_refs'], context, set(data['processed_block_ids']))
+    return data
+
+
+def materials(data, context, request, delivered):
+    context.assert_current()
+    assets = context.assets
+    partition(data['processed_asset_ids'], data['unresolved_asset_ids'], assets)
+    if not set(data['processed_asset_ids']) <= set(delivered):
+        invalid('未交付的图像不能报告已处理')
+    observations = {o['observation_key']: o for o in data['visual_observations']}
+    unique([o['observation_key'] for o in data['visual_observations']])
+    for observation in observations.values():
+        aid = observation['asset_id']
+        if aid not in assets or aid not in data['processed_asset_ids']:
+            invalid('观察引用未处理或外来资产')
+        region = observation['region']
+        if region is not None and (region['x'] + region['width'] > 1 or region['y'] + region['height'] > 1):
+            invalid('视觉区域越界')
+        for bid in observation['ocr_block_ids']:
+            block = context.blocks.get(bid)
+            if not block or block['method'] != 'ocr' or block['file_id'] != assets[aid]['file_id'] or block['parse_job_id'] != assets[aid]['parse_job_id'] or block['page_index'] != assets[aid]['page_index']:
+                invalid('视觉观察关联了错误OCR原文')
+    def visual(pointers):
+        for pointer in pointers:
+            if pointer['observation_key'] not in observations:
+                invalid('局部视觉观察键不存在')
+    candidate_blocks, candidate_assets = set(), set()
+    for candidate in data['material_candidates']:
+        if candidate['material_type'] not in request.material_types or not set(candidate['labels']) <= set(request.material_types):
+            invalid('材料类型或标签不在允许集')
+        unique(candidate['labels'])
+        bids = unique(candidate['source_block_ids'])
+        aids = unique(candidate.get('visual_asset_ids', []))
+        if not bids <= set(context.blocks) or not aids <= set(assets) or not aids <= set(data['processed_asset_ids']):
+            invalid('候选引用超出输入或未处理')
+        if not bids and not aids:
+            invalid('材料候选缺少来源')
+        candidate_blocks |= bids
+        candidate_assets |= aids
+        unique([f['field_key'] for f in candidate['facts']])
+        for fact in candidate['facts']:
+            allowed_fields = request.field_definitions.get(candidate['material_type'], {})
+            if fact['field_key'] not in allowed_fields:
+                invalid('字段未在当前类别定义')
+            refs(fact['source_refs'], context, bids)
+            visual(fact.get('visual_refs', []))
+            for pointer in fact.get('visual_refs', []):
+                if observations[pointer['observation_key']]['asset_id'] not in aids:
+                    invalid('事实视觉引用不属于本候选')
+                if observations[pointer['observation_key']]['state'] != 'clear' and fact['extraction_state'] == 'clear':
+                    invalid('模糊或冲突观察不得变成清晰事实')
+            if (fact['raw_value'] is not None or fact['normalized_value'] is not None) and not (fact['source_refs'] or fact.get('visual_refs')):
+                invalid('非空事实缺少来源')
+    unclassified = unique(data['unclassified_block_ids'])
+    if unclassified & candidate_blocks or unclassified | candidate_blocks != set(context.blocks):
+        invalid('材料原文去向不完整')
+    for suggestion in data.get('group_suggestions', []):
+        bids = unique(suggestion.get('member_block_ids', []))
+        aids = unique(suggestion.get('member_asset_ids', []))
+        if not bids <= candidate_blocks or not aids <= candidate_assets:
+            invalid('归组成员不能定位到候选')
+        members = {i for i, c in enumerate(data['material_candidates']) if bids & set(c['source_block_ids']) or aids & set(c.get('visual_asset_ids', []))}
+        if len(bids) + len(aids) < 2 or len(members) < 2 or not (suggestion['source_refs'] or suggestion.get('visual_refs')):
+            invalid('归组至少两个独立候选并有依据')
+        refs(suggestion['source_refs'], context, bids)
+        visual(suggestion.get('visual_refs', []))
+    return data
+
+
+def check_inputs(context, requirement, selected_materials):
+    context.assert_current()
+    if context.source_kind != 'material':
+        invalid('核验证据必须来自材料范围')
+    if requirement['review_state'] != 'confirmed':
+        invalid('要求尚未确认或已过期')
+    if Counter(logic_keys(requirement['logic'])) != Counter(unique([c['condition_key'] for c in requirement['conditions']])):
+        invalid('输入要求逻辑键不完整')
+    unique([m['material_id'] for m in selected_materials])
+    unique([f['fact_id'] for m in selected_materials for f in m['facts']])
+    for material in selected_materials:
+        if material['artifact_state'] != 'current' or material['extraction_state'] != 'usable' or not material['file_ids'] or not set(material['file_ids']) <= set(context._pins):
+            invalid('候选材料不是当前可用版本')
+        allowed = {bid for bid, b in context.blocks.items() if b['file_id'] in material['file_ids']}
+        if not set(material['source_block_ids']) <= allowed:
+            invalid('材料来源块不属于该材料文件')
+        for fact in material['facts']:
+            refs(fact['source_refs'], context, allowed)
+
+
+def check(data, context, requirement, selected_materials, rule_checks, coverage):
+    check_inputs(context, requirement, selected_materials)
+    if data['requirement_id'] != requirement['requirement_id']:
+        invalid('要求编号不匹配')
+    keys = unique([c['condition_key'] for c in requirement['conditions']])
+    if unique([c['condition_key'] for c in data['condition_results']]) != keys:
+        invalid('条件结果未覆盖当前要求')
+    materials_by_id = {m['material_id']: m for m in selected_materials}
+    for result in data['condition_results']:
+        if result['state'] in ('pass', 'fail') and not result['evidence_refs']:
+            invalid('明确结论缺少证据')
+        for evidence in result['evidence_refs']:
+            if evidence.get('kind', 'material') != 'material':
+                invalid('P0未开放响应记录证据')
+            material = materials_by_id.get(evidence['material_id'])
+            fact = next((f for f in material['facts'] if f['fact_id'] == evidence['fact_id']), None) if material else None
+            if not fact or not any(r['block_id'] == evidence['block_id'] and evidence['quote'] in r['quote'] for r in fact['source_refs']):
+                invalid('fact/block不属于所引用材料')
+            refs([{'block_id': evidence['block_id'], 'quote': evidence['quote']}], context)
+            block = context.blocks[evidence['block_id']]
+            if data['check_state'] == 'supported' and (fact['extraction_state'] != 'clear' or (block['method'] == 'visual_observation' and not block['quality'].get('human_verified', False))):
+                invalid('未核实视觉或未知事实不能支持')
+        if rule_checks.get(result['condition_key']) == 'fail' and result['state'] == 'pass':
+            invalid('模型推翻明确规则失败')
+    if data['check_state'] == 'supported':
+        def passes(logic):
+            if isinstance(logic, str):
+                return next(r['state'] for r in data['condition_results'] if r['condition_key'] == logic) == 'pass'
+            group, children = next(iter(logic.items()))
+            return (all if group == 'all' else any)(passes(c) for c in children)
+        if not passes(requirement['logic']) or data['conflicts'] or coverage.get('unresolved') or not coverage.get('complete', False) or coverage.get('unverified_visual'):
+            invalid('存在未知/冲突/覆盖缺口不能支持')
+    if data['check_state'] == 'missing' and (not coverage.get('complete', False) or coverage.get('unresolved') or coverage.get('unverified_visual') or data['conflicts'] or any(r['state'] == 'pass' for r in data['condition_results'])):
+        invalid('处理失败或未完成不等于缺材料')
+    return data
