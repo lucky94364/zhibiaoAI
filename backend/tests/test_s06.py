@@ -480,3 +480,49 @@ def test_review_request_changes_preserves_history_and_input_revision(tender):
     assert client.get(f'/api/v1/projects/{pid}').json()['input_revision']==2
     with db.engine.connect() as conn:assert len(list(conn.execute(select(review_records))))==2
     with pytest.raises(DomainError):RequirementService(db,settings).confirmed_for_verification(pid,[item['requirement_id']])
+
+
+def test_new_publication_reuses_only_dependency_compatible_completed_batches(tender):
+    """New snapshot/revision, same immutable extraction dependencies; no fake hash."""
+    case,pid,ids=tender;db,client,settings=case
+    settings=settings.model_copy(update={'requirement_batch_blocks':1,'requirement_reuse_compatible':True})
+    adapter=RecordingAdapter();service=RequirementService(db,settings,factory(adapter))
+    first=service.request(pid,ExtractionRequest(file_ids=ids,expected_input_revision=1),'first-compatible','tester')
+    run(tender,service);old=JobStore(db).get(first['job_id']);assert old['state']=='succeeded'
+    second=service.request(pid,ExtractionRequest(file_ids=ids,expected_input_revision=2),'second-compatible','tester')
+    with db.engine.connect() as c:
+        new=c.execute(select(jobs).where(jobs.c.id==second['job_id'])).mappings().one()
+        previous=c.execute(select(jobs).where(jobs.c.id==first['job_id'])).mappings().one()
+    assert new['input_json']['snapshot_hash']!=previous['input_json']['snapshot_hash']
+    assert new['input_json']['reused_extraction_parent']['job_id']==first['job_id']
+    replay=RecordingAdapter();service.workflow_factory=factory(replay);run(tender,service)
+    result=JobStore(db).get(second['job_id']);assert result['state']=='succeeded'
+    assert not [call for call in replay.calls if call.get('phase')!='reconcile']
+    assert result['output']['coverage']['complete']
+    # Changing a model/output setting cannot borrow the old extraction.
+    changed=RequirementService(db,settings.model_copy(update={'model_max_tokens':settings.model_max_tokens+1}))
+    third=changed.request(pid,ExtractionRequest(file_ids=ids,expected_input_revision=3),'changed-config','tester')
+    with db.engine.connect() as c:row=c.execute(select(jobs).where(jobs.c.id==third['job_id'])).mappings().one()
+    assert row['input_json']['reused_extraction_parent'] is None
+
+
+def test_refinement_retains_prior_conditions_and_joins_validated_source_coverage(tender):
+    """A second partial read cannot erase previous conditions or reader progress."""
+    from app.ai.input import EvidenceContext
+    from app.ai import validators
+    from app.services.requirement_pipeline import condition_identity
+    case,pid,ids=tender;context=EvidenceContext(case[0],case[2],pid,ids,'tender')
+    blocks=list(context.blocks);target=blocks[-1]
+    good=json.loads(MockWorkflowAdapter().invoke('wf01','',{'blocks':list(context.blocks.values())},()))
+    def refers(candidate,bid):return any(r['block_id']==bid for refs in [candidate['source_refs']]+[c['source_refs'] for c in candidate['conditions']] for r in refs)
+    previous=deepcopy(good);previous['candidates']=[c for c in previous['candidates'] if not refers(c,target)]
+    previous['processed_block_ids']=[bid for bid in blocks if bid!=target];previous['unresolved_block_ids']=[target]
+    fresh=deepcopy(good);fresh['candidates']=[c for c in fresh['candidates'] if refers(c,target)]
+    fresh['processed_block_ids']=[target];fresh['unresolved_block_ids']=[bid for bid in blocks if bid!=target]
+    validators.requirements(previous,context);validators.requirements(fresh,context)
+    combined=RequirementService._combine_refinement(previous,fresh,context)
+    assert set(combined['processed_block_ids'])==set(blocks) and not combined['unresolved_block_ids']
+    assert combined['candidates'][:len(previous['candidates'])]==previous['candidates']
+    assert combined['questions'] and any('分歧' in q for q in combined['questions'])
+    broken=deepcopy(fresh);broken['candidates'][0]['source_refs'][0]['quote']='invented quote'
+    with pytest.raises(DomainError):RequirementService._combine_refinement(previous,broken,context)

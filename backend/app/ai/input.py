@@ -40,7 +40,7 @@ class EvidenceContext:
                     invalid('当前解析产物未就绪')
                 self._pins[file_id] = (row['sha256'], row['current_parse_job_id'])
                 output = job['output_json']
-                for b in connection.execute(select(source_blocks).where(source_blocks.c.file_id == file_id, source_blocks.c.parse_job_id == job['id'])).mappings():
+                for b in connection.execute(select(source_blocks).where(source_blocks.c.file_id == file_id, source_blocks.c.parse_job_id == job['id'], source_blocks.c.method.in_(['native_text','ocr']))).mappings():
                     block = block_view(b)
                     schema_validate('SourceBlock', block)
                     self._blocks[block['block_id']] = block

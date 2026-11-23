@@ -15,11 +15,11 @@ def partition(processed, unresolved, allowed):
         invalid('处理与未解决去向未完整互斥覆盖输入')
 
 
-def refs(references, context, allowed=None):
-    for ref in references:
+def refs(references, context, allowed=None, path=()):
+    for index,ref in enumerate(references):
         block = context.blocks.get(ref['block_id'])
         if not block or (allowed is not None and ref['block_id'] not in allowed) or ref['quote'] not in block['text']:
-            invalid('原文引用不存在、超范围或摘录不匹配')
+            invalid('原文引用不存在、超范围或摘录不匹配', {'path':[*path,index]})
         if ref.get('source_method', block['method']) != block['method']:
             invalid('来源方法伪装')
         ref['source_method'] = block['method']
@@ -40,15 +40,21 @@ def requirements(data, context):
     if context.source_kind != 'tender' or any(b['method'] == 'visual_observation' for b in context.blocks.values()):
         invalid('招标条款不得采用材料视觉观察')
     partition(data['processed_block_ids'], data['unresolved_block_ids'], context.blocks)
-    for candidate in data['candidates']:
+    for candidate_index,candidate in enumerate(data['candidates']):
         if not candidate['source_refs']:
             invalid('要求没有原文依据')
-        refs(candidate['source_refs'], context, set(data['processed_block_ids']))
+        refs(candidate['source_refs'], context, set(data['processed_block_ids']), path=['candidates',candidate_index,'source_refs'])
         keys = unique([c['condition_key'] for c in candidate['conditions']])
-        if Counter(logic_keys(candidate['logic'])) != Counter(keys):
-            invalid('逻辑键不完整或重复')
-        for condition in candidate['conditions']:
-            refs(condition['source_refs'], context, set(data['processed_block_ids']))
+        leaves=Counter(logic_keys(candidate['logic']))
+        if leaves != Counter(keys):
+            invalid('逻辑键不完整或重复',{'path':['candidates',candidate_index,'logic'],
+                'missing_condition_indices':[i for i,c in enumerate(candidate['conditions']) if not leaves[c['condition_key']]],
+                'duplicate_leaf_count':sum(max(0,n-1) for n in leaves.values()),
+                'duplicate_condition_indices':[i for i,c in enumerate(candidate['conditions']) if leaves[c['condition_key']]>1],
+                'unexpected_leaf_count':sum(n for key,n in leaves.items() if key not in keys),
+                'rule':'每个conditions条件都须在logic恰好出现一次；不能删除条件或例外来凑齐计数。仅在等价时用布尔分配律提取公共条件，例如(A或D)且(B或D)等价D或(A且B)，不是删掉一个D。由模型重新生成完整逻辑，不由程序改树。'})
+        for condition_index,condition in enumerate(candidate['conditions']):
+            refs(condition['source_refs'], context, set(data['processed_block_ids']),path=['candidates',candidate_index,'conditions',condition_index,'source_refs'])
     return data
 
 
@@ -60,7 +66,7 @@ def materials(data, context, request, delivered):
         invalid('未交付的图像不能报告已处理')
     observations = {o['observation_key']: o for o in data['visual_observations']}
     unique([o['observation_key'] for o in data['visual_observations']])
-    for observation in observations.values():
+    for observation_index,observation in enumerate(observations.values()):
         aid = observation['asset_id']
         if aid not in assets or aid not in data['processed_asset_ids']:
             invalid('观察引用未处理或外来资产')
@@ -70,13 +76,13 @@ def materials(data, context, request, delivered):
         for bid in observation['ocr_block_ids']:
             block = context.blocks.get(bid)
             if not block or block['method'] != 'ocr' or block['file_id'] != assets[aid]['file_id'] or block['parse_job_id'] != assets[aid]['parse_job_id'] or block['page_index'] != assets[aid]['page_index']:
-                invalid('视觉观察关联了错误OCR原文')
+                invalid('视觉观察关联了错误OCR原文',{'path':['visual_observations',observation_index,'ocr_block_ids']})
     def visual(pointers):
         for pointer in pointers:
             if pointer['observation_key'] not in observations:
                 invalid('局部视觉观察键不存在')
     candidate_blocks, candidate_assets = set(), set()
-    for candidate in data['material_candidates']:
+    for candidate_index,candidate in enumerate(data['material_candidates']):
         if candidate['material_type'] not in request.material_types or not set(candidate['labels']) <= set(request.material_types):
             invalid('材料类型或标签不在允许集')
         unique(candidate['labels'])
@@ -89,30 +95,39 @@ def materials(data, context, request, delivered):
         candidate_blocks |= bids
         candidate_assets |= aids
         unique([f['field_key'] for f in candidate['facts']])
-        for fact in candidate['facts']:
+        for fact_index,fact in enumerate(candidate['facts']):
             allowed_fields = request.field_definitions.get(candidate['material_type'], {})
             if fact['field_key'] not in allowed_fields:
-                invalid('字段未在当前类别定义')
-            refs(fact['source_refs'], context, bids)
+                invalid('字段未在当前类别定义',{'path':['material_candidates',candidate_index,'facts',fact_index,'field_key'],'allowed_fields':list(allowed_fields)})
+            refs(fact['source_refs'], context, bids, path=['material_candidates',candidate_index,'facts',fact_index,'source_refs'])
             visual(fact.get('visual_refs', []))
-            for pointer in fact.get('visual_refs', []):
+            for pointer_index,pointer in enumerate(fact.get('visual_refs', [])):
                 if observations[pointer['observation_key']]['asset_id'] not in aids:
                     invalid('事实视觉引用不属于本候选')
                 if observations[pointer['observation_key']]['state'] != 'clear' and fact['extraction_state'] == 'clear':
-                    invalid('模糊或冲突观察不得变成清晰事实')
+                    # A page can be readable while a specific figure conflicts. Keep
+                    # field-level uncertainty rather than promoting the page to clear.
+                    # Paths/enum states are safe diagnostics; never expose values.
+                    observation_index = next(i for i,o in enumerate(data['visual_observations']) if o['observation_key']==pointer['observation_key'])
+                    invalid('模糊或冲突观察不得变成清晰事实', {
+                        'path':['material_candidates',candidate_index,'facts',fact_index,'extraction_state'],
+                        'related_path':['visual_observations',observation_index,'state'],
+                        'observation_state':observations[pointer['observation_key']]['state'],
+                        'fact_state':fact['extraction_state'],
+                        'rule':'引用unclear/conflicting观察的事实不能clear；保留不确定性，不可删除相关依据或将观察强改clear'})
             if (fact['raw_value'] is not None or fact['normalized_value'] is not None) and not (fact['source_refs'] or fact.get('visual_refs')):
                 invalid('非空事实缺少来源')
     unclassified = unique(data['unclassified_block_ids'])
     if unclassified & candidate_blocks or unclassified | candidate_blocks != set(context.blocks):
-        invalid('材料原文去向不完整')
-    for suggestion in data.get('group_suggestions', []):
+        invalid('材料原文去向不完整',{'path':['unclassified_block_ids'],'missing_block_ids':sorted(set(context.blocks)-unclassified-candidate_blocks),'overlap_block_ids':sorted(unclassified & candidate_blocks),'rule':'每个输入块须归属候选或unclassified，二者互斥；不要删除无法归属块'})
+    for suggestion_index,suggestion in enumerate(data.get('group_suggestions', [])):
         bids = unique(suggestion.get('member_block_ids', []))
         aids = unique(suggestion.get('member_asset_ids', []))
         if not bids <= candidate_blocks or not aids <= candidate_assets:
             invalid('归组成员不能定位到候选')
         members = {i for i, c in enumerate(data['material_candidates']) if bids & set(c['source_block_ids']) or aids & set(c.get('visual_asset_ids', []))}
         if len(bids) + len(aids) < 2 or len(members) < 2 or not (suggestion['source_refs'] or suggestion.get('visual_refs')):
-            invalid('归组至少两个独立候选并有依据')
+            invalid('归组至少两个独立候选并有依据',{'path':['group_suggestions',suggestion_index], 'rule':'明确member_block_ids或member_asset_ids定位至少两个不同候选；source_refs不是成员列表；没有逻辑证据关系则不建议归组'})
         refs(suggestion['source_refs'], context, bids)
         visual(suggestion.get('visual_refs', []))
     return data

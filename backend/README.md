@@ -133,3 +133,44 @@ uv run --frozen python scripts/smoke_s06.py
 ```
 
 smoke 在 var 下创建并清理独立库/存储，显式 mock、独立 API/worker、本机随机端口验证提取/确认幂等和 API 重启读取。没有接前端、导出、材料处理和核验业务。不同标题的语义跨章节归并及真实模型提取准确性待后续验收。
+
+## S07 材料分类、人工修订与关系
+
+当前迁移 head=`0004_s07`，先 `uv run --frozen alembic upgrade head`。独立 worker 新注册 extract_materials。上传并解析 source_kind=material 后，POST `/api/v1/projects/{id}/material-extractions`，JSON 为 file_ids/expected_input_revision/可选 scope；GET jobs 查询覆盖、模拟标记及疑问，GET `/projects/{id}/materials?include_history=true` 可看历史与未发布产物。
+
+新增 POST `/materials/{id}/classification`、`/materials/{id}/corrections`、`/projects/{id}/material-groups`；请求及错误边界见 docs/current/03。三类操作均需幂等键和当前 input_revision，返回新材料及来源/依赖记录。组修订可传 supersedes_material_id；重复视图必须选组内 canonical，组成员变更后旧组失效，仍保留历史。修改使核验指针失效，重检状态明确未实现，不执行 S08/S09。
+
+WF02 读真实 PNG 字节并按页对账；正式 visual_observation 与 manual_correction 来源可在既有文件详情回看。默认 mock 保持未知/图像 unresolved，任务明确失败且保留旧集合；显式测试适配生成的材料也仅 needs_review。current 表示当前目录版本，绝非业务证明可用。S07 不切换文件 active_state，替换操作仍留 S09。真实图像调用守卫保留，API key/本地 .env 不变，未接前端。
+
+```sh
+uv run --frozen pytest tests/test_s07.py -q
+uv run --frozen python scripts/smoke_s07.py
+```
+
+smoke 仅本机随机端口、var/s07-smoke-* 独立库与 mock，验证 CLI worker 的未知/未看图结果不会发布当前材料、历史保留及 API 重启读取。正向语义由显式测试适配验证来源与人工操作；不是模型准确率验收。每批产物保守依赖整批来源，暂不做最小重检或模型调用缓存；mock 上限100图/50MB，真实限制待 S12 探针。
+
+
+## S12 真实验收子集（2026-11-23 当前）
+
+当前迁移head=`0005_job_uniques`；API/worker停下后先运行 `uv run --frozen alembic upgrade head`。修复jobs两条唯一约束同名，保留历史和幂等。前述阶段说明为历史记录，当前结果详见 docs/current/progress/S12.md。
+
+真实文本、有序3图随机码/空白对照，以及三类模拟材料WF02已经通过；材料均needs_review。图像调用需要 `ZB_MODEL_CAPABILITY_FILE` 指向同部署的成功探针manifest，路径缺失/模型或端点改变会拒绝，不自动退纯文本。脚本 `scripts/accept_real_models.py controls` 生成真实证据；`materials` 对既有模拟材料跑实际解析/API/worker。均需后端真实配置且会调用模型，私有产物仅在ignored var/acceptance。默认格式重生成1次，仍严格校验JSON/schema/逻辑/引用。
+
+整文件WF01在82/90批次后输出截断，未发布要求；MinerU漏字/截断，仍未启用其真实解析器，Tesseract保留。S12仍partial，未实现S08。证据与限制不可被mock测试通过替代。密钥只留本地.env，不粘贴到命令/报告。
+
+### S12 引用与材料分批策略修复
+
+真实WF01可设置 `ZB_WF01_REFERENCE_PROTOCOL=fragments_v1`：后端按冻结block生成带版本绑定键与精确offset的原文片段，模型只选片段键，内部schema拒绝自行写quote/offset。后端按不可变原文构造最终SourceRef，再做既有schema/来源/逻辑检查；没有近似匹配或规范化原文。完整blocks仍随输入提供，窗口只用于定位，不能拆断条件/all-any/例外。策略配置改变必须新任务，旧任务config hash不匹配即拒绝。
+
+`ZB_MATERIAL_FILE_BATCHES=true` 将一个完整文件（保留所有页）作为WF02小批，逐批验证资产/文字/观察，再经整包版本与lease检查一次事务发布。失败不提交前序子批产物；unclassified仍是不完整。跨文件关系由人工确认，模型不自行归组。调用记录包含file_id及每个子调用run，视觉来源使用其实际子调用的provenance。
+
+固定难批验收：`python scripts/accept_real_models.py hard-batch --retry-run ../var/acceptance/<original-tender-run> --batch-index 83`，只读取授权快照、无业务发布。输入目录必须在项目var/acceptance内。先验证固定难批再跑新整文件任务；不要伪改旧snapshot/config复用。真实材料连续复验使用 `materials`，真实空白/主体缺失/图文冲突反例用 `negatives`。两者期待值仅测试后检查，不输入模型。
+
+`ZB_WF01_RECONCILE_PROTOCOL=selection_v1` 使用内部 `wf01.reconcile-selection.v1`：模型只选择既有候选键及all/any关系。后端复制已验证条件、属性、引用，仅重命名局部condition_key并保留原逻辑子树；每个候选恰好出现一次。全部公共与跨章节保留校验继续执行。此模式改变配置hash，必须新任务；固定合并探针为 `hard-merge --retry-run ../var/acceptance/<failed-full-run>`。
+
+`ZB_WF02_REFERENCE_PROTOCOL=fragments_v1` 对文字来源启用同一精确片段协议，视觉引用仍是visual_refs。`ZB_MATERIAL_COVERAGE_RETRIES=1` 仅允许一次由模型重审有效部分结果；无法改善就保留部分状态，不自动补块。`materials-repeat` 在固定配置下顺序跑3轮、保存全部结果，`negatives` 验实际图像反例。
+
+最新迁移head=`0006_supplement_uniques`，追加修复supplement_operations同类唯一约束命名碰撞，旧记录和两条唯一规则均保留。
+
+
+2026-11-23 兼容细化补充：`ZB_REQUIREMENT_REUSE_COMPATIBLE=false`为默认值。显式启用后，仅同配置、同完整来源/上下文/范围/批次依赖的当前已发布结果可复用，真实新快照与producer/dependency hash均保留。完整检查点重验，未完整批次整批重读；retain_valid_conditions_v1保留原有效条件、疑问与逻辑，只添加引用旧unresolved块的候选。覆盖并集不等于业务语义完整，分歧保留人工疑问；变更来源或配置不能复用。当前真实运行711/713块、186条待复核要求，complete=false；详见progress/S12.md。

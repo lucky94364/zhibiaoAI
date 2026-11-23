@@ -1,0 +1,418 @@
+"""S07 durable WF02 artifacts; human amendments append evidence, never rewrite it."""
+from copy import deepcopy
+from dataclasses import replace
+from pathlib import Path
+from sqlalchemy import select, insert, update
+from app.models import materials, source_blocks, files, jobs, projects
+from app.services.common import DomainError, digest, new_id, now
+from app.services.projects import get_project
+from app.services.idempotency import perform_once
+from app.services.parsing import block_view
+from app.services.material_fields import FIELD_DEFINITIONS, MATERIAL_TYPES
+from app.ai.input import EvidenceContext, MultimodalMaterialInput
+from app.ai.port import Workflow
+from app.ai.mapping import prepare_visual_sources
+from app.ai.contracts import SCHEMA, schema_validate
+from app.ai import validators
+from app.tasks.store import JobStore
+
+JSON_FIELDS = ('file_ids','labels','facts','source_block_ids','visual_asset_ids','questions','group_members','provenance')
+SCALARS = ('title','material_type','entity_name','person_name','product_model','extraction_job_id',
+    'supersedes_material_id','extraction_state','artifact_state','content_hash','relation_kind','canonical_member_id')
+CALL_FIELDS = ('provider','is_simulated','prompt_version','schema_hash','model_id','model_version','provider_run_id','prompt_hash','image_semantics_verified','diagnostics','reference_protocol','reference_manifest_hash')
+
+
+def view(row):
+    return {'material_id':row['id'],**{k:deepcopy(row[k+'_json']) for k in JSON_FIELDS},**{k:row[k] for k in SCALARS}}
+
+
+class MaterialService:
+    def __init__(self, database, settings, workflow_factory=Workflow):
+        self.db, self.settings, self.workflow_factory = database, settings, workflow_factory
+        self.store = JobStore(database)
+
+    def config_hash(self):
+        """Freeze model/prompt/schema/field configuration for reproducible retries; exclude secrets."""
+        config = self.settings.model_dump(mode='json',include={'ai_provider','model_base_url','model_name','model_protocol','wf02_model_id','model_json_mode','model_max_tokens','model_enable_thinking','model_reasoning_effort','ai_format_retries','material_file_batches','wf02_reference_protocol','material_coverage_retries'})
+        from app.ai.capabilities import image_evidence
+        evidence=image_evidence(self.settings,self.settings.wf02_model_id or self.settings.model_name)
+        return digest({'config':config,'image_capability':evidence,'schema':SCHEMA,'fields':FIELD_DEFINITIONS,'pipeline':'s07.1',
+            'prompt':(Path(__file__).parents[1]/'ai/prompts/wf02.txt').read_text()})
+
+    def request(self, pid, body, key, actor):
+        """创建持久提取任务并冻结完整输入；同键同体返回旧受理，不重复入队。
+
+        只接受当前 material 解析产物，替换提交留给 S09。此处仅更新最新任务
+        指针，不发布材料或修改业务输入版本；版本/角色/来源不符即失败。"""
+        with self.db.transaction() as conn:
+            def create(c):
+                p=get_project(c,pid)
+                self._revision(p,body.expected_input_revision)
+                context=EvidenceContext(self.db,self.settings,pid,body.file_ids,'material')
+                for fid in body.file_ids:
+                    f=c.execute(select(files).where(files.c.id==fid)).mappings().one()
+                    if f['replaces_file_id']:
+                        raise DomainError('FEATURE_NOT_AVAILABLE','替换材料切换属于S09，本阶段不提交替换',409)
+                request=MultimodalMaterialInput.from_context(context,FIELD_DEFINITIONS,MATERIAL_TYPES)
+                from app.ai.capabilities import image_evidence
+                snapshot={'image_capability_evidence':image_evidence(self.settings,self.settings.wf02_model_id or self.settings.model_name),
+                    'project_id':pid,'input_revision':p['input_revision'],'pins':context._pins,
+                    'context':p['context_json'],'project_scope':p['scope_json'],
+                    'scope':body.scope.model_dump(mode='json') if body.scope else p['scope_json'],
+                    'multimodal':request.payload()}
+                accepted=self.store._enqueue(c,pid,'extract_materials',{'snapshot':snapshot,'snapshot_hash':digest(snapshot),
+                    'config_hash':self.config_hash(),'publication_key':new_id('MEX'),'actor':actor},'material-extraction:'+key)
+                c.execute(update(files).where(files.c.id.in_(body.file_ids),files.c.project_id==pid).values(latest_material_job_id=accepted['job_id']))
+                return accepted
+            return perform_once(conn,pid,'material-extraction',key,{'body':body.model_dump(mode='json',exclude_unset=True),'actor':actor},create)
+
+    @staticmethod
+    def _revision(project, expected):
+        if project['input_revision']!=expected: raise DomainError('VERSION_CONFLICT','项目输入版本已变化')
+
+    def _lease(self,c,job):
+        if not c.execute(select(jobs.c.id).where(jobs.c.id==job['id'],jobs.c.state=='running',jobs.c.claim_token==job['claim_token'])).first():
+            raise DomainError('VERSION_CONFLICT','提取任务领取权已失效')
+
+    def _snapshot(self,c,snapshot,job):
+        """在提交事务内复核项目、文件及资产版本，防止旧模型响应覆盖新输入。
+
+        既检查 parse 指针，也比较图像/页清单；图像变化不得借同一文件 ID
+        继承旧观察。返回当前项目，任一依赖变化抛 VERSION_CONFLICT。"""
+        p=get_project(c,job['project_id'])
+        self._revision(p,snapshot['input_revision'])
+        if p['context_json']!=snapshot['context'] or p['scope_json']!=snapshot['project_scope']:
+            raise DomainError('VERSION_CONFLICT','项目上下文/范围已变化')
+        for fid,pin in snapshot['pins'].items():
+            f=c.execute(select(files).where(files.c.id==fid,files.c.project_id==p['id'])).mappings().first()
+            if not f or f['source_kind']!='material' or [f['sha256'],f['current_parse_job_id']]!=list(pin) or f['active_state'] in ('disabled','superseded') or f['latest_material_job_id']!=job['id']:
+                raise DomainError('VERSION_CONFLICT','材料来源或最新提取任务已变化')
+            parsed=c.execute(select(jobs).where(jobs.c.id==f['current_parse_job_id'],jobs.c.project_id==p['id'])).mappings().one()
+            frozen=snapshot['multimodal']
+            if (parsed['output_json'].get('visual_assets',[]) != [a for a in frozen['visual_assets'] if a['file_id']==fid] or
+                parsed['output_json'].get('page_manifest',[]) != [a for a in frozen['page_manifest'] if a['file_id']==fid]):
+                raise DomainError('VERSION_CONFLICT','材料图像指纹或页面清单已变化')
+        return p
+
+    def handle(self,job,progress):
+        """处理 WF02 任务：真实字节/文字输入、验证、映射来源、原子发布。
+
+        模型只返回候选。正式 ID、当前性、发布门槛和幂等由本服务决定；
+        未知/未处理图像不作为缺材料或可用证据，失败保留既有当前集合。
+        已提交后重试只回放账本，避免重复来源、材料和输入版本副作用。"""
+        payload=job['input_json'];snapshot=payload['snapshot']
+        if digest(snapshot)!=payload['snapshot_hash'] or self.config_hash()!=payload['config_hash']:
+            raise DomainError('VERSION_CONFLICT','快照/模型/提示词配置已变化，请新建任务')
+        with self.db.transaction() as c:
+            self._lease(c,job)
+            p=get_project(c,job['project_id'])
+            prior=p['operation_records_json'].get('effect:publish-materials:'+payload['publication_key'])
+            if prior:
+                result=deepcopy(prior['response']);result['replayed_publication']=True
+                result['published_current']=bool(result.get('current_material_ids')) and p['input_revision']==result.get('published_input_revision') and all(self._valid(c,c.execute(select(materials).where(materials.c.id==mid)).mappings().one()) for mid in result['current_material_ids'])
+                return result
+            self._snapshot(c,snapshot,job)
+        context=EvidenceContext(self.db,self.settings,job['project_id'],list(snapshot['pins']),'material')
+        request=MultimodalMaterialInput.from_context(context,FIELD_DEFINITIONS,MATERIAL_TYPES)
+        if request.payload()!=snapshot['multimodal'] or context.revision!=snapshot['input_revision']:
+            raise DomainError('VERSION_CONFLICT','图像/原文/页面清单不是冻结快照')
+        progress({'stage':'multimodal_extraction','images':len(request.visual_assets),'blocks':len(request.blocks)})
+        subcalls=[]
+        if self.settings.material_file_batches:
+            # Each complete file stays a semantic unit (including multi-page
+            # contracts). No page/block is discarded and no source is reassigned.
+            # Child outputs are validated against only their own pins; no partial
+            # child failure publishes. The existing final transaction rechecks
+            # the full snapshot/lease and publishes all results exactly once.
+            prepared={'source_rows':[],'material_candidates':[],'group_suggestions':[]}
+            payloads=[];results=[]
+            for fid in snapshot['pins']:
+                child=EvidenceContext(self.db,self.settings,job['project_id'],[fid],'material')
+                child_request=MultimodalMaterialInput.from_context(child,FIELD_DEFINITIONS,MATERIAL_TYPES)
+                progress({'stage':'multimodal_file','file_id':fid,'completed':len(results),'planned':len(snapshot['pins'])})
+                child_result=self.workflow_factory(self.settings,child).extract_material_fields(child_request)
+                mapped=prepare_visual_sources(child_result,child,child_request,job['id'])
+                for key in prepared:prepared[key].extend(mapped[key])
+                payloads.append(child_result.payload);results.append(child_result)
+                subcalls.append({'file_id':fid,**{k:getattr(child_result,k) for k in CALL_FIELDS}})
+            combined={key:[item for body in payloads for item in body[key]] for key in
+                ('processed_asset_ids','unresolved_asset_ids','unclassified_block_ids','questions')}
+            validators.partition(combined['processed_asset_ids'],combined['unresolved_asset_ids'],context.assets)
+            # Reconcile block coverage, including valid explicit unclassified
+            # output. It stays incomplete and is never relabelled as processed.
+            result=replace(results[0],payload=combined,delivered_assets=tuple(pair for r in results for pair in r.delivered_assets))
+        else:
+            result=self.workflow_factory(self.settings,context).extract_material_fields(request)
+            prepared=prepare_visual_sources(result,context,request,job['id'])
+        coverage={'page_manifest':list(request.page_manifest),'delivered_assets':[list(x) for x in result.delivered_assets],
+            'processed_asset_ids':result.payload['processed_asset_ids'],'unresolved_asset_ids':result.payload['unresolved_asset_ids'],
+            'unclassified_block_ids':result.payload['unclassified_block_ids']}
+        coverage['complete']=bool(request.visual_assets) and not coverage['unresolved_asset_ids'] and not coverage['unclassified_block_ids'] and all(p['image_state']=='ready' for p in request.page_manifest)
+        coverage['pages']=[{**page,'model_state':'processed' if page['asset_id'] in coverage['processed_asset_ids'] else 'unresolved' if page['asset_id'] in coverage['unresolved_asset_ids'] else 'image_unavailable'} for page in request.page_manifest]
+        call={k:getattr(result,k) for k in CALL_FIELDS}
+        if subcalls:call['subcalls']=subcalls
+        output={'published_current':False,'snapshot_hash':payload['snapshot_hash'],'coverage':coverage,
+            'questions':result.payload['questions'],'call':call,'group_suggestions':prepared['group_suggestions'],
+            'material_ids':[],'candidate_count':len(prepared['material_candidates'])}
+        with self.db.transaction() as c:
+            self._lease(c,job)
+            try:p=self._snapshot(c,snapshot,job)
+            except DomainError:
+                output.update(_task_error={'code':'VERSION_CONFLICT','message':'迟到结果未发布'},candidates=prepared['material_candidates'])
+                c.execute(update(jobs).where(jobs.c.id==job['id']).values(output_json=output));return output
+            def publish(conn):
+                for source in prepared['source_rows']:
+                    source['quality_json'].update(snapshot_hash=payload['snapshot_hash'])
+                    conn.execute(insert(source_blocks).values(**source))
+                mapped_blocks={**context.blocks,**{r['id']:block_view(r) for r in prepared['source_rows']}}
+                processed=set(coverage['processed_asset_ids'])
+                old=[r for r in conn.execute(select(materials).where(materials.c.project_id==p['id'],materials.c.artifact_state=='current')).mappings() if set(r['file_ids_json'])&set(snapshot['pins']) and self._valid(conn,r)]
+                planned=[]
+                for candidate in prepared['material_candidates']:
+                    item=deepcopy(candidate)
+                    fact_refs=[r['block_id'] for f in item['facts'] for r in f['source_refs']]
+                    bids=list(dict.fromkeys(item['source_block_ids']+fact_refs))
+                    aids=list(dict.fromkeys(item.get('visual_asset_ids',[])+[aid for aid,a in context.assets.items() if any(mapped_blocks[bid]['file_id']==a['file_id'] and mapped_blocks[bid]['page_index']==a['page_index'] for bid in bids)]))
+                    fids=list(dict.fromkeys([mapped_blocks[bid]['file_id'] for bid in bids]+[context.assets[aid]['file_id'] for aid in aids]))
+                    eligible=item['material_type']!='unknown' and bool(aids) and set(aids)<=processed
+                    state='needs_review' if result.is_simulated or not result.image_semantics_verified or item['questions'] or not item['facts'] or any(f['extraction_state']!='clear' for f in item['facts']) else 'usable'
+                    if any(mapped_blocks[r['block_id']]['method']=='visual_observation' for f in item['facts'] for r in f['source_refs']) or not any(item.get(k) for k in ('entity_name','person_name','product_model')):state='needs_review'
+                    if not coverage['complete'] and state=='usable':state='partial'
+                    for fact in item['facts']:fact['fact_id']=new_id('FCT')
+                    item.update(file_ids=fids,source_block_ids=bids,visual_asset_ids=aids,extraction_job_id=job['id'],supersedes_material_id=None,
+                        extraction_state=state,artifact_state='current' if eligible else 'superseded',relation_kind='atomic',group_members=[],canonical_member_id=None,
+                        provenance={'image_capability_evidence':snapshot.get('image_capability_evidence'),
+                            'origin_kind':'ai_extraction','pins':snapshot['pins'],'snapshot_hash':payload['snapshot_hash'],
+                            'call':next((entry for entry in subcalls if fids==[entry['file_id']]),call),
+                            'coverage':coverage,'scope':snapshot['scope'],'evidence_unit_ids':[],'created_at':now()})
+                    planned.append(item)
+                switch=bool(planned) and all(x['artifact_state']=='current' for x in planned) and coverage['complete']
+                # A partial/unknown retry cannot evict a prior complete current set.
+                if old and not switch:
+                    for item in planned:item['artifact_state']='superseded'
+                new_current=[]
+                for item in planned:
+                    mid=new_id('MAT');item['provenance']['evidence_unit_ids']=[mid];item['provenance']['leaf_material_ids']=[mid]
+                    stored=self._insert(conn,p['id'],item,mid);output['material_ids'].append(stored['material_id'])
+                    if stored['artifact_state']=='current':new_current.append(mid)
+                if new_current:
+                    if switch:
+                        self._retire(conn,p['id'],[r['id'] for r in old])
+                    output['invalidation']=self._invalidate(conn,p, [r['id'] for r in old] if switch else [], 'material_extraction')
+                    output['published_current']=True
+                    output['published_input_revision']=p['input_revision']+1
+                else:output['_task_error']={'code':'INPUT_NOT_READY','message':'未知/未处理图像或不完整新产物未替换当前集合'}
+                output['current_material_ids']=new_current
+                output['unpublished_material_ids']=[mid for mid in output['material_ids'] if mid not in new_current]
+                output['partial']=bool(output['unpublished_material_ids']) or not coverage['complete']
+                if new_current and output['partial']:
+                    output['_task_error']={'code':'MATERIAL_EXTRACTION_INCOMPLETE','message':'仅发布待复核的部分产物，未处理/未知部分保留历史'}
+                # Translate candidate locations to official material suggestions, never create groups automatically.
+                for suggestion in output['group_suggestions']:
+                    suggestion['member_material_ids']=[mid for mid,item in zip(output['material_ids'],planned) if set(suggestion.get('member_block_ids',[]))&set(item['source_block_ids']) or set(suggestion.get('member_asset_ids',[]))&set(item['visual_asset_ids'])]
+                    suggestion['confirmed']=False
+                conn.execute(update(jobs).where(jobs.c.id==job['id']).values(output_json=output,provider_run_ids_json=list(dict.fromkeys(c['provider_run_id'] for c in (subcalls or [call]) if c['provider_run_id']))))
+                return output
+            return perform_once(c,p['id'],'publish-materials',payload['publication_key'],{'snapshot_hash':payload['snapshot_hash']},publish)
+
+    def _insert(self,c,pid,item,mid=None):
+        """Append one immutable artifact after contract validation; lifecycle state is outside its content hash."""
+        item=deepcopy(item);mid=mid or new_id('MAT')
+        item.pop('material_id',None);item.pop('content_hash',None)
+        item['content_hash']=digest({k:v for k,v in item.items() if k!='artifact_state'})
+        schema_validate('Material',{'material_id':mid,**item})
+        row={'id':mid,'project_id':pid,**{k+'_json':item[k] for k in JSON_FIELDS},**{k:item[k] for k in SCALARS}}
+        c.execute(insert(materials).values(**row));return view(row)
+
+    def _valid(self,c,row,seen=None):
+        """判断材料及全部成员是否仍依赖当前来源；不改历史记录。
+
+        当前保守绑定整批 pin。递归检查成员并防御历史脏数据中的环，
+        关系不能因为文件名相同或成员 ID 仍存在就继续充当当前证据。"""
+        seen=set() if seen is None else set(seen)
+        if row['id'] in seen or row['artifact_state']!='current' or not row['provenance_json'].get('pins'):return False
+        seen.add(row['id'])
+        for fid,pin in row['provenance_json']['pins'].items():
+            f=c.execute(select(files).where(files.c.id==fid,files.c.project_id==row['project_id'])).mappings().first()
+            if not f or [f['sha256'],f['current_parse_job_id']]!=list(pin) or f['active_state'] in ('superseded','disabled'):return False
+        for member in row['group_members_json']:
+            m=c.execute(select(materials).where(materials.c.id==member['material_id'],materials.c.project_id==row['project_id'])).mappings().first()
+            if not m or not self._valid(c,m,seen):return False
+        return True
+
+    def list(self,pid,include_history=False):
+        """返回当前有效目录或完整历史；current 不代表 usable/业务支持。
+
+        旧来源/成员失效的行在视图中标 superseded，内容与 hash 不覆写。"""
+        with self.db.transaction() as c:
+            get_project(c,pid);items=[]
+            for row in c.execute(select(materials).where(materials.c.project_id==pid).order_by(materials.c.id)).mappings():
+                valid=self._valid(c,row)
+                if not valid and not include_history:continue
+                item=view(row)
+                if not valid:item['artifact_state']='superseded'
+                items.append(item)
+            return {'items':items,'total':len(items)}
+
+    def _current(self,c,mid,pid=None):
+        """Resolve a same-project current artifact; reject missing, superseded or stale dependencies."""
+        row=c.execute(select(materials).where(materials.c.id==mid)).mappings().first()
+        if not row or (pid and row['project_id']!=pid):raise DomainError('RESOURCE_NOT_FOUND','材料不存在',404)
+        if not self._valid(c,row):raise DomainError('VERSION_CONFLICT','材料或成员/来源已过期')
+        return row
+
+    def _retire(self,c,pid,ids):
+        """退役旧产物及所有依赖组，只修改生命周期，不删除事实/来源或改哈希。"""
+        retired=set(ids);changed=True
+        rows=list(c.execute(select(materials).where(materials.c.project_id==pid,materials.c.artifact_state=='current')).mappings())
+        while changed:
+            changed=False
+            for row in rows:
+                if row['id'] not in retired and any(m['material_id'] in retired for m in row['group_members_json']):retired.add(row['id']);changed=True
+        if retired:c.execute(update(materials).where(materials.c.project_id==pid,materials.c.id.in_(retired)).values(artifact_state='superseded'))
+        return sorted(retired)
+
+    def _invalidate(self,c,p,ids,reason):
+        """递增输入版本并清空当前核验指针，记录变更依赖；不伪造尚未实现的重检。"""
+        c.execute(update(projects).where(projects.c.id==p['id']).values(input_revision=p['input_revision']+1,
+            current_verification_job_id=None,state=p['state'] if p['state'] in ('archived','abandoned') else 'reviewing',updated_at=now()))
+        return {'old_input_revision':p['input_revision'],'new_input_revision':p['input_revision']+1,
+            'changed_material_ids':ids,'reason':reason,'verification_invalidated':True,'recheck_state':'not_implemented_s08_s09'}
+
+    def amend(self,mid,body,key,actor,kind):
+        """人工分类/字段修订发布新产物，保留旧材料、事实及关联组历史。
+
+        要求当前 input_revision 与当前成员/来源。同键重放无额外副作用。
+        分类不能证明字段正确，人工修订也不能抹除模拟 provenance。"""
+        with self.db.transaction() as c:
+            initial=c.execute(select(materials).where(materials.c.id==mid)).mappings().first()
+            if not initial:raise DomainError('RESOURCE_NOT_FOUND','材料不存在',404)
+            pid=initial['project_id']
+            def change(conn):
+                p=get_project(conn,pid);self._revision(p,body.expected_input_revision)
+                row=self._current(conn,mid);item=view(row)
+                if kind=='classification':
+                    if len(set(body.labels))!=len(body.labels):raise DomainError('INPUT_INVALID','标签重复',422)
+                    item.update(material_type=body.material_type,labels=body.labels)
+                else:self._correct(conn,row,item,body,actor)
+                item.update(supersedes_material_id=mid,artifact_state='current')
+                provenance=item['provenance'];provenance.update(origin_kind='manual_'+kind,actor=actor,reason=body.reason,created_at=now())
+                # Classification/grouping cannot certify original image semantics or resolve unseen fields.
+                if kind=='classification' or provenance.get('call',{}).get('is_simulated') or any(f['extraction_state']!='clear' for f in item['facts']):item['extraction_state']='needs_review'
+                new_id_=new_id('MAT')
+                if item['relation_kind']=='atomic':
+                    provenance['evidence_unit_ids']=[new_id_];provenance['leaf_material_ids']=[new_id_]
+                retired=self._retire(conn,pid,[mid]);provenance['invalidation']=self._invalidate(conn,p,retired,kind)
+                return self._insert(conn,pid,item,new_id_)
+            return perform_once(c,pid,'material-'+kind,key,{'mid':mid,'body':body.model_dump(mode='json'),'actor':actor},change)
+
+    def _correct(self,c,row,item,body,actor):
+        """核对 fact/source 归属后追加 manual_correction 来源和新事实 ID。
+
+        旧 OCR/视觉观察不修改；新誊写绑定原页、原块、图像指纹及操作人。
+        输入 normalized_value 是人工声明，不能据此认证网站、签章或真实性。"""
+        if len({x.fact_id for x in body.corrections})!=len(body.corrections):raise DomainError('INPUT_INVALID','同字段不能重复修订',422)
+        facts={f['fact_id']:f for f in item['facts']}
+        for correction in body.corrections:
+            fact=facts.get(correction.fact_id)
+            if not fact or correction.source_block_id not in {r['block_id'] for r in fact['source_refs']}:
+                raise DomainError('INPUT_INVALID','字段和来源不属于当前材料',422)
+            old=c.execute(select(source_blocks).where(source_blocks.c.id==correction.source_block_id,source_blocks.c.project_id==row['project_id'])).mappings().first()
+            if not old or old['file_id'] not in row['file_ids_json']:raise DomainError('INPUT_INVALID','来源归属不符',422)
+            source_asset=None
+            parse=c.execute(select(jobs).where(jobs.c.id==old['parse_job_id'],jobs.c.project_id==row['project_id'])).mappings().one()
+            for asset in parse['output_json'].get('visual_assets',[]):
+                if asset['file_id']==old['file_id'] and asset['page_index']==old['page_index']:
+                    source_asset=asset;break
+            new=dict(old);bid=new_id('BLK');new.update(id=bid,text=correction.transcription_text,method='manual_correction',bbox_json=None,
+                quality_json={'origin_block_id':old['id'],'actor':actor,'reason':body.reason,'created_at':now(),'human_verified':True,
+                    'visual_asset_id':source_asset['asset_id'] if source_asset else old['visual_asset_id'],'region':old['quality_json'].get('region'),
+                    'asset_sha256':source_asset['sha256'] if source_asset else old['quality_json'].get('asset_sha256'),
+                    'source_transform':source_asset['source_transform'] if source_asset else None,'is_simulated':row['provenance_json'].get('call',{}).get('is_simulated',False)})
+            if source_asset:new['visual_asset_id']=source_asset['asset_id']
+            c.execute(insert(source_blocks).values(**new))
+            fact.update(raw_value=correction.transcription_text,normalized_value=correction.normalized_value,unit=correction.unit,
+                extraction_state='clear',source_refs=[{'block_id':bid,'quote':correction.transcription_text,'source_method':'manual_correction'}])
+            item['source_block_ids'].append(bid)
+            if fact['field_key'] in ('entity_name','person_name','product_model'):
+                item[fact['field_key']]=correction.normalized_value if isinstance(correction.normalized_value,str) else None
+        # All copied facts get new IDs; old fact bindings remain immutable in old artifacts.
+        for fact in item['facts']:fact['fact_id']=new_id('FCT')
+        item['provenance']['correction_bindings']=[{'old_fact_id':x.fact_id,'new_fact_id':facts[x.fact_id]['fact_id'],
+            'origin_block_id':x.source_block_id,'new_block_id':facts[x.fact_id]['source_refs'][0]['block_id']} for x in body.corrections]
+
+    def group(self,pid,body,key,actor):
+        """人工确认同文档、证据集或重复视图，追加关系产物及版本依赖。
+
+        不从标题/相邻文件名生成事实。拒绝跨项目、旧成员、重叠叶子与环；
+        重复视图仅取 canonical 事实/单位，不将截图数量当人数或业绩数。
+        修订可替代旧组，但不能把被替代组或其上级再作为新组成员。"""
+        with self.db.transaction() as c:
+            def create(conn):
+                p=get_project(conn,pid);self._revision(p,body.expected_input_revision)
+                ids=body.member_material_ids
+                if len(set(ids))!=len(ids):raise DomainError('INPUT_INVALID','成员不能重复',422)
+                rows=[self._current(conn,mid,pid) for mid in ids]
+                prior=None
+                if body.supersedes_material_id:
+                    prior=self._current(conn,body.supersedes_material_id,pid)
+                    if prior['relation_kind']=='atomic':raise DomainError('INPUT_INVALID','归组修订只能替换关系产物',422)
+                    pending=list(rows);visited=set()
+                    while pending:
+                        member=pending.pop()
+                        if member['id']==prior['id']:raise DomainError('INPUT_INVALID','新组不能引用被替代的旧组或其上级',422)
+                        if member['id'] in visited:continue
+                        visited.add(member['id'])
+                        pending.extend(self._current(conn,x['material_id'],pid) for x in member['group_members_json'])
+                if body.relation_kind=='duplicate_views':
+                    if body.canonical_member_id not in ids:raise DomainError('INPUT_INVALID','重复视图必须选择组内canonical',422)
+                elif body.canonical_member_id is not None:raise DomainError('INPUT_INVALID','只有重复视图指定canonical',422)
+                # Disjoint leaf dependencies prevent nested cycles and double counting through overlapping groups.
+                units=[set(r['provenance_json']['leaf_material_ids']) for r in rows]
+                if any(units[i]&units[j] for i in range(len(units)) for j in range(i)):
+                    raise DomainError('INPUT_INVALID','成员包含重叠证据或循环归组',422)
+                for field in ('entity_name','person_name','product_model'):
+                    names={r[field] for r in rows if r[field]}
+                    if len(names)>1:raise DomainError('INPUT_INVALID','成员主体/人员/产品冲突，需先核对字段',422)
+                chosen=next((r for r in rows if r['id']==body.canonical_member_id),None)
+                evidence_rows=[chosen] if chosen else rows
+                pins={fid:pin for r in rows for fid,pin in r['provenance_json']['pins'].items()}
+                group_id=new_id('MAT')
+                item={'title':body.title,'material_type':body.material_type,'labels':list(dict.fromkeys([body.material_type]+[t for r in rows for t in r['labels_json']])),
+                    'file_ids':list(dict.fromkeys(f for r in rows for f in r['file_ids_json'])),
+                    'source_block_ids':list(dict.fromkeys(b for r in rows for b in r['source_block_ids_json'])),
+                    'visual_asset_ids':list(dict.fromkeys(a for r in rows for a in r['visual_asset_ids_json'])),
+                    'facts':[dict(deepcopy(f),fact_id=new_id('FCT')) for r in evidence_rows for f in r['facts_json']],
+                    **{field:next((r[field] for r in rows if r[field]),None) for field in ('entity_name','person_name','product_model')},
+                    'extraction_job_id':None,'supersedes_material_id':prior['id'] if prior else None,'extraction_state':'needs_review','artifact_state':'current',
+                    'questions':list(dict.fromkeys(q for r in rows for q in r['questions_json'])),
+                    'relation_kind':body.relation_kind,'canonical_member_id':body.canonical_member_id,
+                    'group_members':[{'material_id':r['id'],'role':'canonical' if r['id']==body.canonical_member_id else 'duplicate_view' if chosen else 'supporting'} for r in rows],
+                    'provenance':{'origin_kind':'manual_group','pins':pins,'actor':actor,'reason':body.reason,'created_at':now(),
+                        'member_bindings':[{'material_id':r['id'],'content_hash':r['content_hash']} for r in rows],
+                        'evidence_unit_ids':deepcopy(chosen['provenance_json']['evidence_unit_ids']) if chosen else [group_id],
+                        'leaf_material_ids':sorted(set.union(*units)),
+                        'counting_policy':'canonical_only' if chosen else 'members_require_business_deduplication',
+                        'call':{'is_simulated':any(r['provenance_json'].get('call',{}).get('is_simulated',False) for r in rows)}}}
+                retired=self._retire(conn,pid,[prior['id']]) if prior else []
+                item['provenance']['invalidation']=self._invalidate(conn,p,ids+retired,'manual_group')
+                return self._insert(conn,pid,item,group_id)
+            return perform_once(c,pid,'material-group',key,{'body':body.model_dump(mode='json'),'actor':actor},create)
+
+    def evidence_units(self,pid,material_ids):
+        """Future S08 must use current real usable artifacts and non-overlapping leaves."""
+        with self.db.transaction() as c:
+            rows=[self._current(c,mid,pid) for mid in material_ids]
+            leaves=set();units=[]
+            for row in rows:
+                provenance=row['provenance_json']
+                if row['extraction_state']!='usable' or provenance.get('call',{}).get('is_simulated',True):
+                    raise DomainError('INPUT_NOT_READY','未知/模拟/待复核材料不能作为正式可用证据')
+                current=set(provenance['leaf_material_ids'])
+                if leaves & current:raise DomainError('INPUT_INVALID','证据单位重叠，不能重复计数',422)
+                leaves |= current;units.extend(provenance['evidence_unit_ids'])
+            selected=set(material_ids)
+            for relation in c.execute(select(materials).where(materials.c.project_id==pid,materials.c.relation_kind=='duplicate_views',materials.c.artifact_state=='current')).mappings():
+                if self._valid(c,relation) and leaves & set(relation['provenance_json']['leaf_material_ids']) and relation['id'] not in selected:
+                    raise DomainError('INPUT_NOT_READY','已有重复视图关系，须选择canonical关系产物，不能按截图计数')
+            return list(dict.fromkeys(units))

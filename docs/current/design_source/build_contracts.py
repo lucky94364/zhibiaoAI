@@ -101,6 +101,7 @@ S["Material"]["properties"].update({"relation_kind": enum("atomic", "same_docume
 S["Material"]["required"] += ["material_id", "file_ids", "extraction_job_id", "artifact_state", "extraction_state", "content_hash"]
 S["MaterialClassificationRequest"] = obj({"expected_input_revision": revision, "material_type": material_type, "labels": array(material_type), "reason": nonempty})
 S["MaterialGroupRequest"] = obj({"expected_input_revision": revision, "title": nonempty, "material_type": material_type, "member_material_ids": {"type": "array", "minItems": 2, "items": ref("Id")}, "relation_kind": enum("same_document", "evidence_set", "duplicate_views"), "canonical_member_id": nullable(ref("Id")), "reason": nonempty}, ["expected_input_revision", "title", "material_type", "member_material_ids", "relation_kind", "reason"])
+S["MaterialGroupRequest"]["properties"]["supersedes_material_id"] = nullable(ref("Id"))
 S["MaterialGroupingSuggestion"] = obj({"member_block_ids": strings, "member_asset_ids": strings, "visual_refs": array(ref("VisualObservationPointer")), "relation_kind": enum("same_document", "evidence_set", "duplicate_views"), "reason": nonempty, "source_refs": array(ref("SourceRef"))}, ["relation_kind", "reason", "source_refs"])
 S["MaterialGroupingSuggestion"]["description"] = "至少两个可解析的独立成员，基于block或asset定位候选；依据为source_refs或visual_refs，跨字段由服务端校验；仅建议，人确认后建组。"
 S["MaterialEvidenceRef"] = obj({"kind": enum("material"), "material_id": ref("Id"), "fact_id": ref("Id"), "block_id": ref("Id"), "quote": nonempty}, ["material_id", "fact_id", "block_id", "quote"])
@@ -219,7 +220,7 @@ endpoint("/projects/{project_id}/responses", "post", "create_response_record", "
 for operation in paths["/projects/{project_id}/responses"].values():
     operation["x-priority"] = "P1"
     operation["description"] = "后续增强接口，P0不开放；需追加响应表、快照绑定、证据类型校验和界面。"
-openapi = {"openapi": "3.1.0", "info": {"title": "智标AI招标要求与材料核验设计 API", "version": "2.1.1", "description": "目标设计含P0/P1及WF02多模态增补；实际实现以运行时OpenAPI和progress为准。S06要求链路已通过mock验证，集团真实模型与图像能力未验收。工作流在项目代码编排。X-Actor-Id仅为本机试验标签。"}, "servers": [{"url": "http://localhost:8000/api/v1", "description": "开发地址；实际已实现子集以运行时OpenAPI和progress为准"}], "paths": paths, "components": {"schemas": openapi_refs(S)}}
+openapi = {"openapi": "3.1.0", "info": {"title": "智标AI招标要求与材料核验设计 API", "version": "2.1.1", "description": "目标设计含P0/P1及WF02多模态增补；实际实现以运行时OpenAPI和progress为准。S06要求与S07材料链路已通过mock验证，集团真实模型与图像能力未验收。工作流在项目代码编排。X-Actor-Id仅为本机试验标签。"}, "servers": [{"url": "http://localhost:8000/api/v1", "description": "开发地址；实际已实现子集以运行时OpenAPI和progress为准"}], "paths": paths, "components": {"schemas": openapi_refs(S)}}
 (OUT / "openapi.json").write_text(json.dumps(openapi, ensure_ascii=False, indent=2), encoding="utf-8")
 
 # Small, explicitly synthetic in-memory contract fixtures, not OCR outputs.

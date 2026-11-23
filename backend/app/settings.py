@@ -24,12 +24,20 @@ class Settings(BaseSettings):
     model_name: str = ""
     model_protocol: str = "openai_chat"
     model_json_mode: bool = False
+    model_capability_file: Path | None = None
+    wf02_reference_protocol: Literal["quote", "fragments_v1"] = "quote"
+    material_coverage_retries: int = Field(default=0, ge=0, le=1)
+    material_file_batches: bool = False
+    wf01_reconcile_protocol: Literal["regenerate", "selection_v1"] = "regenerate"
+    wf01_reference_protocol: Literal["quote", "fragments_v1"] = "quote"
+    ai_format_retries: int = Field(default=1, ge=0, le=2)
     model_max_tokens: int = Field(default=1024, ge=1, le=65536)
     model_enable_thinking: bool | None = None
     model_reasoning_effort: str = ""
     wf01_model_id: str = ""
     wf02_model_id: str = ""
     wf03_model_id: str = ""
+    requirement_reuse_compatible: bool = False
     requirement_batch_blocks: int = Field(default=8, ge=1, le=100)
     requirement_batch_chars: int = Field(default=16000, ge=100, le=100000)
     requirement_merge_blocks: int = Field(default=16, ge=1, le=100)
@@ -61,6 +69,11 @@ class Settings(BaseSettings):
     @classmethod
     def root_storage(cls, value: Path) -> Path:
         return (PROJECT_ROOT / value).resolve()
+
+    @field_validator('model_capability_file')
+    @classmethod
+    def capability_path(cls,value):
+        return (PROJECT_ROOT/value).resolve() if value is not None else None
 
     @field_validator("database_url")
     @classmethod

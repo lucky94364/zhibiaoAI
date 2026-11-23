@@ -28,17 +28,20 @@ def response_schema(name):
     return {'$schema':SCHEMA['$schema'], **root, '$defs':definitions}
 
 
-def invalid(message='AI 输出或引用不符合约定'):
-    raise DomainError('AI_OUTPUT_INVALID', message, 422)
+def invalid(message='AI 输出或引用不符合约定', details=None):
+    raise DomainError('AI_OUTPUT_INVALID', message, 422, details)
 
 
-def schema_validate(name, data):
-    if not Draft202012Validator({**SCHEMA, '$ref': f'#/$defs/{name}'}).is_valid(data):
-        invalid(f'{name} 类型或枚举无效')
+def schema_validate(name, data, document=None):
+    # Report only field paths/validator names, never values, quotes or document text.
+    errors=list(Draft202012Validator(document or {**SCHEMA, '$ref': f'#/$defs/{name}'}).iter_errors(data))
+    if errors:
+        raise DomainError('AI_OUTPUT_INVALID',f'{name} 类型或枚举无效',422,
+            {'schema':name,'violations':[{'path':list(e.absolute_path),'validator':e.validator} for e in errors[:12]]})
     return deepcopy(data)
 
 
-def parse_output(name, raw):
+def parse_output(name, raw, document=None):
     if not isinstance(raw, str) or len(raw.encode()) > 2_000_000:
         invalid('输出必须为限制内的 JSON 文本')
     def pairs(items):
@@ -50,6 +53,6 @@ def parse_output(name, raw):
         return result
     try:
         data = json.loads(raw, object_pairs_hook=pairs, parse_constant=lambda _: invalid('非有限数字'))
-        return schema_validate(name, data)
+        return schema_validate(name, data, document)
     except (ValueError, TypeError, RecursionError):
         invalid('输出不是合法 JSON')

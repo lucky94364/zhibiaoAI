@@ -33,31 +33,34 @@
       "title": "解析、OCR与来源预览",
       "status": "partial",
       "evidence_file": "S04.md",
-      "scope": "真实PDF/PNG解析、Tesseract OCR及合成DOCX冻结预览已验证；公开DOC/实际业务DOCX未验收"
+      "scope": "真实PDF/PNG、Tesseract及合成DOCX已验证；授权业务DOCX实际解析36页713块，冻结排版仍需人工对照，公开DOC未验收"
     },
     {
       "id": "S05",
       "title": "AI接口与校验",
-      "status": "implemented_mock",
+      "status": "integrated",
       "evidence_file": "S05.md",
-      "scope": "三业务port、显式mock、真实PNG字节解析、来源/逻辑/视觉/覆盖校验、官方文本及集团MinerU图像chat客户端；模拟HTTP/结构反例验证，真实模型及OCR尚未验收",
+      "scope": "真实文本及部署绑定多图协议已验证，严格JSON/逻辑/引用校验及有界格式重生成；MinerU保真与完整性未通过，WF03未验收",
       "last_verified_on": "2026-11-23",
-      "verification": "S05 64 passed；全量98 passed；临时空库upgrade/current/check最终复核通过；锁文件、文档契约/历史保留校验与diff检查通过；无真实集团网络请求"
+      "verification": "真实文本、随机码异图及空白对照通过；图像能力证据仅绑定实际部署，不认证业务语义；最终回归见S12.md"
     },
     {
       "id": "S06",
       "title": "要求提取与确认",
-      "status": "implemented_mock",
+      "status": "integrated",
       "evidence_file": "S06.md",
-      "scope": "独立招标要求提取、全量来源快照/分批/受控跨章节合并、不可变修订及哈希绑定确认；mock及本机API/worker已验证，真实模型语义未验收",
+      "scope": "真实WF01限定接入：授权DOCX 90批完成，兼容同源细化后186条待复核要求，711/713块processed；2块unresolved，非完整覆盖及业务准确率验收",
       "last_verified_on": "2026-11-23",
-      "verification": "S06 32 passed；全量131 passed；独立API/worker HTTP及重启读取通过；临时库upgrade/current/check通过(head=0003_s06)；锁文件、文档契约/历史保留及diff校验通过；无真实模型调用"
+      "verification": "real-refine-tender-20261123-220627；coverage.complete=false；严格来源/逻辑/条件保留及版本发布；185项程序边界回归通过"
     },
     {
       "id": "S07",
       "title": "材料分类与字段",
-      "status": "not_started",
-      "evidence_file": null
+      "status": "integrated",
+      "evidence_file": "S07.md",
+      "scope": "真实WF02三份模拟材料固定配置连续3轮完整覆盖，全部needs_review；真实空白/主体缺失/图文冲突反例通过；非业务准确率",
+      "last_verified_on": "2026-11-23",
+      "verification": "real-materials-repeat-20261123-215054 三轮complete=true；real-negatives-20261123-215102 三项通过；0006迁移历史保留；185项程序边界回归通过"
     },
     {
       "id": "S08",
@@ -86,8 +89,9 @@
     {
       "id": "S12",
       "title": "真实AI联通",
-      "status": "not_started",
-      "evidence_file": null
+      "status": "partial",
+      "evidence_file": "S12.md",
+      "scope": "真实文本/部署绑定多图、WF02连续三轮和反例已接通；WF01发布186条待复核要求但711/713块覆盖仍不完整；MinerU保真/解析器和WF03未验收"
     },
     {
       "id": "S13",
@@ -119,30 +123,59 @@
   },
   "material_multimodal_design": {
     "contract_version": "2.1.1",
-    "status": "designed",
+    "status": "integrated",
     "evidence_file": "V2.1_多模态材料提取修订.md",
-    "scope": "2.1.1契约；S05受控图像解析与视觉结构校验已验证，mock交付真实PNG字节；真实模型图像理解和业务闭环未验收",
-    "real_image_protocol": "official_protocol_selected_private_capability_unverified",
-    "real_image_probe": "not_run"
+    "scope": "真实WF02三份模拟材料联合图像/OCR/原生文本成功，全部待复核；非业务准确率验收",
+    "real_image_protocol": "official_chat_deployment_bound_evidence",
+    "real_image_probe": "passed_2026-11-23"
   },
   "model_integration": {
     "decision_on": "2026-11-23",
     "orchestration": "local_code",
     "provider": "internal_model",
     "protocol": "official_openai_chat",
-    "protocol_implementation": "implemented_mock_transport_verified",
+    "protocol_implementation": "integrated_text_and_bound_image_transport",
     "candidate_names": [
       "DeepSeek-V4.1-Flash",
       "Qwen3.8-27B"
     ],
-    "private_text_probe": "not_run",
-    "private_image_probe": "not_run",
+    "private_text_probe": "passed_2026-11-23",
+    "private_image_probe": "passed_ordered_three_images_random_codes_blank_control_2026-11-23",
     "ocr_candidate": "MinerU2.5-Pro",
-    "mineru_adapter": "image_chat_client_mock_transport_verified_parser_unavailable",
-    "evidence_file": "S05.md",
+    "mineru_adapter": "real_chat_reachable_but_fidelity_and_truncation_failed_parser_unavailable",
+    "evidence_file": "S12.md",
     "provided_text_model_id": "DeepSeek-V4-Flash",
     "provided_ocr_model_id": "mineru2_5",
     "provided_base_url": "https://modelapi-test.haier.net/model/v1",
     "mineru_protocol": "group_supplied_chat_completions"
+  },
+  "acceptance_policy": {
+    "mode": "real_model_required",
+    "mock_is_acceptance": false,
+    "env_update_authorized": true,
+    "next_task": "S12真实接入验收子集及S04/S06/S07真实运行问题修复；S08暂不启动",
+    "full_tender_extraction": "partial_published_186_requirements_processed_711_of_713_complete_false_real-refine-tender-20261123-220627",
+    "wf02_repeatability": "three_consecutive_complete_real-materials-repeat-20261123-215054",
+    "real_negative_controls": "three_passed_real-negatives-20261123-215102"
+  },
+  "regression": {
+    "verified_on": "2026-11-23",
+    "tests_passed": 185,
+    "warnings": 1,
+    "scope": "deterministic_program_boundaries_only",
+    "evidence_file": "S12.md",
+    "elapsed_seconds": 112.66
+  },
+  "coordination_review": {
+    "date": "2026-11-23",
+    "decision": "accept_limited_integration_and_proceed_s08",
+    "basis": "用户允许保留不影响安全的未跑通案例，推进进度；见S12.md指挥复核记录",
+    "retained_limits": [
+      "WF01 711/713块覆盖，2块unresolved，186条待复核要求",
+      "MinerU保真未通过，解析器未启用",
+      "Word冻结分页人工对照及业务准确率未验收"
+    ],
+    "next_stage": "S08",
+    "next_scope": "条件规则、真实WF03建议与后置校验、结果矩阵API、人工复核与待办；不扩展S09/S10"
   }
 }

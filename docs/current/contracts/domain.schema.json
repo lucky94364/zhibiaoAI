@@ -1789,6 +1789,16 @@
         "reason": {
           "type": "string",
           "minLength": 1
+        },
+        "supersedes_material_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [

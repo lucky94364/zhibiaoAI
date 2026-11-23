@@ -140,3 +140,17 @@ P0 capabilities 增加可选 export_kinds，按实际已实现能力返回；P1 
 - POST `/projects/{id}/reviews`：仅 target_kind=requirement，携带当前 target_revision/expected_input_revision；check 复核暂返回 FEATURE_NOT_AVAILABLE。confirm/request_changes 仅影响确认状态。
 
 Scope 对齐 requirement_domains 和 selection_mode。labels/chapters 作为模型范围提示，不据此删减来源；遍历所选招标文件全部当前块。已明确超出领域的候选记入任务 out_of_scope_candidates，unknown 保留，不能靠文件名/标签当证明。coverage 同时保留输入/已处理/未解决块及解析缺口；结构覆盖完整不证明语义提取完整。全部不可读/未解决时任务失败且保留旧清单。未实现要求导出、前端接线、材料提取或正式核验。
+
+## S07 已实现子集（2026-11-23）
+
+以下路径相对 `/api/v1`；写入沿用 Idempotency-Key / X-Actor-Id：
+
+- POST `/projects/{id}/material-extractions`：ExtractionRequest（file_ids、expected_input_revision、可选完整 scope），只接受同项目当前 material 解析产物。202 返回持久 extract_materials 任务。
+- GET `/projects/{id}/materials`：当前且来源/成员仍有效的目录；include_history=true 回看旧、未知、未发布产物。current 是目录当前版本，extraction_state=needs_review 仍不能作正式可用证据。
+- POST `/materials/{id}/classification`：MaterialClassificationRequest，分类/受控标签不能当事实证明，返回新材料，旧产物及关联组失效。
+- POST `/materials/{id}/corrections`：MaterialCorrectionRequest，fact/source 必须属于当前材料，返回新事实及 manual_correction 来源的新材料。
+- POST `/projects/{id}/material-groups`：MaterialGroupRequest，人工确认来源关系，模型建议不会自动调用。兼容新增可选 supersedes_material_id，供关系修订；旧组必须当前，禁止引用被替代组或其上级。duplicate_views 必须有组内 canonical，其他关系不接受 canonical。
+
+任务 output 保留 call 的 provider/is_simulated、coverage 的逐页 image_state/ocr_state/model_state、实际交付图像指纹、processed/unresolved 和 unclassified、questions、未确认 group_suggestions，以及 current/unpublished_material_ids。部分发布与技术失败分别记录，不能只看技术任务状态推断材料缺失。来源通过现有文件详情/历史 parse_job_id 与页面 API 定位；visual_observation 与 manual_correction 方法显式区分 OCR。
+
+所有人工变动递增 input_revision 并保存 invalidation，核验/局部重检仍未实现。没有开放任意客户端视觉观察上传、结果确认改结论或替换旧文件的旁路。机器契约保持2.1.1，仅增加组修订的可选属性；当前前端原型未接线。

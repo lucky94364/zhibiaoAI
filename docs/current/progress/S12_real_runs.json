@@ -1,0 +1,1087 @@
+{
+  "date": "2026-11-23",
+  "business_accuracy_verified": false,
+  "scope": "sanitized real-run index; original text/raw replies/secrets excluded; all successes and failures retained",
+  "runs": [
+    {
+      "is_simulated": false,
+      "validated": false,
+      "run_dir": "var/acceptance/real-controls-20261123-110149",
+      "captured_run_ids": []
+    },
+    {
+      "is_simulated": false,
+      "validated": true,
+      "run_dir": "var/acceptance/real-controls-20261123-110237",
+      "captured_run_ids": [
+        "chatcmpl-ae27327a817bac54"
+      ]
+    },
+    {
+      "is_simulated": false,
+      "validated": true,
+      "run_dir": "var/acceptance/real-controls-20261123-162810",
+      "captured_run_ids": [
+        "chatcmpl-98a856fcb60852e4"
+      ]
+    },
+    {
+      "is_simulated": false,
+      "probe_only": true,
+      "validated": true,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "run_dir": "var/acceptance/real-hard-batch-20261123-212817",
+      "captured_run_ids": [
+        "chatcmpl-a636e70bf570b797"
+      ]
+    },
+    {
+      "is_simulated": false,
+      "probe_only": true,
+      "validated": true,
+      "run_dir": "var/acceptance/real-hard-merge-20261123-214834",
+      "captured_run_ids": []
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "failed",
+      "materials": 0,
+      "categories": [],
+      "states": [],
+      "run_dir": "var/acceptance/real-materials-20261123-110527",
+      "captured_run_ids": [
+        "chatcmpl-afa2256f1b6aa899",
+        "chatcmpl-b85acab17ca209a5"
+      ],
+      "error_code": "AI_OUTPUT_INVALID"
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "failed",
+      "materials": 3,
+      "categories": [
+        "personnel_certificate",
+        "business_license",
+        "financial_report"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-20261123-110810",
+      "captured_run_ids": [],
+      "error_code": "MATERIAL_EXTRACTION_INCOMPLETE",
+      "coverage": {
+        "complete": false,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 26
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "succeeded",
+      "materials": 3,
+      "categories": [
+        "personnel_certificate",
+        "financial_report",
+        "business_license"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-20261123-111417",
+      "captured_run_ids": [],
+      "coverage": {
+        "complete": true,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "failed",
+      "materials": 0,
+      "categories": [],
+      "states": [],
+      "run_dir": "var/acceptance/real-materials-20261123-162819",
+      "captured_run_ids": [
+        "chatcmpl-b55d8fe08b1173fe",
+        "chatcmpl-a0df72665868ef32"
+      ],
+      "error_code": "AI_OUTPUT_INVALID"
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "failed",
+      "materials": 0,
+      "categories": [],
+      "states": [],
+      "run_dir": "var/acceptance/real-materials-20261123-163254",
+      "captured_run_ids": [
+        "chatcmpl-b55f07063f7df5c7",
+        "chatcmpl-b0da2ca9b6d971d9"
+      ],
+      "error_code": "AI_OUTPUT_INVALID"
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "succeeded",
+      "materials": 3,
+      "categories": [
+        "financial_report",
+        "business_license",
+        "personnel_certificate"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-20261123-163622",
+      "captured_run_ids": [
+        "chatcmpl-a0ad354d1d149d29",
+        "chatcmpl-91100fb8f116c670"
+      ],
+      "coverage": {
+        "complete": true,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "failed",
+      "materials": 3,
+      "categories": [
+        "business_license",
+        "financial_report",
+        "personnel_certificate"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-20261123-163838",
+      "captured_run_ids": [
+        "chatcmpl-b5cf77e3b812671a"
+      ],
+      "error_code": "MATERIAL_EXTRACTION_INCOMPLETE",
+      "coverage": {
+        "complete": false,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 23
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "succeeded",
+      "materials": 3,
+      "categories": [
+        "business_license",
+        "financial_report",
+        "personnel_certificate"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-20261123-212909",
+      "captured_run_ids": [
+        "chatcmpl-828e7d5a2ebf5461",
+        "chatcmpl-a61ade769b56df6d",
+        "chatcmpl-b3def9ee056b1a1e",
+        "chatcmpl-b3a36a0d2da46cae",
+        "chatcmpl-b938069f0de5264f",
+        "chatcmpl-873129fd62464869",
+        "chatcmpl-ad3fce6b833313c8",
+        "chatcmpl-8b65905935ca2e7f"
+      ],
+      "coverage": {
+        "complete": true,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "succeeded",
+      "materials": 3,
+      "categories": [
+        "business_license",
+        "personnel_certificate",
+        "financial_report"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-20261123-213118",
+      "captured_run_ids": [
+        "chatcmpl-aff8e3cb57e1e6fb",
+        "chatcmpl-bdf0358520d0baf4",
+        "chatcmpl-96b7b13664249540",
+        "chatcmpl-b29bfaa1f7983e0e",
+        "chatcmpl-aa4a798057a05df3",
+        "chatcmpl-bcff6c9ad3123723",
+        "chatcmpl-bd13bf9dc2cebecc",
+        "chatcmpl-802ee11b1ec66fb9"
+      ],
+      "coverage": {
+        "complete": true,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "failed",
+      "materials": 0,
+      "categories": [],
+      "states": [],
+      "run_dir": "var/acceptance/real-materials-20261123-213240",
+      "captured_run_ids": [
+        "chatcmpl-aa0c40cb7e4111ea",
+        "chatcmpl-a3c172c279cb6600",
+        "chatcmpl-abdffdf6dcd3d358",
+        "chatcmpl-9fa1219f3147bb14",
+        "chatcmpl-8170d05b25fc43df",
+        "chatcmpl-804c880f6f4baaa6"
+      ],
+      "error_code": "AI_OUTPUT_INVALID"
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "failed",
+      "materials": 3,
+      "categories": [
+        "business_license",
+        "financial_report",
+        "personnel_certificate"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-20261123-213504",
+      "captured_run_ids": [
+        "chatcmpl-85856a0357d287f0",
+        "chatcmpl-b8067d54a0dc4bc9",
+        "chatcmpl-a157d7a93f0b7cb6",
+        "chatcmpl-bc957cd9fb7518bc",
+        "chatcmpl-86726167d4825496",
+        "chatcmpl-b963b3e10aab77fd"
+      ],
+      "error_code": "MATERIAL_EXTRACTION_INCOMPLETE",
+      "coverage": {
+        "complete": false,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 5
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "succeeded",
+      "materials": 3,
+      "categories": [
+        "business_license",
+        "personnel_certificate",
+        "financial_report"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-repeat-20261123-213545/run-1",
+      "captured_run_ids": [
+        "chatcmpl-ace397423893647d",
+        "chatcmpl-bf859597d86a7ee1",
+        "chatcmpl-b6858c423b5e5585",
+        "chatcmpl-9f99bff7e3b01f02",
+        "chatcmpl-a154c0dda40c673a",
+        "chatcmpl-9e2b236a76105da3",
+        "chatcmpl-8d6ea916e0a87309"
+      ],
+      "coverage": {
+        "complete": true,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "failed",
+      "materials": 3,
+      "categories": [
+        "personnel_certificate",
+        "financial_report",
+        "business_license"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-repeat-20261123-213545/run-2",
+      "captured_run_ids": [
+        "chatcmpl-a805454d8d98a819",
+        "chatcmpl-bd5ffedb5bc2c227",
+        "chatcmpl-85b970db5d1a040c",
+        "chatcmpl-848ceb9b4908e78f",
+        "chatcmpl-abb37d573f4cefb2"
+      ],
+      "error_code": "MATERIAL_EXTRACTION_INCOMPLETE",
+      "coverage": {
+        "complete": false,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 2
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "failed",
+      "materials": 0,
+      "categories": [],
+      "states": [],
+      "run_dir": "var/acceptance/real-materials-repeat-20261123-213545/run-3",
+      "captured_run_ids": [
+        "chatcmpl-8785b4f6dfe5818c",
+        "chatcmpl-9403e5015357dcee",
+        "chatcmpl-a92a742bbf54bec1",
+        "chatcmpl-b20d94a8e76803ee",
+        "chatcmpl-b531d855dccd8307",
+        "chatcmpl-aae0874c4f6e3f6d",
+        "chatcmpl-9196fb97499c95e6",
+        "chatcmpl-a0e2539bf91f5113"
+      ],
+      "error_code": "AI_OUTPUT_INVALID"
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "succeeded",
+      "materials": 3,
+      "categories": [
+        "business_license",
+        "personnel_certificate",
+        "financial_report"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-repeat-20261123-213932/run-1",
+      "captured_run_ids": [
+        "chatcmpl-8b4c2e2f283a76f4",
+        "chatcmpl-825b62cc4aac0bc3",
+        "chatcmpl-9df158b32097fa83",
+        "chatcmpl-b2777bb1b5079e7a",
+        "chatcmpl-a4839cadd3c9ada8",
+        "chatcmpl-b6e18a91bf5ed820",
+        "chatcmpl-b57c1c6eafb9dc91"
+      ],
+      "coverage": {
+        "complete": true,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "failed",
+      "materials": 3,
+      "categories": [
+        "business_license",
+        "personnel_certificate",
+        "financial_report"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-repeat-20261123-213932/run-2",
+      "captured_run_ids": [
+        "chatcmpl-9a16c268edb12c49",
+        "chatcmpl-98daf84cb015f988",
+        "chatcmpl-b800f1fea04dada1",
+        "chatcmpl-b439ea2245c77752",
+        "chatcmpl-bf25bb7853ebcf89",
+        "chatcmpl-aa35433847cae7c4"
+      ],
+      "error_code": "MATERIAL_EXTRACTION_INCOMPLETE",
+      "coverage": {
+        "complete": false,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 1
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "succeeded",
+      "materials": 3,
+      "categories": [
+        "personnel_certificate",
+        "financial_report",
+        "business_license"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-repeat-20261123-213932/run-3",
+      "captured_run_ids": [
+        "chatcmpl-a5e68565471e64ae",
+        "chatcmpl-b1d8d57ce261ff4b",
+        "chatcmpl-b604f9f232ea35c1",
+        "chatcmpl-b930f184f50bd3ba",
+        "chatcmpl-8c716f873103f77c",
+        "chatcmpl-b7411977140b3c61"
+      ],
+      "coverage": {
+        "complete": true,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "succeeded",
+      "materials": 3,
+      "categories": [
+        "business_license",
+        "personnel_certificate",
+        "financial_report"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-repeat-20261123-215054/run-1",
+      "captured_run_ids": [
+        "chatcmpl-8229c4167ba872e6",
+        "chatcmpl-ac4d5dcc9203aece",
+        "chatcmpl-adca20fb89489b8f",
+        "chatcmpl-af1bac493cc4c0db",
+        "chatcmpl-baf0b36fad2cae2e"
+      ],
+      "coverage": {
+        "complete": true,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "succeeded",
+      "materials": 3,
+      "categories": [
+        "business_license",
+        "personnel_certificate",
+        "financial_report"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-repeat-20261123-215054/run-2",
+      "captured_run_ids": [
+        "chatcmpl-bbed3867d7beb88e",
+        "chatcmpl-927bf820c4affc6a",
+        "chatcmpl-bff1f83d9a2b5568",
+        "chatcmpl-a9fa0b0f979c9f10"
+      ],
+      "coverage": {
+        "complete": true,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "succeeded",
+      "materials": 3,
+      "categories": [
+        "personnel_certificate",
+        "financial_report",
+        "business_license"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "run_dir": "var/acceptance/real-materials-repeat-20261123-215054/run-3",
+      "captured_run_ids": [
+        "chatcmpl-a67757c502730651",
+        "chatcmpl-944344f57493ecb1",
+        "chatcmpl-8a8493ae6ce92b52",
+        "chatcmpl-8a5dae66aa0e1ef2",
+        "chatcmpl-bce2cffe9acf7375",
+        "chatcmpl-b6422c88ed5852d1",
+        "chatcmpl-ab18e662076b5a13"
+      ],
+      "coverage": {
+        "complete": true,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "succeeded",
+      "materials": 3,
+      "categories": [
+        "credit_query",
+        "credit_query",
+        "credit_query"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "negative_checks": {
+        "blank_credit": {
+          "materials": 1,
+          "passed": true,
+          "processed": true
+        },
+        "missing_subject": {
+          "materials": 1,
+          "passed": true,
+          "processed": true
+        },
+        "text_image_conflict": {
+          "materials": 1,
+          "passed": false,
+          "processed": true
+        }
+      },
+      "run_dir": "var/acceptance/real-negatives-20261123-163616",
+      "captured_run_ids": [
+        "chatcmpl-8d8e5da5f550f6bc"
+      ],
+      "coverage": {
+        "complete": true,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "succeeded",
+      "materials": 3,
+      "categories": [
+        "credit_query",
+        "credit_query",
+        "credit_query"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "negative_checks": {
+        "blank_credit": {
+          "materials": 1,
+          "passed": true,
+          "processed": true
+        },
+        "missing_subject": {
+          "materials": 1,
+          "passed": true,
+          "processed": true
+        },
+        "text_image_conflict": {
+          "materials": 1,
+          "passed": true,
+          "processed": true
+        }
+      },
+      "run_dir": "var/acceptance/real-negatives-20261123-163825",
+      "captured_run_ids": [
+        "chatcmpl-be6b44e009d13af4"
+      ],
+      "coverage": {
+        "complete": true,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "succeeded",
+      "materials": 3,
+      "categories": [
+        "credit_query",
+        "credit_query",
+        "credit_query"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "negative_checks": {
+        "blank_credit": {
+          "materials": 1,
+          "passed": true,
+          "processed": true
+        },
+        "missing_subject": {
+          "materials": 1,
+          "passed": true,
+          "processed": true
+        },
+        "text_image_conflict": {
+          "materials": 1,
+          "passed": true,
+          "processed": true
+        }
+      },
+      "run_dir": "var/acceptance/real-negatives-20261123-213938",
+      "captured_run_ids": [
+        "chatcmpl-99ec468db36fdf3f",
+        "chatcmpl-bcf669849df79b5a",
+        "chatcmpl-972d030f6dcc592d",
+        "chatcmpl-89a38218165f609e"
+      ],
+      "coverage": {
+        "complete": true,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0
+      }
+    },
+    {
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "job_state": "succeeded",
+      "materials": 3,
+      "categories": [
+        "credit_query",
+        "credit_query",
+        "credit_query"
+      ],
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "negative_checks": {
+        "blank_credit": {
+          "materials": 1,
+          "passed": true,
+          "processed": true
+        },
+        "missing_subject": {
+          "materials": 1,
+          "passed": true,
+          "processed": true
+        },
+        "text_image_conflict": {
+          "materials": 1,
+          "passed": true,
+          "processed": true
+        }
+      },
+      "run_dir": "var/acceptance/real-negatives-20261123-215102",
+      "captured_run_ids": [
+        "chatcmpl-942c5545446f2d39",
+        "chatcmpl-98406d2ff72098e0",
+        "chatcmpl-8d819b89b566de2e",
+        "chatcmpl-9960fe4c6f5fd3ee",
+        "chatcmpl-90ef51aa01aa59f3",
+        "chatcmpl-a5cb4433e63eeda2"
+      ],
+      "coverage": {
+        "complete": true,
+        "processed_assets": 3,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0
+      }
+    },
+    {
+      "is_simulated": false,
+      "run_dir": "var/acceptance/real-ocr-20261123-110242",
+      "captured_run_ids": []
+    },
+    {
+      "is_simulated": false,
+      "run_dir": "var/acceptance/real-ocr-20261123-110358",
+      "captured_run_ids": []
+    },
+    {
+      "is_simulated": false,
+      "run_dir": "var/acceptance/real-ocr-20261123-110624",
+      "captured_run_ids": []
+    },
+    {
+      "is_simulated": false,
+      "run_dir": "var/acceptance/real-probe-20261123-105754",
+      "captured_run_ids": []
+    },
+    {
+      "is_simulated": false,
+      "run_dir": "var/acceptance/real-probe-20261123-105812",
+      "captured_run_ids": []
+    },
+    {
+      "is_simulated": false,
+      "run_dir": "var/acceptance/real-probe-20261123-110017",
+      "captured_run_ids": []
+    },
+    {
+      "is_simulated": false,
+      "job_state": "succeeded",
+      "requirements": 185,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-refine-tender-20261123-220045",
+      "captured_run_ids": [],
+      "new_model_calls": 11,
+      "resumed_from": "real-retry-tender-20261123-215525",
+      "database_run": "real-tender-20261123-214922",
+      "coverage": {
+        "complete": false,
+        "processed_assets": 0,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0,
+        "input_block_count": 713,
+        "processed_block_count": 710,
+        "unresolved_block_count": 3
+      }
+    },
+    {
+      "is_simulated": false,
+      "job_state": "succeeded",
+      "requirements": 186,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-refine-tender-20261123-220218",
+      "captured_run_ids": [],
+      "new_model_calls": 6,
+      "resumed_from": "real-refine-tender-20261123-220045",
+      "database_run": "real-tender-20261123-214922",
+      "coverage": {
+        "complete": false,
+        "processed_assets": 0,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0,
+        "input_block_count": 713,
+        "processed_block_count": 709,
+        "unresolved_block_count": 4
+      }
+    },
+    {
+      "is_simulated": false,
+      "job_state": "succeeded",
+      "requirements": 186,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-refine-tender-20261123-220456",
+      "captured_run_ids": [],
+      "new_model_calls": 6,
+      "resumed_from": "real-refine-tender-20261123-220218",
+      "database_run": "real-tender-20261123-214922",
+      "coverage": {
+        "complete": false,
+        "processed_assets": 0,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0,
+        "input_block_count": 713,
+        "processed_block_count": 711,
+        "unresolved_block_count": 2
+      }
+    },
+    {
+      "is_simulated": false,
+      "job_state": "succeeded",
+      "requirements": 186,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-refine-tender-20261123-220627",
+      "captured_run_ids": [],
+      "new_model_calls": 6,
+      "resumed_from": "real-refine-tender-20261123-220456",
+      "database_run": "real-tender-20261123-214922",
+      "coverage": {
+        "complete": false,
+        "processed_assets": 0,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0,
+        "input_block_count": 713,
+        "processed_block_count": 711,
+        "unresolved_block_count": 2
+      }
+    },
+    {
+      "is_simulated": false,
+      "job_state": "failed",
+      "requirements": 0,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-retry-tender-20261123-111014",
+      "captured_run_ids": [
+        "chatcmpl-b0d70ef649c34190",
+        "chatcmpl-89066a720537a69b"
+      ],
+      "error_code": "AI_OUTPUT_INVALID",
+      "resumed_from": "real-tender-20261123-105837"
+    },
+    {
+      "is_simulated": false,
+      "job_state": "failed",
+      "requirements": 0,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-retry-tender-20261123-111316",
+      "captured_run_ids": [
+        "chatcmpl-bd4e7c045313992c",
+        "chatcmpl-b4de0dc21ff90cb4"
+      ],
+      "error_code": "AI_OUTPUT_INVALID",
+      "new_model_calls": 2,
+      "resumed_from": "real-retry-tender-20261123-111014",
+      "database_run": "real-tender-20261123-105837"
+    },
+    {
+      "is_simulated": false,
+      "job_state": "failed",
+      "requirements": 0,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-retry-tender-20261123-143943",
+      "captured_run_ids": [],
+      "error_code": "AI_OUTPUT_INVALID",
+      "new_model_calls": 2,
+      "resumed_from": "real-retry-tender-20261123-111316",
+      "database_run": "real-tender-20261123-105837"
+    },
+    {
+      "is_simulated": false,
+      "job_state": "failed",
+      "requirements": 0,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-retry-tender-20261123-163809",
+      "captured_run_ids": [],
+      "error_code": "AI_UPSTREAM_FAILED",
+      "new_model_calls": 4,
+      "resumed_from": "real-tender-20261123-163339",
+      "database_run": "real-tender-20261123-163339"
+    },
+    {
+      "is_simulated": false,
+      "job_state": "failed",
+      "requirements": 0,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-retry-tender-20261123-205030",
+      "captured_run_ids": [
+        "chatcmpl-af850fcc474db014",
+        "chatcmpl-8379bf1d3c0b2f6a",
+        "chatcmpl-b4252925f968b51f"
+      ],
+      "error_code": "AI_OUTPUT_INVALID",
+      "new_model_calls": 73,
+      "resumed_from": "real-retry-tender-20261123-163809",
+      "database_run": "real-tender-20261123-163339"
+    },
+    {
+      "is_simulated": false,
+      "job_state": "failed",
+      "requirements": 0,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-retry-tender-20261123-213629",
+      "captured_run_ids": [
+        "chatcmpl-ab5881709aa4d358",
+        "chatcmpl-825cac57056c0f76",
+        "chatcmpl-8b790192fc7df542"
+      ],
+      "error_code": "AI_OUTPUT_INVALID",
+      "new_model_calls": 3,
+      "resumed_from": "real-tender-20261123-212924",
+      "database_run": "real-tender-20261123-212924"
+    },
+    {
+      "is_simulated": false,
+      "job_state": "failed",
+      "requirements": 0,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-retry-tender-20261123-213738",
+      "captured_run_ids": [],
+      "error_code": "AI_OUTPUT_INVALID",
+      "new_model_calls": 51,
+      "resumed_from": "real-retry-tender-20261123-213629",
+      "database_run": "real-tender-20261123-212924"
+    },
+    {
+      "is_simulated": false,
+      "job_state": "failed",
+      "requirements": 0,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-retry-tender-20261123-214427",
+      "captured_run_ids": [
+        "chatcmpl-93e3be71af13d436",
+        "chatcmpl-b0f5a64853f4b28b",
+        "chatcmpl-b252f02a512db33f"
+      ],
+      "error_code": "AI_OUTPUT_INVALID",
+      "new_model_calls": 5,
+      "resumed_from": "real-retry-tender-20261123-213738",
+      "database_run": "real-tender-20261123-212924"
+    },
+    {
+      "is_simulated": false,
+      "job_state": "failed",
+      "requirements": 0,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-retry-tender-20261123-214521",
+      "captured_run_ids": [
+        "chatcmpl-9e0ebb5d05c0a57f",
+        "chatcmpl-906113865f9ebec4",
+        "chatcmpl-8d0cc2cbd444f162"
+      ],
+      "error_code": "AI_OUTPUT_INVALID",
+      "new_model_calls": 9,
+      "resumed_from": "real-retry-tender-20261123-214427",
+      "database_run": "real-tender-20261123-212924"
+    },
+    {
+      "is_simulated": false,
+      "job_state": "succeeded",
+      "requirements": 182,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-retry-tender-20261123-215525",
+      "captured_run_ids": [],
+      "new_model_calls": 44,
+      "resumed_from": "real-tender-20261123-214922",
+      "database_run": "real-tender-20261123-214922",
+      "coverage": {
+        "complete": false,
+        "processed_assets": 0,
+        "unresolved_assets": 0,
+        "unclassified_blocks": 0,
+        "input_block_count": 713,
+        "processed_block_count": 703,
+        "unresolved_block_count": 10
+      }
+    },
+    {
+      "is_simulated": false,
+      "job_state": "failed",
+      "requirements": 0,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-tender-20261123-105837",
+      "captured_run_ids": [
+        "chatcmpl-b4581bf919780389",
+        "chatcmpl-a6778eb67aa58c1a"
+      ],
+      "error_code": "AI_OUTPUT_INVALID"
+    },
+    {
+      "is_simulated": false,
+      "job_state": "failed",
+      "requirements": 0,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-tender-20261123-163339",
+      "captured_run_ids": [
+        "chatcmpl-83f692fbef50313e",
+        "chatcmpl-9fdb150c5bbab994",
+        "chatcmpl-a3bae8400eda9d3e"
+      ],
+      "error_code": "AI_OUTPUT_INVALID"
+    },
+    {
+      "is_simulated": false,
+      "job_state": "failed",
+      "requirements": 0,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-tender-20261123-212924",
+      "captured_run_ids": [
+        "chatcmpl-89f49e4d80a960a0",
+        "chatcmpl-a1796356011b8e33",
+        "chatcmpl-b71c45e3280e6c38"
+      ],
+      "error_code": "AI_OUTPUT_INVALID"
+    },
+    {
+      "is_simulated": false,
+      "job_state": "failed",
+      "requirements": 0,
+      "source_sha256": "6c27a454129d6b1334b2a80f18c376626c2b5005dd1af074451bc49ecd60970b",
+      "source_unchanged": true,
+      "run_dir": "var/acceptance/real-tender-20261123-214922",
+      "captured_run_ids": [],
+      "error_code": "AI_UPSTREAM_FAILED"
+    },
+    {
+      "is_simulated": false,
+      "validated": true,
+      "run_dir": "var/acceptance/real-text-budget-20261123-163321",
+      "captured_run_ids": [
+        "chatcmpl-9de054da7f87cf99"
+      ]
+    }
+  ]
+}

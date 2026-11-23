@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 import httpx
 from app.ai.input import ResolvedImage
 from app.services.common import DomainError
+from app.ai.capabilities import require_images
 
 
 @dataclass(frozen=True)
@@ -71,10 +72,12 @@ Read timeouts are not replayed, as the server may already have billed the call.
         if (request.protocol != 'openai_chat' or not request.model_id or not settings.model_api_key.get_secret_value()
                 or url.scheme not in ('https', 'http') or not url.hostname or url.username or url.password or url.query or url.fragment):
             return UnconfiguredModelAdapter().complete(request)
-        # No candidate model has passed a private image probe yet. Never silently
-        # drop images or assert image support from a model-name string.
-        if (request.images and not self.allow_image_probe) or request.operation == 'wf02':
-            raise DomainError('AI_IMAGE_INPUT_UNAVAILABLE', '所选模型尚无已验证图像能力；未发送图片或退为纯文本', 503)
+        # A name is not evidence. Only this exact deployment probe may open image
+        # transport; explicit probe/OCR clients remain isolated from WF02 semantics.
+        if request.operation=='wf02' and not request.images:
+            raise DomainError('AI_IMAGE_INPUT_UNAVAILABLE','WF02必须交付实际图像，未退为纯文本',503)
+        if (request.images or request.operation=='wf02') and not self.allow_image_probe:
+            require_images(settings,request.model_id)
         content = json.dumps(request.payload, ensure_ascii=False)
         if request.images:
             content = [{'type':'image_url', 'image_url':{'url':f'data:{image.mime_type};base64,' + base64.b64encode(image.content).decode('ascii')}} for image in request.images] + [{'type':'text','text':content}]
@@ -97,7 +100,7 @@ Read timeouts are not replayed, as the server may already have billed the call.
                         if response.status_code in (429, 502, 503, 504) and attempt < request.max_retries:
                             continue
                         if response.status_code != 200:
-                            raise DomainError('AI_UPSTREAM_FAILED', '模型服务返回错误，未采用模拟结果', 503)
+                            raise DomainError('AI_UPSTREAM_FAILED', '模型服务返回错误，未采用模拟结果', 503, {'http_status':response.status_code})
                         raw = bytearray()
                         for chunk in response.iter_bytes(chunk_size=65536):
                             raw.extend(chunk)
@@ -106,8 +109,9 @@ Read timeouts are not replayed, as the server may already have billed the call.
                     envelope = json.loads(raw)
                     choice = envelope['choices'][0]
                     text = choice['message']['content']
-                    if choice['finish_reason'] != 'stop' or not isinstance(text, str) or not text.strip():
-                        raise ValueError('incomplete response')
+                    if choice['finish_reason'] != 'stop':
+                        raise DomainError('AI_OUTPUT_INVALID','模型未完整结束，拒绝截断结果',422,{'finish_reason':choice['finish_reason'] if choice['finish_reason'] in ('length','content_filter','tool_calls') else 'other'})
+                    if not isinstance(text,str) or not text.strip():raise ValueError('empty response')
                     # Values below come from the API envelope, not model JSON.
                     run_id = envelope.get('id')
                     version = envelope.get('model')

@@ -5,3 +5,6 @@ s05.1 WF01；由旧P01迁移，输出遵守2.1.1 AIRequirementsResponse schema�
 S06 分批协议：输入blocks是固定全局快照下的完整受控批次，不只是检索命中；逐块报告processed/unresolved。scope中的标签和章节是人工范围提示，不得凭文件名或标签作证明。条件的来源可以跨本批多个章节；当前批缺交叉引用、例外或附件时显式列疑问，不补全。
 phase=reconcile时，仅在给定候选与来源内合并相关要求，保留每个既有条件内容、各自source_refs及完整all/any子树、全部ambiguities/proof_forms/材料类型；可以重命名局部condition_key，但不得删除条件或把原any改all。无法安全合并时保留独立候选并说明原因。输出仍遵守给定AIRequirementsResponse schema。
 开标时间不等于截止时间；Context仅给deadline_date，未知开标时点不能用deadline_date或系统运行日替代，operator应unknown并列疑问。正文冲突和引用附件缺失要保留全部来源及待澄清，不使用参考投标成品中的改写。
+
+真实调用格式约束：logic的叶子必须是字符串，绝不能写成{"condition_key":"C1"}。例如conditions有C1/C2/C3时，logic可为{"all":["C1",{"any":["C2","C3"]}]}；每个condition_key在conditions内唯一且在logic中恰好出现一次；替代条件是不同的真实条件，不能重复同一键凑any。只有一个条件时写"C1"或{"all":["C1"]}。空候选输出[]仍须逐块对账。
+语义范围：提取实际约束供应商/商务证明、投标响应或未来履约的条款。"特定资格要求：无"是无额外条件的说明，不创建"无需资格"要求；纯目录、联系方式、资料免费/售价等行政说明、非约束性背景不创建条件。无要求的已读块仍记processed，不是unresolved。不得把操作联系人当投标主体/负责人。技术参数不在当前供应商/商务范围时不宣称完整提取技术条件。只有原文明示禁止/限制（如不接受联合体）才提取对应否定条件，不能把"无特殊要求"误判成禁止。

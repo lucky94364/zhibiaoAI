@@ -13,6 +13,7 @@ from app.api.core import router
 from app.api.files import router as file_router
 from app.api.requirements import router as requirement_router
 from app.services.common import DomainError, new_id
+from app.api.materials import router as material_router
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import create_engine, text
@@ -21,6 +22,7 @@ from sqlalchemy.engine import make_url
 
 from app.settings import Settings
 from app.ocr.provider import probe as ocr_probe
+from app.ai.capabilities import image_evidence
 from app.parsers.word import converter
 
 CapabilityState = Literal["available", "unavailable", "not_configured", "unknown"]
@@ -85,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(file_router(database, settings), prefix=settings.api_prefix)
     app.include_router(router(database, settings.demo_actor_id), prefix=settings.api_prefix)
     app.include_router(requirement_router(database, settings), prefix=settings.api_prefix)
+    app.include_router(material_router(database, settings), prefix=settings.api_prefix)
 
     @app.middleware("http")
     async def request_id(request: Request, call_next):
@@ -132,8 +135,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get(settings.api_prefix + "/capabilities", response_model=Capabilities, operation_id="get_capabilities")
     def capabilities() -> Capabilities:
-        # Configuration alone never proves an unimplemented adapter is available.
+        # Only deployment-bound real probe evidence opens image transport.
+        verified=image_evidence(settings,settings.wf02_model_id or settings.model_name) if settings.ai_provider=='internal_model' else None
         return Capabilities(ai_provider=settings.ai_provider, is_simulated=settings.ai_provider == "mock",
+                            material_multimodal="available" if verified else "unavailable", model_api="available" if verified else "unavailable",
                             storage=probe_storage(settings), database=probe_database(settings), parser_pdf="available", ocr="available" if ocr_probe(settings) else "unavailable", word_converter="available" if converter(settings) else "unavailable")
     return app
 

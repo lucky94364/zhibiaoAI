@@ -46,7 +46,7 @@ def run_once(store, handlers=None):
         raise
     except DomainError as error:
         try:
-            store.finish(job_id, token, error={'code': error.code, 'message': error.message})
+            store.finish(job_id, token, error={'code': error.code, 'message': error.message, 'details': error.details})
         except DomainError as finish_error:
             if finish_error.code != 'VERSION_CONFLICT':
                 raise
@@ -69,15 +69,17 @@ def main():
     store = JobStore(database)
     from app.services.parsing import ParseService
     from app.services.requirements import RequirementService
+    from app.services.materials import MaterialService
     parsing = ParseService(database, Settings())
     requirements = RequirementService(database, Settings())
+    materials = MaterialService(database, Settings())
     try:
         logger.info('恢复过期任务：%s', store.recover())
         if args.recover_only:
             return
         while True:
             store.recover()
-            worked = run_once(store, {"parse": parsing.handle, "extract_requirements": requirements.handle})
+            worked = run_once(store, {"parse": parsing.handle, "extract_requirements": requirements.handle, "extract_materials": materials.handle})
             if args.once:
                 return
             if not worked:

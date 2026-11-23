@@ -3,7 +3,7 @@
   "info": {
     "title": "智标AI招标要求与材料核验设计 API",
     "version": "2.1.1",
-    "description": "目标设计含P0/P1及WF02多模态增补；实际实现以运行时OpenAPI和progress为准。S06要求链路已通过mock验证，集团真实模型与图像能力未验收。工作流在项目代码编排。X-Actor-Id仅为本机试验标签。"
+    "description": "目标设计含P0/P1及WF02多模态增补；实际实现以运行时OpenAPI和progress为准。S06要求与S07材料链路已通过mock验证，集团真实模型与图像能力未验收。工作流在项目代码编排。X-Actor-Id仅为本机试验标签。"
   },
   "servers": [
     {
@@ -3577,6 +3577,16 @@
           "reason": {
             "type": "string",
             "minLength": 1
+          },
+          "supersedes_material_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

@@ -72,9 +72,9 @@ def validate_reconciliation(before, after):
     Final cross-chapter interpretation remains pending human confirmation.
     """
     if Counter(condition_identity(c) for item in before for c in item['conditions']) != Counter(condition_identity(c) for item in after for c in item['conditions']):
-        invalid('跨章节合并改变或遗漏条件')
+        invalid('跨章节合并改变或遗漏条件',{'path':['candidates'],'rule':'逐字段保留输入conditions原有字段值，除局部condition_key与引用协议外不得改写operator/value/target等字段，也不能删条件；无法安全合并时逐项保留原候选和逻辑，不强制合并。'})
     if {cohort_key(c) for c in after} != {cohort_key(c) for c in before}:
-        invalid('跨章节合并改变要求属性')
+        invalid('跨章节合并改变要求属性',{'path':['candidates'],'immutable_fields':['title','category','requirement_domain','handling_type','subject_role','phase'],'rule':'这些属性必须逐字段逐字保留输入候选，不改标题、不重新分类。不能因重新理解原文就修改既有候选属性；不能安全合并时返回原独立候选。'})
     for original in before:
         targets = [item for item in after if contains(logical_tree(item),logical_tree(original)) and references(original) <= references(item)]
         if not targets:

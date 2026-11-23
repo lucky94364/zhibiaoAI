@@ -36,7 +36,7 @@ class RequirementService:
         self.store = JobStore(database)
 
     def config_hash(self):
-        config = self.settings.model_dump(mode='json', include={'ai_provider','model_base_url','model_name','model_protocol','wf01_model_id','model_json_mode','model_max_tokens','model_enable_thinking','model_reasoning_effort','requirement_batch_blocks','requirement_batch_chars','requirement_merge_blocks','requirement_merge_chars','requirement_merge_candidates'})
+        config = self.settings.model_dump(mode='json', include={'ai_provider','model_base_url','model_name','model_protocol','wf01_model_id','model_json_mode','model_max_tokens','model_enable_thinking','model_reasoning_effort','ai_format_retries','wf01_reference_protocol','wf01_reconcile_protocol','requirement_batch_blocks','requirement_batch_chars','requirement_merge_blocks','requirement_merge_chars','requirement_merge_candidates'})
         prompt = Path(__file__).parents[1]/'ai/prompts/wf01.txt'
         return digest({'config':config,'prompt':prompt.read_text(),'schema':SCHEMA,'pipeline':'s06.1'})
 
@@ -61,8 +61,19 @@ class RequirementService:
                     if file['parse_state'] != 'succeeded':
                         snapshot['parse_issues'].append({'file_id':fid,'parse_state':file['parse_state'],'issues':parsed['output_json'].get('issues',[])})
                 snapshot['batches'] = batches(context.blocks,self.settings.requirement_batch_blocks,self.settings.requirement_batch_chars)
+                reuse=None
+                # Explicit dependency compatibility, never a forged snapshot/hash:
+                # only current published output, identical source/context/scope,
+                # batches, prompt/model/protocol config; input_revision may advance
+                # solely because that prior publication created the current list.
+                if self.settings.requirement_reuse_compatible and project['current_requirement_job_id']:
+                    prior=connection.execute(select(jobs).where(jobs.c.id==project['current_requirement_job_id'],jobs.c.project_id==project_id)).mappings().one()
+                    if prior['input_json'].get('config_hash')==self.config_hash() and self._extraction_dependencies(prior['input_json']['snapshot'])==self._extraction_dependencies(snapshot):
+                        reuse={'strategy':'retain_valid_conditions_v1','job_id':prior['id'],'snapshot_hash':prior['input_json']['snapshot_hash'],
+                            'dependency_hash':self._extraction_dependencies(snapshot)}
                 accepted = self.store._enqueue(connection,project_id,'extract_requirements',
                     {'snapshot':snapshot,'snapshot_hash':digest(snapshot),'config_hash':self.config_hash(),
+                     'reused_extraction_parent':reuse,
                      'publication_key':new_id('EXT'),'actor':actor},'requirement-extraction:'+key)
                 connection.execute(update(projects).where(projects.c.id==project_id).values(latest_requirement_job_id=accepted['job_id']))
                 return accepted
@@ -92,7 +103,16 @@ class RequirementService:
             self._assert_snapshot(conn,job['input_json']['snapshot'],job)
             conn.execute(update(jobs).where(jobs.c.id==job['id']).values(output_json=deepcopy(output)))
 
+    @staticmethod
+    def _extraction_dependencies(snapshot):
+        # Only publication revision is excluded. Pins, every byte of source blocks,
+        # context/scope, parsing gaps and the full batch plan remain bound.
+        return digest({k:v for k,v in snapshot.items() if k!='input_revision'})
+
     def _prior_checkpoints(self, job):
+        # Prefer this exact task's retry chain so refinements do not replay
+        # already-resolved calls after an interruption. Then consider the
+        # explicitly dependency-checked cross-publication producer.
         parent = job['parent_job_id']
         with self.db.engine.connect() as conn:
             while parent:
@@ -102,7 +122,41 @@ class RequirementService:
                 if row['output_json'] and row['output_json'].get('checkpoints'):
                     return deepcopy(row['output_json']['checkpoints'])
                 parent = row['parent_job_id']
+        reuse=job['input_json'].get('reused_extraction_parent')
+        if reuse:
+            with self.db.engine.connect() as conn:
+                row=conn.execute(select(jobs).where(jobs.c.id==reuse['job_id'],jobs.c.project_id==job['project_id'])).mappings().one()
+            if (row['input_json']['snapshot_hash']!=reuse['snapshot_hash'] or
+                row['input_json']['config_hash']!=job['input_json']['config_hash'] or
+                self._extraction_dependencies(row['input_json']['snapshot'])!=reuse['dependency_hash'] or
+                self._extraction_dependencies(job['input_json']['snapshot'])!=reuse['dependency_hash']):
+                raise DomainError('VERSION_CONFLICT','兼容检查点的来源或配置依赖不一致')
+            return deepcopy(row['output_json'].get('checkpoints',[]))
         return []
+
+    @staticmethod
+    def _combine_refinement(previous, fresh, batch):
+        """Monotone coverage across explicitly compatible immutable dependencies.
+
+        A later model pass cannot erase earlier validated conditions or successful
+        reads. New candidates must cite an earlier unresolved block; old/new
+        doubts are retained. Nothing unreadable is relabelled by the server: the
+        union requires at least one validated model pass that processed each ID.
+        No condition/quote/tree is rewritten, and the public guards run again.
+        """
+        previous=schema_validate('AIRequirementsResponse',previous)
+        validators.requirements(previous,batch)
+        unresolved=set(previous['unresolved_block_ids'])
+        def touches(candidate):
+            return any(r['block_id'] in unresolved for refs in [candidate['source_refs']]+[c['source_refs'] for c in candidate['conditions']] for r in refs)
+        processed=set(previous['processed_block_ids'])|set(fresh['processed_block_ids'])
+        questions=list(dict.fromkeys(previous['questions']+fresh['questions']))
+        if set(fresh['unresolved_block_ids']) & set(previous['processed_block_ids']):
+            questions.append('同一不可变原文的后续模型处理存在分歧；保留先前已验证条件与所有疑问，须人工核对')
+        combined={'candidates':deepcopy(previous['candidates'])+[deepcopy(c) for c in fresh['candidates'] if touches(c)],
+            'questions':questions,'processed_block_ids':[bid for bid in batch.blocks if bid in processed],
+            'unresolved_block_ids':[bid for bid in batch.blocks if bid not in processed]}
+        return validators.requirements(schema_validate('AIRequirementsResponse',combined),batch)
 
     def handle(self, job, progress):
         payload = job['input_json']; snapshot = payload['snapshot']
@@ -122,7 +176,8 @@ class RequirementService:
         if context.revision != snapshot['input_revision'] or list(context.blocks.values())!=snapshot['blocks']:
             raise DomainError('VERSION_CONFLICT','原文块不是被冻结的完整来源集合')
         checkpoints = self._prior_checkpoints(job)
-        staged = {'snapshot_hash':payload['snapshot_hash'],'checkpoints':[],'published_current':False}
+        staged = {'snapshot_hash':payload['snapshot_hash'],'checkpoints':[],'published_current':False,
+            'reused_extraction_parent':deepcopy(payload.get('reused_extraction_parent'))}
         candidates, questions, processed, unresolved, calls = [], [], [], [], []
         ai_context = deepcopy(snapshot['context'])
         from app.schemas.core import Context
@@ -130,14 +185,19 @@ class RequirementService:
         for index, ids in enumerate(snapshot['batches']):
             batch = context.batch(ids)
             progress({'stage':'extracting','completed':index,'planned':len(snapshot['batches'])})
-            if index < len(checkpoints) and checkpoints[index]['block_ids']==ids:
+            if index < len(checkpoints) and checkpoints[index]['block_ids']==ids and not (payload.get('reused_extraction_parent') and checkpoints[index]['payload']['unresolved_block_ids']):
                 checkpoint = checkpoints[index]
                 output = schema_validate('AIRequirementsResponse',checkpoint['payload'])
                 validators.requirements(output,batch)
             else:
                 result = self.workflow_factory(self.settings,batch).extract_requirements(list(batch.blocks.values()),ai_context,snapshot['scope'])
                 output = result.payload
-                checkpoint = {'block_ids':ids,'payload':deepcopy(output), 'call':{name:getattr(result,name) for name in ('provider','is_simulated','model_id','model_version','provider_run_id','prompt_version','prompt_hash','schema_hash')}}
+                inherited=None
+                if (payload.get('reused_extraction_parent',{} ) or {}).get('strategy')=='retain_valid_conditions_v1' and index<len(checkpoints) and checkpoints[index]['block_ids']==ids:
+                    output=self._combine_refinement(checkpoints[index]['payload'],output,batch)
+                    inherited={'producer':payload['reused_extraction_parent'],'call':checkpoints[index]['call']}
+                checkpoint = {'block_ids':ids,'payload':deepcopy(output), 'call':{name:getattr(result,name) for name in ('provider','is_simulated','model_id','model_version','provider_run_id','prompt_version','prompt_hash','schema_hash','diagnostics','reference_protocol','reference_manifest_hash')}}
+                if inherited:checkpoint['call']['inherited_checkpoint']=inherited
             staged['checkpoints'].append(deepcopy(checkpoint)); self._checkpoint(job,staged)
             candidates.extend(output['candidates']); questions.extend(output['questions']); calls.append(checkpoint['call'])
             processed.extend(output['processed_block_ids']); unresolved.extend(output['unresolved_block_ids'])
@@ -163,7 +223,7 @@ class RequirementService:
             if result.payload['unresolved_block_ids']:
                 questions.append('跨章节合并仍有未解决来源，请人工复核')
             questions.extend(result.payload['questions']); reconciled.extend(result.payload['candidates'])
-            calls.append({name:getattr(result,name) for name in ('provider','is_simulated','model_id','model_version','provider_run_id','prompt_version','prompt_hash','schema_hash')})
+            calls.append({name:getattr(result,name) for name in ('provider','is_simulated','model_id','model_version','provider_run_id','prompt_version','prompt_hash','schema_hash','diagnostics','reference_protocol','reference_manifest_hash')})
         selected, excluded = [], []
         domains = snapshot['scope'].get('requirement_domains',[])
         for candidate in reconciled:
