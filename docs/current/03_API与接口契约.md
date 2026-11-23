@@ -154,3 +154,10 @@ Scope 对齐 requirement_domains 和 selection_mode。labels/chapters 作为模�
 任务 output 保留 call 的 provider/is_simulated、coverage 的逐页 image_state/ocr_state/model_state、实际交付图像指纹、processed/unresolved 和 unclassified、questions、未确认 group_suggestions，以及 current/unpublished_material_ids。部分发布与技术失败分别记录，不能只看技术任务状态推断材料缺失。来源通过现有文件详情/历史 parse_job_id 与页面 API 定位；visual_observation 与 manual_correction 方法显式区分 OCR。
 
 所有人工变动递增 input_revision 并保存 invalidation，核验/局部重检仍未实现。没有开放任意客户端视觉观察上传、结果确认改结论或替换旧文件的旁路。机器契约保持2.1.1，仅增加组修订的可选属性；当前前端原型未接线。
+
+
+## 2026-11-23 S08 实现增补
+
+S08已实现持久核验任务、完整快照/规则/WF03建议/后置约束、原子矩阵发布及确切check复核。POST verifications要求当前已确认要求，S08仅接受整次范围，局部recheck留S09；GET checks由服务端返回result与action_only、validity、review_state、引用和provenance，输入变化的旧范围保守标stale。原要求提取complete=false与unresolved持续显示，不声明全项目无遗漏。待编制响应/未来履约/待澄清不当作supported或资格失败；确认只改变复核信息。0007_s08追加最新任务指针和不可变结果诊断，不改历史。
+
+真实集团WF03已在原初四项模拟要求/三份needs_review材料上接通，四项全部needs_review，integrated限定子集；不是业务准确率或完整闭环验收。日期/年度/金额只比较明确单位和已知基准，未知字段不猜映射；跨独立证据单位不能拼接同项目all证明，any保留完整替代路径。同名自然语言类型匹配不可靠时保留全目录待复核，不误判missing。详细文件、命令、运行证据、确定性边界测试及限制见docs/current/progress/S08.md。

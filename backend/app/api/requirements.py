@@ -23,6 +23,9 @@ def router(database, settings):
 
     @api.post('/projects/{project_id}/reviews', response_model=ReviewRecord, operation_id='review_target')
     def review_target(project_id: str, body: ReviewRequest, key: Key, actor: Actor = settings.demo_actor_id):
+        if body.target_kind=='check':
+            from app.services.verifications import VerificationService
+            return VerificationService(database,settings).review(project_id,body,key,actor)
         return service.review(project_id,body,key,actor)
 
     return api

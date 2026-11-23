@@ -74,6 +74,9 @@ class JobStore:
                 changed = connection.execute(update(projects).where(projects.c.id==parent['project_id'],projects.c.latest_requirement_job_id==job_id).values(latest_requirement_job_id=accepted['job_id']))
                 if changed.rowcount != 1:
                     raise DomainError('VERSION_CONFLICT','已有较新要求提取任务，禁止旧任务重试覆盖')
+            if parent['kind']=='verify' and previous is None:
+                changed=connection.execute(update(projects).where(projects.c.id==parent['project_id'],projects.c.latest_verification_job_id==job_id).values(latest_verification_job_id=accepted['job_id']))
+                if changed.rowcount!=1:raise DomainError('VERSION_CONFLICT','已有较新核验任务，禁止旧任务重试覆盖')
             if parent['kind'] == 'extract_materials' and previous is None:
                 for fid in payload['snapshot']['pins']:
                     changed = connection.execute(update(files).where(files.c.id==fid,files.c.project_id==parent['project_id'],files.c.latest_material_job_id==job_id).values(latest_material_job_id=accepted['job_id']))

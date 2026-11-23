@@ -1,5 +1,7 @@
 # backend
 
+当前实现以docs/current/progress和development_status.json为准；下方早期S01—S02能力说明为历史阶段快照，S08最新入口与限制见本文末节。
+
 S01—S02 已实现工程骨架、11 张业务表、项目 CRUD（创建/查询/更新）、持久任务与独立串行 worker。未实现文件处理、OCR、AI 或核验业务。
 
 本机 Python：`/opt/anaconda3/bin/python3.11`（3.11.7），依赖由 uv.lock 锁定。uv 0.13.8 本次装在临时目录 `/private/tmp/zb-uv/bin/uv`；普通终端需要先安装 uv 并加入 PATH，也可将下述 uv 替换为该绝对路径。
@@ -174,3 +176,10 @@ smoke 仅本机随机端口、var/s07-smoke-* 独立库与 mock，验证 CLI wor
 
 
 2026-11-23 兼容细化补充：`ZB_REQUIREMENT_REUSE_COMPATIBLE=false`为默认值。显式启用后，仅同配置、同完整来源/上下文/范围/批次依赖的当前已发布结果可复用，真实新快照与producer/dependency hash均保留。完整检查点重验，未完整批次整批重读；retain_valid_conditions_v1保留原有效条件、疑问与逻辑，只添加引用旧unresolved块的候选。覆盖并集不等于业务语义完整，分歧保留人工疑问；变更来源或配置不能复用。当前真实运行711/713块、186条待复核要求，complete=false；详见progress/S12.md。
+
+
+## 2026-11-23 S08 实现增补
+
+S08已实现持久核验任务、完整快照/规则/WF03建议/后置约束、原子矩阵发布及确切check复核。POST verifications要求当前已确认要求，S08仅接受整次范围，局部recheck留S09；GET checks由服务端返回result与action_only、validity、review_state、引用和provenance，输入变化的旧范围保守标stale。原要求提取complete=false与unresolved持续显示，不声明全项目无遗漏。待编制响应/未来履约/待澄清不当作supported或资格失败；确认只改变复核信息。0007_s08追加最新任务指针和不可变结果诊断，不改历史。
+
+真实集团WF03已在原初四项模拟要求/三份needs_review材料上接通，四项全部needs_review，integrated限定子集；不是业务准确率或完整闭环验收。日期/年度/金额只比较明确单位和已知基准，未知字段不猜映射；跨独立证据单位不能拼接同项目all证明，any保留完整替代路径。同名自然语言类型匹配不可靠时保留全目录待复核，不误判missing。详细文件、命令、运行证据、确定性边界测试及限制见docs/current/progress/S08.md。

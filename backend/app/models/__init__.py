@@ -27,7 +27,7 @@ def state(field, values):
 
 projects = Table('projects', metadata, identity(), col('name'), col('context_json', JSON), col('scope_json', JSON),
     col('input_revision', Integer), col('state'), col('current_verification_job_id', nullable=True),
-    col('latest_requirement_job_id', nullable=True), col('current_requirement_job_id', nullable=True),
+    col('latest_verification_job_id', nullable=True), col('latest_requirement_job_id', nullable=True), col('current_requirement_job_id', nullable=True),
     col('decision_json', JSON, nullable=True), col('created_at'), col('updated_at'),
     col('create_request_key', unique=True), col('create_request_hash'), col('create_response_json', JSON),
     col('operation_records_json', JSON),
@@ -86,7 +86,7 @@ Index('ix_materials_current', materials.c.project_id, materials.c.artifact_state
 
 check_results = scoped('check_results', col('job_id'), col('snapshot_id'), col('requirement_id'), col('requirement_revision', Integer),
     col('check_state'), col('condition_results_json', JSON), col('candidate_ids_json', JSON), col('evidence_refs_json', JSON),
-    col('issues_json', JSON), col('supplement_json', JSON), col('dependency_hash'), col('provider'), col('is_simulated', Boolean),
+    col('issues_json', JSON), col('diagnostics_json', JSON, server_default='{}'), col('supplement_json', JSON), col('dependency_hash'), col('provider'), col('is_simulated', Boolean),
     constraints=(ref('job_id', 'jobs'), ref('snapshot_id', 'snapshots'),
         ForeignKeyConstraint(['project_id', 'requirement_id', 'requirement_revision'], ['requirements.project_id', 'requirements.requirement_id', 'requirements.revision']),
         state('check_state', 'supported partial missing contradicted needs_review')))

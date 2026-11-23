@@ -216,7 +216,15 @@ def test_supplement_migration_preserves_history_and_both_unique_rules(tmp_path):
     url='sqlite:///'+str(tmp_path/'legacy.db');migrate(url,'0005_job_uniques')
     settings=Settings(_env_file=None,database_url=url,storage_dir=tmp_path/'storage')
     db=Database(url)
-    with TestClient(create_app(settings)) as client:pid=create(client)['project_id']
+    # Seed with the actual pre-0006 reflected schema: current application code
+    # requires the later S08 columns and must not run against an unmigrated DB.
+    from sqlalchemy import Table,MetaData
+    from app.services.common import now
+    pid='PRJ-legacy-supplement'
+    legacy=Table('projects',MetaData(),autoload_with=db.engine)
+    with db.transaction() as conn:
+        conn.execute(insert(legacy).values(id=pid,name='历史项目',context_json={},scope_json={},input_revision=1,state='preparing',
+            created_at=now(),updated_at=now(),create_request_key='legacy',create_request_hash='legacy',create_response_json={},operation_records_json={}))
     row={'id':'SUP-history','project_id':pid,'operation':'add','target_file_id':None,'new_file_ids_json':[],
          'state':'completed','job_id':None,'base_input_revision':1,'affected_requirement_ids_json':['REQ-historical'],
          'request_key':'historic-once','error_json':None}

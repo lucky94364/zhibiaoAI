@@ -70,16 +70,18 @@ def main():
     from app.services.parsing import ParseService
     from app.services.requirements import RequirementService
     from app.services.materials import MaterialService
+    from app.services.verifications import VerificationService
     parsing = ParseService(database, Settings())
     requirements = RequirementService(database, Settings())
     materials = MaterialService(database, Settings())
+    verifications = VerificationService(database, Settings())
     try:
         logger.info('恢复过期任务：%s', store.recover())
         if args.recover_only:
             return
         while True:
             store.recover()
-            worked = run_once(store, {"parse": parsing.handle, "extract_requirements": requirements.handle, "extract_materials": materials.handle})
+            worked = run_once(store, {"parse": parsing.handle, "extract_requirements": requirements.handle, "extract_materials": materials.handle, "verify": verifications.handle})
             if args.once:
                 return
             if not worked:

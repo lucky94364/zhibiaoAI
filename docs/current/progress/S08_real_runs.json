@@ -1,0 +1,203 @@
+{
+  "date": "2026-11-23",
+  "scope": "S08 real model conservative synthetic acceptance; all recorded strategy revisions retained; no gold/reference input",
+  "business_accuracy_verified": false,
+  "runs": [
+    {
+      "record": "var/acceptance/s08-real-20261123-222653/prepare-summary.json",
+      "phase": "prepare",
+      "job_state": "succeeded",
+      "scope_count": null,
+      "matrix_count": null,
+      "states": null,
+      "material_states": null,
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "gold_used": false,
+      "calls": [
+        {
+          "operation": "wf01",
+          "provider_run_id": "chatcmpl-99836fb87802c29c",
+          "model_id": "DeepSeek-V4-Flash"
+        }
+      ],
+      "error_code": null
+    },
+    {
+      "record": "var/acceptance/s08-real-20261123-222653/verify-s08-final-rules-summary.json",
+      "phase": "verify",
+      "job_state": "succeeded",
+      "scope_count": 4,
+      "matrix_count": 4,
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "material_states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "gold_used": false,
+      "calls": [
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-8f658f84deef73e9",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-aacb5069822fd5cf",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-b96b407f4f5f91bc",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-95cc22c881f648ef",
+          "model_id": "DeepSeek-V4-Flash"
+        }
+      ],
+      "error_code": null
+    },
+    {
+      "record": "var/acceptance/s08-real-20261123-222653/verify-s08-final-scope-summary.json",
+      "phase": "verify",
+      "job_state": "succeeded",
+      "scope_count": 4,
+      "matrix_count": 4,
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "material_states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "gold_used": false,
+      "calls": [
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-bd9da0c199d3cc3c",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-8085c90dff3c600f",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-be15f7e68c03ff9b",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-b3c743c38948f510",
+          "model_id": "DeepSeek-V4-Flash"
+        }
+      ],
+      "error_code": null
+    },
+    {
+      "record": "var/acceptance/s08-real-20261123-222653/verify-s08-image-integrity-summary.json",
+      "phase": "verify",
+      "job_state": "succeeded",
+      "scope_count": 4,
+      "matrix_count": 4,
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "material_states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "gold_used": false,
+      "calls": [
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-89047e1623b172ef",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-b1d5ecd51818a430",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-83085c88091c0c21",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-93bd58aa3ee571a5",
+          "model_id": "DeepSeek-V4-Flash"
+        }
+      ],
+      "error_code": null
+    },
+    {
+      "record": "var/acceptance/s08-real-20261123-222653/verify-summary.json",
+      "phase": "verify",
+      "job_state": "succeeded",
+      "scope_count": 4,
+      "matrix_count": 4,
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "material_states": [
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "gold_used": false,
+      "calls": [
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-9ed51e33de566b35",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-8e6650598d936f28",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-be4af722c45b8b0d",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-ab03e8d76ab3aea5",
+          "model_id": "DeepSeek-V4-Flash"
+        }
+      ],
+      "error_code": null
+    }
+  ]
+}

@@ -116,6 +116,7 @@ check_state = enum("supported", "partial", "missing", "contradicted", "needs_rev
 S["AICheckResponse"] = obj({"requirement_id": ref("Id"), "check_state": check_state, "condition_results": array(ref("ConditionResult")), "conflicts": strings, "issues": strings, "supplement_requests": array(ref("SupplementAdvice"))})
 S["CheckResult"] = deepcopy(S["AICheckResponse"])
 S["CheckResult"]["properties"].update({"check_id": ref("Id"), "job_id": ref("Id"), "snapshot_id": ref("Id"), "requirement_revision": revision, "candidate_material_ids": array(ref("Id")), "dependency_hash": text, "provider": enum("mock", "haier_workflow", "internal_model"), "is_simulated": boolean, "created_at": ref("Timestamp")})
+S["CheckResult"]["properties"]["provenance"] = json_object
 S["CheckResult"]["required"] += ["check_id", "job_id", "snapshot_id", "requirement_revision", "candidate_material_ids", "dependency_hash", "provider", "is_simulated", "created_at"]
 S["CheckView"] = obj({"requirement_id": ref("Id"), "requirement_revision": revision, "result": nullable(ref("CheckResult")), "binding_kind": enum("computed", "reused", "pending", "action_only"), "validity": enum("current", "stale", "historical", "pending"), "review_state": enum("pending", "confirmed", "stale"), "review_record_id": nullable(ref("Id")), "reuse_reason": nullable(text)})
 S["CheckView"]["properties"]["action_state"] = enum("awaiting_material", "awaiting_response", "awaiting_clarification", "future_reminder", "ready_for_review", "done")

@@ -65,8 +65,11 @@
     {
       "id": "S08",
       "title": "条件核验与矩阵",
-      "status": "not_started",
-      "evidence_file": null
+      "status": "integrated",
+      "evidence_file": "S08.md",
+      "scope": "S08后端核验/矩阵/复核及真实WF03限定接入；四项模拟要求全部needs_review，非真实业务准确率或完整闭环",
+      "last_verified_on": "2026-11-23",
+      "verification": "200项全量程序边界回归通过(113.39s，1条既有提示)，S08派生待办状态另行定向回归；独立API/worker/重启、0007_s08 head/check通过；四项真实WF03 current/needs_review，见S08_real_runs.json"
     },
     {
       "id": "S09",
@@ -147,35 +150,37 @@
     "provided_text_model_id": "DeepSeek-V4-Flash",
     "provided_ocr_model_id": "mineru2_5",
     "provided_base_url": "https://modelapi-test.haier.net/model/v1",
-    "mineru_protocol": "group_supplied_chat_completions"
+    "mineru_protocol": "group_supplied_chat_completions",
+    "wf03": "integrated_conservative_synthetic_four_requirements_needs_review_no_business_accuracy_acceptance"
   },
   "acceptance_policy": {
     "mode": "real_model_required",
     "mock_is_acceptance": false,
     "env_update_authorized": true,
-    "next_task": "S12真实接入验收子集及S04/S06/S07真实运行问题修复；S08暂不启动",
+    "next_task": "S08按限定真实接入子集交付，后续推进S09补材、替换与局部重检；保留真实业务准确率和既有OCR/覆盖限制",
     "full_tender_extraction": "partial_published_186_requirements_processed_711_of_713_complete_false_real-refine-tender-20261123-220627",
     "wf02_repeatability": "three_consecutive_complete_real-materials-repeat-20261123-215054",
     "real_negative_controls": "three_passed_real-negatives-20261123-215102"
   },
   "regression": {
     "verified_on": "2026-11-23",
-    "tests_passed": 185,
+    "tests_passed": 200,
     "warnings": 1,
     "scope": "deterministic_program_boundaries_only",
-    "evidence_file": "S12.md",
-    "elapsed_seconds": 112.66
+    "evidence_file": "S08.md",
+    "elapsed_seconds": 113.73
   },
   "coordination_review": {
     "date": "2026-11-23",
-    "decision": "accept_limited_integration_and_proceed_s08",
-    "basis": "用户允许保留不影响安全的未跑通案例，推进进度；见S12.md指挥复核记录",
+    "decision": "accept_s08_limited_integration_and_proceed_s09",
+    "basis": "复核S08实现及真实四项保守路径，沿用用户允许记录非阻断问题并推进的取舍；详见S08.md",
     "retained_limits": [
-      "WF01 711/713块覆盖，2块unresolved，186条待复核要求",
-      "MinerU保真未通过，解析器未启用",
-      "Word冻结分页人工对照及业务准确率未验收"
+      "真实四项结果均needs_review，supported/contradicted业务准确率未验收",
+      "既有材料均needs_review，不能通过确认自动提升可用性",
+      "S06仍711/713块覆盖；MinerU保真与冻结分页人工对照未验收"
     ],
-    "next_stage": "S08",
-    "next_scope": "条件规则、真实WF03建议与后置校验、结果矩阵API、人工复核与待办；不扩展S09/S10"
+    "next_stage": "S09",
+    "next_scope": "补材/替换原子版本切换、影响分析、局部重检和有依据的结果沿用；不扩展S10前端集成",
+    "independent_regression": "200 passed, 1 existing warning, 113.73s; local API/worker/restart and documentation checks passed"
   }
 }

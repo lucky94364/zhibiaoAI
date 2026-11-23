@@ -2220,6 +2220,9 @@
         },
         "created_at": {
           "$ref": "#/$defs/Timestamp"
+        },
+        "provenance": {
+          "type": "object"
         }
       },
       "required": [

@@ -173,8 +173,18 @@ def check(data, context, requirement, selected_materials, rule_checks, coverage)
                 invalid('fact/block不属于所引用材料')
             refs([{'block_id': evidence['block_id'], 'quote': evidence['quote']}], context)
             block = context.blocks[evidence['block_id']]
-            if data['check_state'] == 'supported' and (fact['extraction_state'] != 'clear' or (block['method'] == 'visual_observation' and not block['quality'].get('human_verified', False))):
+            if (data['check_state'] == 'supported' or result['state'] in ('pass','fail')) and (fact['extraction_state'] != 'clear' or (block['method'] == 'visual_observation' and not block['quality'].get('human_verified', False))):
                 invalid('未核实视觉或未知事实不能支持')
+        # Explicit decisions cannot cite unrelated fields as a substitute proof.
+        condition=next(c for c in requirement['conditions'] if c['condition_key']==result['condition_key'])
+        if result['state'] in ('pass','fail') and condition['operator'] not in ('semantic','unknown'):
+            allowed={condition['field_key']}
+            if condition['field_key'] in ('performance_count','project_count'):allowed={'project_name','entity_name'}
+            for e in result['evidence_refs']:
+                m=materials_by_id[e['material_id']]
+                f=next(f for f in m['facts'] if f['fact_id']==e['fact_id'])
+                if f['field_key'] not in allowed:invalid('条件证据字段不在当前允许范围')
+        if condition['operator']=='unknown' and result['state'] in ('pass','fail'):invalid('未知操作符不能给明确结论')
         if rule_checks.get(result['condition_key']) == 'fail' and result['state'] == 'pass':
             invalid('模型推翻明确规则失败')
     if data['check_state'] == 'supported':
