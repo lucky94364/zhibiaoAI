@@ -1,0 +1,301 @@
+"""S06 durable requirement generations; no material or verification dependency."""
+from collections import defaultdict
+from copy import deepcopy
+from pathlib import Path
+from sqlalchemy import select, insert, update
+from app.models import projects, requirements, files, jobs, review_records
+from app.services.common import DomainError, digest, new_id, now
+from app.services.projects import get_project
+from app.services.idempotency import perform_once
+from app.services.requirement_pipeline import batches, exact_duplicates, cohort_key, validate_reconciliation
+from app.ai.input import EvidenceContext
+from app.ai.port import Workflow
+from app.ai import validators
+from app.ai.contracts import SCHEMA, schema_validate
+from app.tasks.store import JobStore
+
+FIELDS = ('title','category','requirement_domain','handling_type','proof_forms','subject_role','expected_material_types','conditions','logic','source_refs','phase','ambiguities')
+JSON_FIELDS = {'proof_forms','expected_material_types','conditions','logic','source_refs','ambiguities'}
+
+
+def candidate_view(row):
+    return {key:deepcopy(row[key+'_json' if key in JSON_FIELDS else key]) for key in FIELDS}
+
+
+def basis(project):
+    return digest({'context':project['context_json'],'scope':project['scope_json']})
+
+
+def review_view(row):
+    return {('review_id' if key=='id' else key):row[key] for key in ('id','target_kind','target_id','target_revision','decision','note','actor_id','created_at')}
+
+
+class RequirementService:
+    def __init__(self, database, settings, workflow_factory=Workflow):
+        self.db, self.settings, self.workflow_factory = database, settings, workflow_factory
+        self.store = JobStore(database)
+
+    def config_hash(self):
+        config = self.settings.model_dump(mode='json', include={'ai_provider','model_base_url','model_name','model_protocol','wf01_model_id','model_json_mode','model_max_tokens','model_enable_thinking','model_reasoning_effort','requirement_batch_blocks','requirement_batch_chars','requirement_merge_blocks','requirement_merge_chars','requirement_merge_candidates'})
+        prompt = Path(__file__).parents[1]/'ai/prompts/wf01.txt'
+        return digest({'config':config,'prompt':prompt.read_text(),'schema':SCHEMA,'pipeline':'s06.1'})
+
+    def request(self, project_id, body, key, actor):
+        payload = {'request':body.model_dump(mode='json',exclude_unset=True),'actor':actor}
+        with self.db.transaction() as conn:
+            def create(connection):
+                project = get_project(connection, project_id)
+                if project['input_revision'] != body.expected_input_revision:
+                    raise DomainError('VERSION_CONFLICT','项目输入版本已变化')
+                context = EvidenceContext(self.db,self.settings,project_id,body.file_ids,'tender')
+                scope = body.scope.model_dump(mode='json') if body.scope else deepcopy(project['scope_json'])
+                snapshot = {'project_id':project_id,'input_revision':project['input_revision'],
+                    'context':deepcopy(project['context_json']),'project_scope':deepcopy(project['scope_json']),
+                    'scope':scope,'pins':deepcopy(context._pins),'blocks':list(context.blocks.values()),
+                    'page_manifest':deepcopy(context._manifest),'basis_hash':basis(project)}
+                # Page failures/native gaps remain visible even if all known blocks run.
+                snapshot['parse_issues'] = []
+                for fid in body.file_ids:
+                    file = connection.execute(select(files).where(files.c.id==fid)).mappings().one()
+                    parsed = connection.execute(select(jobs).where(jobs.c.id==file['current_parse_job_id'])).mappings().one()
+                    if file['parse_state'] != 'succeeded':
+                        snapshot['parse_issues'].append({'file_id':fid,'parse_state':file['parse_state'],'issues':parsed['output_json'].get('issues',[])})
+                snapshot['batches'] = batches(context.blocks,self.settings.requirement_batch_blocks,self.settings.requirement_batch_chars)
+                accepted = self.store._enqueue(connection,project_id,'extract_requirements',
+                    {'snapshot':snapshot,'snapshot_hash':digest(snapshot),'config_hash':self.config_hash(),
+                     'publication_key':new_id('EXT'),'actor':actor},'requirement-extraction:'+key)
+                connection.execute(update(projects).where(projects.c.id==project_id).values(latest_requirement_job_id=accepted['job_id']))
+                return accepted
+            return perform_once(conn,project_id,'requirement-extraction',key,payload,create)
+
+    def _lease(self, connection, job):
+        row = connection.execute(select(jobs).where(jobs.c.id==job['id'],jobs.c.state=='running',jobs.c.claim_token==job['claim_token'])).mappings().first()
+        if not row:
+            raise DomainError('VERSION_CONFLICT','提取任务领取权已失效')
+        return row
+
+    def _assert_snapshot(self, connection, snapshot, job=None):
+        project = get_project(connection,snapshot['project_id'])
+        if project['input_revision'] != snapshot['input_revision'] or basis(project)!=snapshot['basis_hash']:
+            raise DomainError('VERSION_CONFLICT','提取输入快照已过期')
+        if job and project['latest_requirement_job_id'] != job['id']:
+            raise DomainError('VERSION_CONFLICT','已有较新要求提取任务')
+        for fid,pin in snapshot['pins'].items():
+            row = connection.execute(select(files).where(files.c.id==fid,files.c.project_id==project['id'])).mappings().first()
+            if not row or [row['sha256'],row['current_parse_job_id']] != list(pin) or row['source_kind']!='tender' or row['active_state'] in ('superseded','disabled'):
+                raise DomainError('VERSION_CONFLICT','招标来源解析版本已变化')
+        return project
+
+    def _checkpoint(self, job, output):
+        with self.db.transaction() as conn:
+            self._lease(conn,job)
+            self._assert_snapshot(conn,job['input_json']['snapshot'],job)
+            conn.execute(update(jobs).where(jobs.c.id==job['id']).values(output_json=deepcopy(output)))
+
+    def _prior_checkpoints(self, job):
+        parent = job['parent_job_id']
+        with self.db.engine.connect() as conn:
+            while parent:
+                row = conn.execute(select(jobs).where(jobs.c.id==parent,jobs.c.project_id==job['project_id'])).mappings().one()
+                if row['input_json']['snapshot_hash'] != job['input_json']['snapshot_hash'] or row['input_json']['config_hash']!=job['input_json']['config_hash']:
+                    break
+                if row['output_json'] and row['output_json'].get('checkpoints'):
+                    return deepcopy(row['output_json']['checkpoints'])
+                parent = row['parent_job_id']
+        return []
+
+    def handle(self, job, progress):
+        payload = job['input_json']; snapshot = payload['snapshot']
+        if digest(snapshot) != payload['snapshot_hash'] or self.config_hash()!=payload['config_hash']:
+            raise DomainError('VERSION_CONFLICT','提取快照或模型/提示词配置已变化；请新建任务')
+        with self.db.transaction() as conn:
+            self._lease(conn,job)
+            project = get_project(conn,job['project_id'])
+            previous = project['operation_records_json'].get('effect:publish-requirements:'+payload['publication_key'])
+            if previous:
+                result = deepcopy(previous['response'])
+                result['replayed_publication'] = True
+                result['published_current'] = project['current_requirement_job_id']==result['extraction_job_id'] and project['input_revision']==result['published_input_revision']
+                return result
+            self._assert_snapshot(conn,snapshot,job)
+        context = EvidenceContext(self.db,self.settings,job['project_id'],list(snapshot['pins']),'tender')
+        if context.revision != snapshot['input_revision'] or list(context.blocks.values())!=snapshot['blocks']:
+            raise DomainError('VERSION_CONFLICT','原文块不是被冻结的完整来源集合')
+        checkpoints = self._prior_checkpoints(job)
+        staged = {'snapshot_hash':payload['snapshot_hash'],'checkpoints':[],'published_current':False}
+        candidates, questions, processed, unresolved, calls = [], [], [], [], []
+        ai_context = deepcopy(snapshot['context'])
+        from app.schemas.core import Context
+        ai_context['deadline_date'] = Context.model_validate(snapshot['context']).deadline_date.isoformat()
+        for index, ids in enumerate(snapshot['batches']):
+            batch = context.batch(ids)
+            progress({'stage':'extracting','completed':index,'planned':len(snapshot['batches'])})
+            if index < len(checkpoints) and checkpoints[index]['block_ids']==ids:
+                checkpoint = checkpoints[index]
+                output = schema_validate('AIRequirementsResponse',checkpoint['payload'])
+                validators.requirements(output,batch)
+            else:
+                result = self.workflow_factory(self.settings,batch).extract_requirements(list(batch.blocks.values()),ai_context,snapshot['scope'])
+                output = result.payload
+                checkpoint = {'block_ids':ids,'payload':deepcopy(output), 'call':{name:getattr(result,name) for name in ('provider','is_simulated','model_id','model_version','provider_run_id','prompt_version','prompt_hash','schema_hash')}}
+            staged['checkpoints'].append(deepcopy(checkpoint)); self._checkpoint(job,staged)
+            candidates.extend(output['candidates']); questions.extend(output['questions']); calls.append(checkpoint['call'])
+            processed.extend(output['processed_block_ids']); unresolved.extend(output['unresolved_block_ids'])
+        validators.partition(processed,unresolved,context.blocks)
+        candidates = exact_duplicates(candidates)
+        cohorts = defaultdict(list)
+        for candidate in candidates: cohorts[cohort_key(candidate)].append(candidate)
+        reconciled = []
+        for cohort in cohorts.values():
+            if len(cohort)==1:
+                reconciled.extend(cohort); continue
+            questions.append('同主题跨章节条件已保留，合并关系及潜在冲突需人工确认：'+cohort[0]['title'])
+            refs = {r['block_id'] for item in cohort for source in [item['source_refs']]+[c['source_refs'] for c in item['conditions']] for r in source}
+            ids = [bid for bid in context.blocks if bid in refs]
+            if len(ids)>self.settings.requirement_merge_blocks or sum(len(context.blocks[bid]['text']) for bid in ids)>self.settings.requirement_merge_chars or len(cohort)>self.settings.requirement_merge_candidates:
+                note = '跨批相关候选超过合并批次限制，保留各自完整条件与来源，需人工整合：'+cohort[0]['title']
+                questions.append(note)
+                for item in cohort: item['ambiguities'].append(note)
+                reconciled.extend(cohort); continue
+            progress({'stage':'reconciling','candidate_count':len(cohort)})
+            result = self.workflow_factory(self.settings,context.batch(ids)).reconcile_requirements(cohort,ai_context,snapshot['scope'])
+            validate_reconciliation(cohort,result.payload['candidates'])
+            if result.payload['unresolved_block_ids']:
+                questions.append('跨章节合并仍有未解决来源，请人工复核')
+            questions.extend(result.payload['questions']); reconciled.extend(result.payload['candidates'])
+            calls.append({name:getattr(result,name) for name in ('provider','is_simulated','model_id','model_version','provider_run_id','prompt_version','prompt_hash','schema_hash')})
+        selected, excluded = [], []
+        domains = snapshot['scope'].get('requirement_domains',[])
+        for candidate in reconciled:
+            (selected if not domains or candidate['requirement_domain'] in domains or candidate['requirement_domain']=='unknown' else excluded).append(candidate)
+        if unresolved: questions.append('部分招标原文未解决，清单不代表完整提取')
+        if snapshot['parse_issues']: questions.append('所选招标解析存在缺口，未解析内容不能视为无要求')
+        if not context.blocks: questions.append('未取得可提取原文，不能据此判断没有要求')
+        coverage = {'input_block_ids':list(context.blocks),'processed_block_ids':processed,'unresolved_block_ids':unresolved,
+            'parse_issues':snapshot['parse_issues'],'page_manifest':snapshot['page_manifest'],
+            'complete':bool(context.blocks) and not unresolved and not snapshot['parse_issues']}
+        output = {**staged,'candidates':selected,'out_of_scope_candidates':excluded,'questions':list(dict.fromkeys(questions)),
+            'coverage':coverage,'calls':calls,'provider':self.settings.ai_provider,'is_simulated':self.settings.ai_provider=='mock',
+            'scope':snapshot['scope'],'extraction_job_id':job['id']}
+        with self.db.transaction() as conn:
+            self._lease(conn,job)
+            if not context.blocks or (unresolved and not selected):
+                output['_task_error']={'code':'INPUT_NOT_READY','message':'来源不可读或全部未解决，未替换当前要求清单'}
+                conn.execute(update(jobs).where(jobs.c.id==job['id']).values(output_json=output))
+                return output
+            try:
+                project = self._assert_snapshot(conn,snapshot,job)
+            except DomainError:
+                output['_task_error']={'code':'VERSION_CONFLICT','message':'迟到提取结果仅留任务历史，未发布'}
+                conn.execute(update(jobs).where(jobs.c.id==job['id']).values(output_json=output))
+                return output
+            def publish(connection):
+                ids = []
+                provenance = {'basis_hash':snapshot['basis_hash'],'pins':snapshot['pins'],'scope':snapshot['scope'],
+                    'snapshot_hash':payload['snapshot_hash'],'provider':output['provider'],'is_simulated':output['is_simulated'],'calls':calls}
+                for candidate in selected:
+                    rid = new_id('REQ'); ids.append(rid)
+                    self._insert(connection,job['project_id'],rid,1,candidate,job['id'],provenance)
+                output.update(requirement_ids=ids,published_current=True,published_input_revision=project['input_revision']+1)
+                connection.execute(update(projects).where(projects.c.id==project['id']).values(current_requirement_job_id=job['id'],
+                    input_revision=project['input_revision']+1,current_verification_job_id=None,
+                    state=project['state'] if project['state'] in ('archived','abandoned') else 'reviewing',updated_at=now()))
+                connection.execute(update(jobs).where(jobs.c.id==job['id']).values(output_json=output,
+                    provider_run_ids_json=list(dict.fromkeys(c['provider_run_id'] for c in calls if c['provider_run_id']))))
+                return output
+            return perform_once(conn,job['project_id'],'publish-requirements',payload['publication_key'],{'snapshot_hash':payload['snapshot_hash']},publish)
+
+    def _insert(self, conn, pid, rid, revision, candidate, extraction_job_id, provenance):
+        row = {key+'_json' if key in JSON_FIELDS else key:deepcopy(candidate[key]) for key in FIELDS}
+        row.update(project_id=pid,requirement_id=rid,revision=revision,extraction_job_id=extraction_job_id,
+            provenance_json=deepcopy(provenance), content_hash=digest({'candidate':candidate,'basis':provenance['basis_hash'],'pins':provenance['pins']}))
+        conn.execute(insert(requirements).values(**row))
+        return row
+
+    def _stale(self, conn, project, row):
+        provenance = row['provenance_json']
+        if row['extraction_job_id'] is None or row['extraction_job_id']!=project['current_requirement_job_id'] or provenance.get('basis_hash')!=basis(project):
+            return True
+        for fid,pin in provenance.get('pins',{}).items():
+            file = conn.execute(select(files).where(files.c.id==fid,files.c.project_id==project['id'])).mappings().first()
+            if not file or [file['sha256'],file['current_parse_job_id']]!=list(pin) or file['active_state'] in ('superseded','disabled'):
+                return True
+        latest = conn.execute(select(requirements.c.revision).where(requirements.c.requirement_id==row['requirement_id']).order_by(requirements.c.revision.desc()).limit(1)).scalar()
+        return latest != row['revision']
+
+    def _view(self, conn, project, row):
+        review = conn.execute(select(review_records).where(review_records.c.project_id==project['id'],review_records.c.target_kind=='requirement',review_records.c.target_id==row['requirement_id'],review_records.c.target_revision==row['revision'],review_records.c.target_content_hash==row['content_hash']).order_by(review_records.c.created_at.desc(),review_records.c.id.desc()).limit(1)).mappings().first()
+        state = 'stale' if self._stale(conn,project,row) else 'confirmed' if review and review['decision']=='confirm' else 'pending'
+        return {**candidate_view(row),'requirement_id':row['requirement_id'],'revision':row['revision'],'content_hash':row['content_hash'],'review_state':state}
+
+    def list(self, project_id, include_history=False):
+        with self.db.transaction() as conn:
+            project = get_project(conn,project_id)
+            query = select(requirements).where(requirements.c.project_id==project_id).order_by(requirements.c.requirement_id,requirements.c.revision.desc())
+            rows = list(conn.execute(query).mappings())
+            if not include_history:
+                current = {}; rows = [row for row in rows if row['extraction_job_id']==project['current_requirement_job_id'] and row['extraction_job_id'] is not None]
+                for row in rows: current.setdefault(row['requirement_id'],row)
+                rows = list(current.values())
+            items = [self._view(conn,project,row) for row in rows]
+            job = conn.execute(select(jobs).where(jobs.c.id==project['current_requirement_job_id'])).mappings().first()
+            output = job['output_json'] if job else None
+            info = {key:deepcopy(output[key]) for key in ('extraction_job_id','provider','is_simulated','scope','coverage','questions','snapshot_hash')} if output else None
+            return {'items':items,'total':len(items),'extraction':info}
+
+    def _current(self, conn, rid, pid=None):
+        row = conn.execute(select(requirements).where(requirements.c.requirement_id==rid).order_by(requirements.c.revision.desc()).limit(1)).mappings().first()
+        if not row or (pid and row['project_id']!=pid):
+            raise DomainError('RESOURCE_NOT_FOUND','要求不存在',404)
+        project = get_project(conn,row['project_id'],lock=True)
+        if row['extraction_job_id'] is None or row['extraction_job_id']!=project['current_requirement_job_id']:
+            raise DomainError('VERSION_CONFLICT','要求不属于当前提取清单')
+        return project,row
+
+    def revise(self, rid, body, key, actor):
+        with self.db.transaction() as conn:
+            initial = conn.execute(select(requirements.c.project_id).where(requirements.c.requirement_id==rid)).first()
+            if not initial: raise DomainError('RESOURCE_NOT_FOUND','要求不存在',404)
+            def change(connection):
+                project,row = self._current(connection,rid)
+                if row['revision']!=body.expected_revision:
+                    raise DomainError('VERSION_CONFLICT','要求修订版本已变化')
+                provenance = deepcopy(row['provenance_json'])
+                context = EvidenceContext(self.db,self.settings,project['id'],list(provenance['pins']),'tender')
+                candidate = schema_validate('RequirementCandidate',body.candidate)
+                validators.requirements({'candidates':[candidate],'processed_block_ids':list(context.blocks),'unresolved_block_ids':[]},context)
+                provenance.update(basis_hash=basis(project),pins=context._pins,actor=actor,modified_at=now(),origin='manual_revision')
+                new = self._insert(connection,project['id'],rid,row['revision']+1,candidate,row['extraction_job_id'],provenance)
+                connection.execute(update(projects).where(projects.c.id==project['id']).values(input_revision=project['input_revision']+1,current_verification_job_id=None,
+                    state=project['state'] if project['state'] in ('archived','abandoned') else 'reviewing',updated_at=now()))
+                return self._view(connection,project,new)
+            return perform_once(conn,initial[0],'revise-requirement',key,{'rid':rid,'body':body.model_dump(mode='json'),'actor':actor},change)
+
+    def review(self, project_id, body, key, actor):
+        with self.db.transaction() as conn:
+            def record(connection):
+                project = get_project(connection,project_id,lock=True)
+                if body.target_kind!='requirement':
+                    raise DomainError('FEATURE_NOT_AVAILABLE','S06只开放要求确认，核验结果复核尚未实现',409)
+                if body.expected_input_revision!=project['input_revision']:
+                    raise DomainError('VERSION_CONFLICT','项目输入版本已变化')
+                project,row = self._current(connection,body.target_id,project_id)
+                if body.target_revision!=row['revision'] or self._stale(connection,project,row):
+                    raise DomainError('VERSION_CONFLICT','要求内容/来源已变化，不能确认旧版本')
+                value = {'id':new_id('REV'),'project_id':project_id,'target_kind':'requirement','target_id':body.target_id,
+                    'target_revision':row['revision'],'target_content_hash':row['content_hash'],'decision':body.decision,'note':body.note,
+                    'actor_id':actor,'snapshot_id':None,'created_at':now()}
+                connection.execute(insert(review_records).values(**value))
+                return review_view(value)
+            return perform_once(conn,project_id,'requirement-review',key,{'body':body.model_dump(mode='json'),'actor':actor},record)
+
+    def confirmed_for_verification(self, project_id, requirement_ids):
+        with self.db.transaction() as conn:
+            result = []
+            for rid in requirement_ids:
+                project,row = self._current(conn,rid,project_id)
+                value = self._view(conn,project,row)
+                if value['review_state']!='confirmed':
+                    raise DomainError('REQUIREMENT_UNCONFIRMED','正式核验只能使用当前已确认要求')
+                result.append(value)
+            return result

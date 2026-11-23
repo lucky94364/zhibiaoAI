@@ -3,7 +3,10 @@ import json
 
 class MockWorkflowAdapter:
     def invoke(self, operation, prompt, payload, images):
-        if operation == 'wf01':
+        if operation == 'wf01' and payload.get('phase') == 'reconcile':
+            output = {'candidates':payload['candidates'], 'questions':['显式mock保留跨章节候选及逻辑，未作语义合并'],
+                'processed_block_ids':[b['block_id'] for b in payload['blocks']], 'unresolved_block_ids':[]}
+        elif operation == 'wf01':
             candidates = []
             for block in payload['blocks']:
                 if not block['text'].strip():

@@ -35,6 +35,8 @@ class Scope(StrictModel):
     label: str = Field(min_length=1)
     source_clause_labels: list[str] = Field(default_factory=list)
     section_titles: list[str] = Field(default_factory=list)
+    requirement_domains: list[Literal['supplier', 'commercial', 'unknown']] = Field(default_factory=list)
+    selection_mode: Literal['human_selected', 'section_extraction'] = 'human_selected'
 
 class ProjectCreate(StrictModel):
     name: str = Field(min_length=1)

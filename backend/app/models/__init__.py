@@ -25,6 +25,7 @@ def state(field, values):
 
 projects = Table('projects', metadata, identity(), col('name'), col('context_json', JSON), col('scope_json', JSON),
     col('input_revision', Integer), col('state'), col('current_verification_job_id', nullable=True),
+    col('latest_requirement_job_id', nullable=True), col('current_requirement_job_id', nullable=True),
     col('decision_json', JSON, nullable=True), col('created_at'), col('updated_at'),
     col('create_request_key', unique=True), col('create_request_hash'), col('create_response_json', JSON),
     col('operation_records_json', JSON),
@@ -63,9 +64,13 @@ Index('ix_source_blocks_file_parse', source_blocks.c.file_id, source_blocks.c.pa
 
 requirements = Table('requirements', metadata, col('requirement_id', primary_key=True), col('revision', Integer, primary_key=True),
     project(), col('title'), col('category'), col('subject_role'), col('expected_material_types_json', JSON),
+    col('requirement_domain', server_default='unknown'), col('handling_type', server_default='unknown'),
+    col('proof_forms_json', JSON, server_default='[]'), col('extraction_job_id', nullable=True),
+    col('provenance_json', JSON, server_default='{}'),
     col('conditions_json', JSON), col('logic_json', JSON), col('source_refs_json', JSON), col('phase'),
     col('ambiguities_json', JSON), col('content_hash'), UniqueConstraint('project_id', 'requirement_id', 'revision'),
-    CheckConstraint('revision >= 1', name='requirement_revision_positive'))
+    CheckConstraint('revision >= 1', name='requirement_revision_positive'), ref('extraction_job_id', 'jobs'))
+Index('ix_requirements_extraction', requirements.c.project_id, requirements.c.extraction_job_id)
 
 materials = scoped('materials', col('file_ids_json', JSON), col('extraction_job_id'), col('supersedes_material_id', nullable=True),
     col('material_type'), col('entity_name', nullable=True), col('person_name', nullable=True), col('product_model', nullable=True),

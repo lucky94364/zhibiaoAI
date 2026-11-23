@@ -10,7 +10,7 @@
 
 ## 当前项目状态
 
-S01—S03 已验证。S04 已实现真实 PDF/PNG 解析、Tesseract OCR、页面来源与合成 DOCX 冻结预览；公开 DOC/实际业务 DOCX 尚未验收，阶段状态 partial。可按 frontend/backend README 启动，证据见 docs/current/progress/S04.md。S05 AI port、mock、校验及官方 Chat Completions 文本客户端已实现，结构反例已验证；真实集团模型/图像和 MinerU 尚未联通。S06—S14 未启动，完整业务闭环未完成。
+S01—S03 已验证。S04 已实现真实 PDF/PNG 解析、Tesseract OCR、页面来源与合成 DOCX 冻结预览；公开 DOC/实际业务 DOCX 尚未验收，阶段状态 partial。可按 frontend/backend README 启动，证据见 docs/current/progress/S04.md。S05 AI port、mock、校验及官方 Chat Completions 文本客户端已实现，结构反例已验证；真实集团模型/图像和 MinerU 尚未联通。S06 要求提取、修订与确认后端已实现并通过 mock/本机进程验证，状态 implemented_mock；S07—S14 未启动，完整业务闭环未完成。
 
 另有单独授权的前端模拟原型，不代表完整 S10 或后端业务已完成。当前 P0 按阶段实现；P1 标注 PDF/响应录入、P2 原生 Word 回写均保留设计，未实现。售前标注与样本使用见 [标注和数据集规范](docs/current/10_招标要求标注与数据集使用规范.md)。
 
@@ -25,7 +25,7 @@ var/            后续运行数据，不纳入版本库
 
 ## 交给 AI 开发
 
-使用 [分阶段开发模板](docs/current/07_AI分步开发与执行提示.md)，检查代码与进度后从当前未完成阶段执行，S05 收尾记录见 progress/S05.md，S06 仅在授权后执行。每阶段需要实际实现、验证并记录进度；mock、真实 OCR 和真实 AI 接入分别验收。
+使用 [分阶段开发模板](docs/current/07_AI分步开发与执行提示.md)，检查代码与进度后从当前未完成阶段执行，S06 交付见 docs/current/progress/S06.md，后续阶段仅在授权后执行。每阶段需要实际实现、验证并记录进度；mock、真实 OCR 和真实 AI 接入分别验收。
 
 目录规范见 [架构](docs/current/01_系统架构与目录规范.md)，配置约定见 [.env.example](.env.example)，协作规则见 [AGENTS.md](AGENTS.md)。
 

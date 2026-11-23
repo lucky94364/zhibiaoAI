@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, insert, update, or_
-from app.models import jobs, snapshots, files
+from app.models import jobs, snapshots, files, projects
 from app.schemas.core import JobKind
 from pydantic import TypeAdapter
 from app.services.projects import get_project
@@ -70,6 +70,10 @@ class JobStore:
                 changed = connection.execute(update(files).where(files.c.id == payload['file_id'], files.c.project_id == parent['project_id'], files.c.current_parse_job_id == job_id).values(current_parse_job_id=accepted['job_id'], parse_state='processing'))
                 if changed.rowcount != 1:
                     raise DomainError('VERSION_CONFLICT', '文件已有较新解析任务，禁止旧任务重试覆盖')
+            if parent['kind'] == 'extract_requirements' and previous is None:
+                changed = connection.execute(update(projects).where(projects.c.id==parent['project_id'],projects.c.latest_requirement_job_id==job_id).values(latest_requirement_job_id=accepted['job_id']))
+                if changed.rowcount != 1:
+                    raise DomainError('VERSION_CONFLICT','已有较新要求提取任务，禁止旧任务重试覆盖')
             return accepted
 
     def claim(self):
@@ -97,7 +101,8 @@ class JobStore:
     def finish(self, job_id, token, output=None, error=None, interrupted=False):
         with self.db.transaction() as connection:
             result = connection.execute(update(jobs).where(jobs.c.id == job_id, jobs.c.state == 'running', jobs.c.claim_token == token).values(
-                state='interrupted' if interrupted else ('failed' if error else 'succeeded'), output_json=output,
+                state='interrupted' if interrupted else ('failed' if error else 'succeeded'),
+                output_json=jobs.c.output_json if output is None and (error or interrupted) else output,
                 error_json=error, ended_at=now(), heartbeat_at=now(), claim_token=None))
             if result.rowcount != 1:
                 raise DomainError('VERSION_CONFLICT', '任务领取权已失效，禁止旧任务提交')

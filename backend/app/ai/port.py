@@ -88,6 +88,13 @@ class Workflow:
         data = self._invoke('wf02', request.payload(), 'AIMaterialsResponse', images)
         return self._result(validators.materials(data, self.context, request, [i.asset_id for i in images]), images)
 
+    def reconcile_requirements(self, candidates, context, scope):
+        """S06 bounded cross-chapter reconciliation; no new official IDs."""
+        self.context.assert_current()
+        data = self._invoke('wf01', {'phase':'reconcile', 'candidates':candidates,
+            'blocks':list(self.context.blocks.values()), 'context':context, 'scope':scope}, 'AIRequirementsResponse')
+        return self._result(validators.requirements(data, self.context))
+
     def evaluate_requirement(self, requirement, materials, rule_checks, coverage):
         requirement = schema_validate('Requirement', requirement)
         materials = [schema_validate('Material', material) for material in materials]

@@ -129,3 +129,14 @@ P0 capabilities 增加可选 export_kinds，按实际已实现能力返回；P1 
 按阶段编写 Pydantic 类型并由应用生成运行时 OpenAPI；把路径、字段和枚举与设计对照。目标契约领先于实现是正常的，缺失项记录为 designed；不得一次生成空实现把全部路径注册为“完成”。新增分类/关系字段的迁移归属见 02，阶段任务见 07。S02 已实现的 Project/Context/Job 必填结构保持兼容，Scope 新字段需到 S06 同步实现。
 
 本目录 OpenAPI 不包含集团平台 URL、模型协议或密钥。实际工作流接口必须由已验证示例实现适配。
+
+## S06 已实现子集（2026-11-23）
+
+以下路径均相对 `/api/v1`，写入沿用 Idempotency-Key 和 X-Actor-Id：
+
+- POST `/projects/{id}/requirement-extractions`：file_ids（非空、唯一、同项目当前 tender）、expected_input_revision、可选完整 scope，202 返回持久任务。scope=null 非法；省略则取项目范围。
+- GET `/projects/{id}/requirements`：默认当前批次的最新 revision；`include_history=true` 包含旧批次和旧 revision。新增可选 extraction 元数据：extraction_job_id、provider/is_simulated、scope、coverage、questions、snapshot_hash。空值表示尚无已发布清单。兼容性扩展保留契约 2.1.1。
+- PUT `/requirements/{id}`：expected_revision、完整 candidate；创建新 revision，旧确认保留且过期。
+- POST `/projects/{id}/reviews`：仅 target_kind=requirement，携带当前 target_revision/expected_input_revision；check 复核暂返回 FEATURE_NOT_AVAILABLE。confirm/request_changes 仅影响确认状态。
+
+Scope 对齐 requirement_domains 和 selection_mode。labels/chapters 作为模型范围提示，不据此删减来源；遍历所选招标文件全部当前块。已明确超出领域的候选记入任务 out_of_scope_candidates，unknown 保留，不能靠文件名/标签当证明。coverage 同时保留输入/已处理/未解决块及解析缺口；结构覆盖完整不证明语义提取完整。全部不可读/未解决时任务失败且保留旧清单。未实现要求导出、前端接线、材料提取或正式核验。

@@ -47,8 +47,11 @@
     {
       "id": "S06",
       "title": "要求提取与确认",
-      "status": "not_started",
-      "evidence_file": null
+      "status": "implemented_mock",
+      "evidence_file": "S06.md",
+      "scope": "独立招标要求提取、全量来源快照/分批/受控跨章节合并、不可变修订及哈希绑定确认；mock及本机API/worker已验证，真实模型语义未验收",
+      "last_verified_on": "2026-11-23",
+      "verification": "S06 32 passed；全量131 passed；独立API/worker HTTP及重启读取通过；临时库upgrade/current/check通过(head=0003_s06)；锁文件、文档契约/历史保留及diff校验通过；无真实模型调用"
     },
     {
       "id": "S07",

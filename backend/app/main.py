@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from app.repositories.database import Database
 from app.api.core import router
 from app.api.files import router as file_router
+from app.api.requirements import router as requirement_router
 from app.services.common import DomainError, new_id
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict
@@ -83,6 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.database = database
     app.include_router(file_router(database, settings), prefix=settings.api_prefix)
     app.include_router(router(database, settings.demo_actor_id), prefix=settings.api_prefix)
+    app.include_router(requirement_router(database, settings), prefix=settings.api_prefix)
 
     @app.middleware("http")
     async def request_id(request: Request, call_next):
@@ -122,7 +124,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def invalid_request(request: Request, error: RequestValidationError):
         # Do not echo input payloads or credentials in validation errors.
         return JSONResponse(status_code=422, content={"error": {"code": "INPUT_INVALID", "message": "请求字段或请求头不符合接口约定", "retryable": False, "details": {"fields": [list(e['loc']) for e in error.errors()]}}, "request_id": request.state.request_id})
-    app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_methods=["GET", "POST", "PATCH"], allow_headers=["*"])
+    app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_methods=["GET", "POST", "PATCH", "PUT"], allow_headers=["*"])
 
     @app.get(settings.api_prefix + "/health", response_model=Health, operation_id="get_health")
     def health() -> Health:

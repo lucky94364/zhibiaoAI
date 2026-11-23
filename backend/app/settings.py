@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     wf01_model_id: str = ""
     wf02_model_id: str = ""
     wf03_model_id: str = ""
+    requirement_batch_blocks: int = Field(default=8, ge=1, le=100)
+    requirement_batch_chars: int = Field(default=16000, ge=100, le=100000)
+    requirement_merge_blocks: int = Field(default=16, ge=1, le=100)
+    requirement_merge_chars: int = Field(default=32000, ge=100, le=100000)
+    requirement_merge_candidates: int = Field(default=16, ge=2, le=100)
     ocr_provider: Literal["none", "paddleocr", "tesseract", "mineru"] = "none"
     mineru_base_url: str = ""
     mineru_api_key: SecretStr = SecretStr("")

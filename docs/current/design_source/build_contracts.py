@@ -142,6 +142,9 @@ S["AIMaterialsResponse"]["properties"]["group_suggestions"] = array(ref("Materia
 S["Health"] = obj({"status": enum("ok"), "version": nonempty, "timestamp": ref("Timestamp")})
 for name in ["Project", "FileRecord", "Requirement", "Material", "ResponseRecord"]:
     S[name + "List"] = obj({"items": array(ref(name)), "total": integer})
+S["RequirementExtractionInfo"] = obj({"extraction_job_id": ref("Id"), "provider": nonempty, "is_simulated": boolean,
+    "scope": ref("Scope"), "coverage": json_object, "questions": strings, "snapshot_hash": nonempty})
+S["RequirementList"]["properties"]["extraction"] = nullable(ref("RequirementExtractionInfo"))
 
 domain = {"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "https://zhb.example.invalid/design/v2/domain.schema.json", "title": "智标AI招标要求与材料核验设计数据类型 V2.1（契约2.1.1，多模态增补）", "$defs": S}
 (OUT / "domain.schema.json").write_text(json.dumps(domain, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -195,7 +198,7 @@ endpoint("/files/{file_id}/parse", "post", "parse_file", "JobAccepted", 202, "Pa
 endpoint("/jobs/{job_id}", "get", "get_job", "Job")
 endpoint("/jobs/{job_id}/retry", "post", "retry_job", "JobAccepted", 202)
 endpoint("/projects/{project_id}/requirement-extractions", "post", "extract_requirements", "JobAccepted", 202, "ExtractionRequest")
-endpoint("/projects/{project_id}/requirements", "get", "list_requirements", "RequirementList")
+endpoint("/projects/{project_id}/requirements", "get", "list_requirements", "RequirementList", query=[("include_history", boolean)])
 endpoint("/requirements/{requirement_id}", "put", "revise_requirement", "Requirement", request="RequirementUpdate")
 endpoint("/projects/{project_id}/material-extractions", "post", "extract_materials", "JobAccepted", 202, "ExtractionRequest")
 endpoint("/projects/{project_id}/materials", "get", "list_materials", "MaterialList", query=[("include_history", boolean)])
@@ -216,7 +219,7 @@ endpoint("/projects/{project_id}/responses", "post", "create_response_record", "
 for operation in paths["/projects/{project_id}/responses"].values():
     operation["x-priority"] = "P1"
     operation["description"] = "后续增强接口，P0不开放；需追加响应表、快照绑定、证据类型校验和界面。"
-openapi = {"openapi": "3.1.0", "info": {"title": "智标AI招标要求与材料核验设计 API", "version": "2.1.1", "description": "目标设计含P0/P1及WF02多模态增补，非已实现能力；S01/S02基础已验证，业务处理未实现。集团平台文本/图片协议尚未确认。X-Actor-Id仅为本机试验标签。"}, "servers": [{"url": "http://localhost:8000/api/v1", "description": "开发地址；实际已实现子集以运行时OpenAPI和progress为准"}], "paths": paths, "components": {"schemas": openapi_refs(S)}}
+openapi = {"openapi": "3.1.0", "info": {"title": "智标AI招标要求与材料核验设计 API", "version": "2.1.1", "description": "目标设计含P0/P1及WF02多模态增补；实际实现以运行时OpenAPI和progress为准。S06要求链路已通过mock验证，集团真实模型与图像能力未验收。工作流在项目代码编排。X-Actor-Id仅为本机试验标签。"}, "servers": [{"url": "http://localhost:8000/api/v1", "description": "开发地址；实际已实现子集以运行时OpenAPI和progress为准"}], "paths": paths, "components": {"schemas": openapi_refs(S)}}
 (OUT / "openapi.json").write_text(json.dumps(openapi, ensure_ascii=False, indent=2), encoding="utf-8")
 
 # Small, explicitly synthetic in-memory contract fixtures, not OCR outputs.

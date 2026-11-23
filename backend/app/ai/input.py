@@ -70,6 +70,30 @@ class EvidenceContext:
                 if not row or (row['sha256'], row['current_parse_job_id']) != pin or row['active_state'] in ('superseded', 'disabled'):
                     invalid('来源版本已过期')
 
+    def batch(self, block_ids):
+        return EvidenceBatch(self, block_ids)
+
+
+class EvidenceBatch:
+    """A bounded allowlist under one immutable global extraction snapshot.
+
+    Every currentness check still checks ALL global file pins and input revision.
+    This does not relax Workflow's complete-set validation for this batch.
+    """
+    def __init__(self, parent, block_ids):
+        if parent.source_kind != 'tender' or len(set(block_ids)) != len(block_ids) or not set(block_ids) <= set(parent.blocks):
+            invalid('招标批次允许集无效')
+        self.parent, self.block_ids = parent, tuple(block_ids)
+        self.source_kind = parent.source_kind
+
+    @property
+    def blocks(self):
+        blocks = self.parent.blocks
+        return {bid:blocks[bid] for bid in self.block_ids}
+
+    def assert_current(self):
+        self.parent.assert_current()
+
 
 @dataclass(frozen=True)
 class MultimodalMaterialInput:

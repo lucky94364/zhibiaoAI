@@ -114,3 +114,22 @@ uv run --frozen --offline pytest tests/test_s05.py -q
 jsonschema/httpx 为运行依赖。当前运行时从仓库 `docs/current/contracts/domain.schema.json` 加载 2.1.1 契约，打包部署须包含该文件；每次模型请求附本操作所需输出 schema。AIResult 由代码附 provider/is_simulated、模型/提示词/契约版本、运行 ID 和已交付图像指纹。只在内存准备视觉来源 ID 与引用映射，S07 才事务持久化。真实网络/模型语义未验证，未部署。
 
 用户最新 curl 确认 BASE_URL 示例为 `https://modelapi-test.haier.net/model/v1`，文本示例 model 为 `DeepSeek-V4-Flash`，OCR 为 `mineru2_5`；配置仍为空占位，按实际服务填写。MinerU 使用 `ZB_MINERU_PROTOCOL=haier_chat`。这份集团图像 chat 示例优先于公开 MinerU 异步 API。`ZB_MODEL_JSON_MODE=false` 与示例一致，仍严格解析工作流 JSON；`ZB_MODEL_MAX_TOKENS` / `ZB_MINERU_MAX_TOKENS` 默认1024，截断拒绝。可选 `ZB_MODEL_ENABLE_THINKING=true` / `ZB_MODEL_REASONING_EFFORT=high` 对应示例扩展，需显式启用。两个客户端均以模拟 HTTP 验证，不代表集团真实连接已验收。
+
+## S06 招标要求提取、修订与确认
+
+当前 head=`0003_s06`；启动前运行 `uv run --frozen alembic upgrade head`。S01—S03 verified、S04 partial、S05/S06 implemented_mock；前文各阶段为历史说明，当前 worker 注册 parse 和 extract_requirements 两个处理器。无材料也可独立生成要求清单。真实集团模型未调用。
+
+1. 创建项目、上传 source_kind=tender、POST files/{id}/parse，等待独立 worker 完成。
+2. POST projects/{id}/requirement-extractions，JSON 包含 file_ids、当前 expected_input_revision，可选完整 scope；写接口带 Idempotency-Key。
+3. 等待 job 后 GET projects/{id}/requirements，读取 items 和 extraction 的范围、模拟标记、覆盖及疑问。
+4. PUT requirements/{id} 提交 expected_revision 和完整 candidate 创建新版本；POST projects/{id}/reviews 提交 target_kind=requirement、target_id、target_revision、expected_input_revision、decision、note。确认仅绑定当前内容，不是业务核验通过。
+5. GET requirements 可用 include_history=true 回看历史；失败任务通过既有 retry 显式重试。旧任务不覆盖新请求/来源，发布后的重试不重复生成要求。
+
+ZB_REQUIREMENT_BATCH_BLOCKS/CHARS 默认为8/16000，MERGE_BLOCKS/CHARS/CANDIDATES 默认为16/32000/16。超长单块明确失败；跨批合并超预算则保留候选和疑问。配置/提示词改变需新建任务。运行时仍需携带 domain.schema.json；用户本地 .env 不由脚本修改。
+
+```sh
+uv run --frozen pytest tests/test_s06.py -q
+uv run --frozen python scripts/smoke_s06.py
+```
+
+smoke 在 var 下创建并清理独立库/存储，显式 mock、独立 API/worker、本机随机端口验证提取/确认幂等和 API 重启读取。没有接前端、导出、材料处理和核验业务。不同标题的语义跨章节归并及真实模型提取准确性待后续验收。

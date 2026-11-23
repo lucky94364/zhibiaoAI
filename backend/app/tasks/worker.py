@@ -45,8 +45,11 @@ def run_once(store, handlers=None):
         store.finish(job_id, token, interrupted=True, error={'code': 'WORKER_INTERRUPTED', 'message': 'worker 已停止'})
         raise
     except DomainError as error:
-        if error.code != 'VERSION_CONFLICT':
+        try:
             store.finish(job_id, token, error={'code': error.code, 'message': error.message})
+        except DomainError as finish_error:
+            if finish_error.code != 'VERSION_CONFLICT':
+                raise
     except Exception:
         logger.exception('任务执行失败：%s', job_id)
         store.finish(job_id, token, error={'code': 'JOB_FAILED', 'message': '任务执行失败，请查看服务端日志'})
@@ -65,14 +68,16 @@ def main():
     database = Database(Settings().database_url)
     store = JobStore(database)
     from app.services.parsing import ParseService
+    from app.services.requirements import RequirementService
     parsing = ParseService(database, Settings())
+    requirements = RequirementService(database, Settings())
     try:
         logger.info('恢复过期任务：%s', store.recover())
         if args.recover_only:
             return
         while True:
             store.recover()
-            worked = run_once(store, {"parse": parsing.handle})
+            worked = run_once(store, {"parse": parsing.handle, "extract_requirements": requirements.handle})
             if args.once:
                 return
             if not worked:

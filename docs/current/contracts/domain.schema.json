@@ -3215,6 +3215,16 @@
         "total": {
           "type": "integer",
           "minimum": 0
+        },
+        "extraction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequirementExtractionInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -3260,6 +3270,47 @@
       "required": [
         "items",
         "total"
+      ],
+      "additionalProperties": false
+    },
+    "RequirementExtractionInfo": {
+      "type": "object",
+      "properties": {
+        "extraction_job_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "is_simulated": {
+          "type": "boolean"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "coverage": {
+          "type": "object"
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "snapshot_hash": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "extraction_job_id",
+        "provider",
+        "is_simulated",
+        "scope",
+        "coverage",
+        "questions",
+        "snapshot_hash"
       ],
       "additionalProperties": false
     }

@@ -3,7 +3,7 @@
   "info": {
     "title": "智标AI招标要求与材料核验设计 API",
     "version": "2.1.1",
-    "description": "目标设计含P0/P1及WF02多模态增补，非已实现能力；S01/S02基础已验证，业务处理未实现。集团平台文本/图片协议尚未确认。X-Actor-Id仅为本机试验标签。"
+    "description": "目标设计含P0/P1及WF02多模态增补；实际实现以运行时OpenAPI和progress为准。S06要求链路已通过mock验证，集团真实模型与图像能力未验收。工作流在项目代码编排。X-Actor-Id仅为本机试验标签。"
   },
   "servers": [
     {
@@ -760,6 +760,14 @@
             "schema": {
               "type": "string",
               "minLength": 1
+            }
+          },
+          {
+            "name": "include_history",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -4995,6 +5003,16 @@
           "total": {
             "type": "integer",
             "minimum": 0
+          },
+          "extraction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequirementExtractionInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -5040,6 +5058,47 @@
         "required": [
           "items",
           "total"
+        ],
+        "additionalProperties": false
+      },
+      "RequirementExtractionInfo": {
+        "type": "object",
+        "properties": {
+          "extraction_job_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "provider": {
+            "type": "string",
+            "minLength": 1
+          },
+          "is_simulated": {
+            "type": "boolean"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "coverage": {
+            "type": "object"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "snapshot_hash": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "extraction_job_id",
+          "provider",
+          "is_simulated",
+          "scope",
+          "coverage",
+          "questions",
+          "snapshot_hash"
         ],
         "additionalProperties": false
       }
