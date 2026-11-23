@@ -249,7 +249,7 @@ def test_worker_process_recovery_and_failure_are_durable(env):
     db, client, settings = env
     pid = create(client)['project_id']
     store = JobStore(db)
-    accepted = store.enqueue(pid, 'parse', {'checkpoint_key': 'stable'}, 'process-job')
+    accepted = store.enqueue(pid, 'export', {'checkpoint_key': 'stable'}, 'process-job')
     claim = store.claim()
     with db.transaction() as connection:
         connection.execute(update(jobs).where(jobs.c.id == claim['id']).values(heartbeat_at='2020-01-01T00:00:00+00:00'))

@@ -53,3 +53,29 @@ uv run --frozen python scripts/smoke_s02.py
 对象键由服务端计算。暂存 fsync、硬链接禁止覆盖、目录 fsync 后再提交登记和幂等账本。数据库提交前崩溃留下的对象可由同键同体重试校验复用；下载校验指纹。硬崩溃遗留无登记对象/.upload-* 不自动删除，需运维对照数据库审查；这不是跨文件系统/数据库的原子事务。存储目录应由服务账户独占管理。当前无认证，按全局文件ID查询沿用契约，项目列表隔离不等于生产鉴权。
 
 验证：uv run pytest -q；进程重启验收 uv run python scripts/smoke_s03.py，使用 var/s03-smoke-* 独立库和存储。前端原型未改变。
+
+## S04 解析、OCR 与页面来源
+
+先 `uv sync --frozen`，再 `uv run alembic upgrade head`，启动 API 和独立 `uv run python -m app.tasks.worker`。新增迁移 0002_s04；给 files 增加 page_count，source_blocks 增加 document_artifact_id/native_anchor_json/visual_asset_id，允许 native-only Word 来源 page_index=null。没有改变 0001，也没有新增业务表。
+
+POST `/api/v1/files/{id}/parse`，JSON `{}` 或 `{"force":true}`，带 Idempotency-Key。GET 文件详情现在返回 blocks、visual_assets、page_manifest；GET `/pages/{physical_page}` 返回真实 PNG。详情/页面可带 `?parse_job_id=JOB-...` 回看该文件历史产物。GET jobs 与 POST jobs/{id}/retry 沿用任务接口。解析任务按新 job 生成新产物；当前不启用缓存复用，仅记录含文件、库、配置、OCR 模型指纹的 cache_key。force 不会绕过发布版本检查。
+
+原生 PDF 用 pdfplumber 取文字/表格、PDFium 2倍渲染。原文无可靠 bbox 时只标页级。每页包括独立 image_state/ocr_state；OCR 空、失败或未配置不删除图像，也不表示没有材料。PNG/JPEG 按 EXIF 方向及 Tesseract OSD（低置信度不旋转）保留方向变换；OCR 的像素框对应实际页面图。混合页仍运行 OCR，不凭原生文字跳过扫描区域。来源块 method 是 native_text/ocr，视觉观察/AI 尚未实现。
+
+本机用 **Tesseract 5.5.1** 作为显式真实 provider（PaddleOCR 未安装，选择 paddleocr 时 unavailable，不静默替代）。安装 Tesseract 及 LibreOffice 后：
+
+```sh
+uv run python scripts/prepare_s04_runtime.py
+# 复制根 .env.example 的 S04 配置到根 .env，并明确设置：
+# ZB_OCR_PROVIDER=tesseract
+uv run pytest -q
+uv run python scripts/smoke_s04.py
+```
+
+准备脚本只操作 var/tools：下载并校验固定 sha256 的 tessdata_fast 中文模型，复制本机 eng/osd；macOS 用已有 Songti TTC 的第一字体生成本地 TTF（fonttools 为开发依赖）。其他机器需使用自己的合法 CJK 字体和实际 tessdata 路径。字体、模型不进 Git；模型来源 https://github.com/tesseract-ocr/tessdata_fast，中文模型 sha256=a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730。CLI 引擎、语言加载实测成功才把 OCR capability 标 available；默认仍 none。
+
+根配置可用 ZB_TESSDATA_DIR、ZB_OCR_LANGUAGES、ZB_TESSERACT_BIN、ZB_LIBREOFFICE_BIN、ZB_WORD_FONT_DIR、ZB_PARSE_TIMEOUT_SECONDS、ZB_RENDER_SCALE。工具需在 API/worker 相同环境下可访问。本机 soffice 来自 Codex runtime，版本 LibreOfficeDev 26.8.0.0.alpha0。隔离临时目录/profile，受控参数和超时转换，字体目录由独立 Fontconfig 配置提供；保留冻结 PDF 和转换版本。DOCX 原生段落/单元格锚点不冒充物理页；字符缺口使 parse_state=partial，仍需人工抽查冻结版。原生段落/表格采用 python-docx 的段落索引和表格网格行/列索引，合并单元格可能有重复网格视图。
+
+部分失败的技术 job 标 failed（可明确重试），file 可为 partial；成功页、旧块和旧产物保留。有效发布同时检查 file.current_parse_job_id、文件指纹、running/claim_token；迟到结果只留历史。普通上传文件始终 pending，本阶段不发布材料或替换版本。已生成页面图不代表模型已看图。中断任务需恢复后明确重试，不自动重放。
+
+全测试需要本机真实中文 OCR/LibreOffice 与可用 CJK 字体；缺这些工具时真实测试会失败，不拿 fixture 冒充。已验证模拟 PDF/PNG 及合成 DOCX；公开 DOC 和授权真实 DOCX 的业务内容抽查尚未完成。依赖因官方源超时使用阿里云 PyPI 镜像，索引和精确版本已写配置/uv.lock。

@@ -19,6 +19,8 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.engine import make_url
 
 from app.settings import Settings
+from app.ocr.tesseract import probe as ocr_probe
+from app.parsers.word import converter
 
 CapabilityState = Literal["available", "unavailable", "not_configured", "unknown"]
 
@@ -128,7 +130,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def capabilities() -> Capabilities:
         # Configuration alone never proves an unimplemented adapter is available.
         return Capabilities(ai_provider=settings.ai_provider, is_simulated=settings.ai_provider == "mock",
-                            storage=probe_storage(settings), database=probe_database(settings))
+                            storage=probe_storage(settings), database=probe_database(settings), parser_pdf="available", ocr="available" if ocr_probe(settings) else "unavailable", word_converter="available" if converter(settings) else "unavailable")
     return app
 
 app = create_app()

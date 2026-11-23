@@ -49,15 +49,15 @@ Index('ix_jobs_recovery', jobs.c.state, jobs.c.heartbeat_at)
 
 files = scoped('files', col('logical_file_id'), col('version_no', Integer), col('replaces_file_id', nullable=True),
     col('source_kind'), col('original_name'), col('relative_path'), col('sha256'), col('storage_key'),
-    col('active_state'), col('parse_state'), col('current_parse_job_id', nullable=True), col('error_json', JSON, nullable=True),
+    col('page_count', Integer, nullable=True), col('active_state'), col('parse_state'), col('current_parse_job_id', nullable=True), col('error_json', JSON, nullable=True),
     constraints=(UniqueConstraint('logical_file_id', 'version_no'), ref('replaces_file_id', 'files'), ref('current_parse_job_id', 'jobs'),
         CheckConstraint('version_no >= 1', name='file_version_positive'),
         state('active_state', 'pending active superseded disabled'), state('parse_state', 'pending processing succeeded partial failed')))
 Index('ix_files_project_state', files.c.project_id, files.c.active_state)
 
-source_blocks = scoped('source_blocks', col('file_id'), col('parse_job_id'), col('page_index', Integer),
+source_blocks = scoped('source_blocks', col('file_id'), col('parse_job_id'), col('page_index', Integer, nullable=True),
     col('printed_page_label', nullable=True), col('section', nullable=True), col('text'), col('bbox_json', JSON, nullable=True),
-    col('method'), col('quality_json', JSON), col('page_image_key', nullable=True),
+    col('document_artifact_id', nullable=True), col('native_anchor_json', JSON, nullable=True), col('visual_asset_id', nullable=True), col('method'), col('quality_json', JSON), col('page_image_key', nullable=True),
     constraints=(ref('file_id', 'files'), ref('parse_job_id', 'jobs'), CheckConstraint('page_index >= 0', name='page_index_nonnegative')))
 Index('ix_source_blocks_file_parse', source_blocks.c.file_id, source_blocks.c.parse_job_id)
 

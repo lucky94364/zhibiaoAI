@@ -20,7 +20,12 @@ class FileDetail(StrictModel):
     file: FileRecord
     blocks: list[dict]
     issues: list[str]
+    visual_assets: list[dict] = []
+    page_manifest: list[dict] = []
 
 class FileRecordList(StrictModel):
     items: list[FileRecord]
     total: int
+
+class ParseRequest(StrictModel):
+    force: bool = False

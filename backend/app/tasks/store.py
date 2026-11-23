@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, insert, update, or_
-from app.models import jobs, snapshots
+from app.models import jobs, snapshots, files
 from app.schemas.core import JobKind
 from pydantic import TypeAdapter
 from app.services.projects import get_project
@@ -64,8 +64,13 @@ class JobStore:
                 raise DomainError('VERSION_CONFLICT', '该任务已有重试，请查询重试任务')
             # Preserve input/checkpoints; handlers must perform side effects with their own guarded transaction.
             payload = dict(parent['input_json'])
-            return self._enqueue(connection, parent['project_id'], parent['kind'], payload, request_key,
+            accepted = self._enqueue(connection, parent['project_id'], parent['kind'], payload, request_key,
                                  parent['snapshot_id'], parent=job_id, attempt=parent['attempt'] + 1, actor=actor)
+            if parent['kind'] == 'parse' and previous is None and 'file_id' in payload and 'sha256' in payload:
+                changed = connection.execute(update(files).where(files.c.id == payload['file_id'], files.c.project_id == parent['project_id'], files.c.current_parse_job_id == job_id).values(current_parse_job_id=accepted['job_id'], parse_state='processing'))
+                if changed.rowcount != 1:
+                    raise DomainError('VERSION_CONFLICT', '文件已有较新解析任务，禁止旧任务重试覆盖')
+            return accepted
 
     def claim(self):
         with self.db.transaction() as connection:
@@ -96,11 +101,19 @@ class JobStore:
                 error_json=error, ended_at=now(), heartbeat_at=now(), claim_token=None))
             if result.rowcount != 1:
                 raise DomainError('VERSION_CONFLICT', '任务领取权已失效，禁止旧任务提交')
+            if error or interrupted:
+                job = find_job(connection, job_id)
+                if job['kind'] == 'parse' and 'file_id' in job['input_json']:
+                    connection.execute(update(files).where(files.c.id == job['input_json']['file_id'], files.c.project_id == job['project_id'], files.c.current_parse_job_id == job_id, files.c.parse_state == 'processing').values(parse_state='failed', error_json=error or {'code': 'WORKER_INTERRUPTED', 'message': '解析任务中断'}))
 
     def recover(self, stale_seconds=300):
         cutoff = (datetime.now(timezone.utc) - timedelta(seconds=stale_seconds)).isoformat(timespec='microseconds')
         with self.db.transaction() as connection:
+            expired = list(connection.execute(select(jobs).where(jobs.c.state == 'running', or_(jobs.c.heartbeat_at < cutoff, jobs.c.heartbeat_at.is_(None)))).mappings())
             result = connection.execute(update(jobs).where(jobs.c.state == 'running', or_(jobs.c.heartbeat_at < cutoff, jobs.c.heartbeat_at.is_(None))).values(
                 state='interrupted', ended_at=now(), claim_token=None,
                 error_json={'code': 'WORKER_INTERRUPTED', 'message': '任务心跳过期；需明确重试，未自动重复副作用'}))
+            for job in expired:
+                if job['kind'] == 'parse' and 'file_id' in job['input_json']:
+                    connection.execute(update(files).where(files.c.id == job['input_json']['file_id'], files.c.project_id == job['project_id'], files.c.current_parse_job_id == job['id'], files.c.parse_state == 'processing').values(parse_state='failed', error_json={'code': 'WORKER_INTERRUPTED', 'message': '解析心跳过期，需明确重试'}))
             return result.rowcount

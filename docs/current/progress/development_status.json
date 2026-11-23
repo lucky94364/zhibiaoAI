@@ -29,8 +29,9 @@
     {
       "id": "S04",
       "title": "解析、OCR与来源预览",
-      "status": "not_started",
-      "evidence_file": null
+      "status": "partial",
+      "evidence_file": "S04.md",
+      "scope": "真实PDF/PNG解析、Tesseract OCR及合成DOCX冻结预览已验证；公开DOC/实际业务DOCX未验收"
     },
     {
       "id": "S05",

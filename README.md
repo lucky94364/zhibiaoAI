@@ -10,7 +10,7 @@
 
 ## 当前项目状态
 
-S01—S02 已验证：工程骨架、数据迁移、项目接口、持久任务和串行 worker 基础。可按 frontend/backend README 启动；业务处理、OCR 和 AI 尚未实现。阶段证据见 docs/current/progress/S01.md 与 S02.md。后续 S03—S14 尚未启动。
+S01—S03 已验证。S04 已实现真实 PDF/PNG 解析、Tesseract OCR、页面来源与合成 DOCX 冻结预览；公开 DOC/实际业务 DOCX 尚未验收，阶段状态 partial。可按 frontend/backend README 启动，证据见 docs/current/progress/S04.md。AI 及完整业务核验未实现，S05—S14 未启动。
 
 另有单独授权的前端模拟原型，不代表完整 S10 或后端业务已完成。本次只修订需求文档和目标契约；P1 标注 PDF/响应录入、P2 原生 Word 回写均保留设计，未实现。售前标注与样本使用见 [标注和数据集规范](docs/current/10_招标要求标注与数据集使用规范.md)。
 

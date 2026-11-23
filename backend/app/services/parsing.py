@@ -1,0 +1,72 @@
+import json
+from sqlalchemy import select, update, insert
+from app.models import files, source_blocks, jobs
+from app.services.common import DomainError, digest
+from app.services.files import FileService, file_view
+from app.services.idempotency import perform_once
+from app.tasks.store import JobStore
+from app.parsers.document import parse_document, put
+
+
+def block_view(row):
+    return {'block_id': row['id'], 'file_id': row['file_id'], 'parse_job_id': row['parse_job_id'], 'page_index': row['page_index'], 'printed_page_label': row['printed_page_label'], 'section': row['section'], 'text': row['text'], 'method': row['method'], 'bbox': row['bbox_json'], 'quality': row['quality_json'], 'document_artifact_id': row['document_artifact_id'], 'native_anchor': row['native_anchor_json'], 'visual_asset_id': row['visual_asset_id']}
+
+
+class ParseService:
+    def __init__(self, database, settings):
+        self.db, self.settings = database, settings
+        self.files = FileService(database, settings)
+        self.store = JobStore(database)
+
+    def request(self, file_id, body, key, actor):
+        with self.db.transaction() as connection:
+            row = connection.execute(select(files).where(files.c.id == file_id)).mappings().first()
+            if row is None:
+                raise DomainError('RESOURCE_NOT_FOUND', '文件不存在', 404)
+            payload = {'file_id': file_id, 'sha256': row['sha256'], 'options': body, 'actor': actor}
+            def create(conn):
+                accepted = self.store._enqueue(conn, row['project_id'], 'parse', payload, 'parse:' + key)
+                conn.execute(update(files).where(files.c.id == file_id).values(current_parse_job_id=accepted['job_id'], parse_state='processing', error_json=None))
+                return accepted
+            return perform_once(connection, row['project_id'], 'parse', key, payload, create)
+
+    def handle(self, job, progress):
+        row = self.files.get_row(job['input_json']['file_id'])
+        if row['project_id'] != job['project_id'] or row['sha256'] != job['input_json']['sha256']:
+            raise DomainError('VERSION_CONFLICT', '解析输入已变化')
+        output = parse_document(row, job, self.files.storage, self.settings, progress)
+        output['manifest_key'], output['manifest_sha256'] = put(self.files.storage, json.dumps(output, ensure_ascii=False).encode(), output['document_artifact_id'] + ':manifest')
+        with self.db.transaction() as connection:
+            lease = connection.execute(select(jobs).where(jobs.c.id == job['id'], jobs.c.state == 'running', jobs.c.claim_token == job['claim_token'])).first()
+            if not lease:
+                raise DomainError('VERSION_CONFLICT', '解析任务领取权失效')
+            for block in output['blocks']:
+                connection.execute(insert(source_blocks).values(**block))
+            changed = connection.execute(update(files).where(files.c.id == row['id'], files.c.current_parse_job_id == job['id'], files.c.sha256 == row['sha256']).values(parse_state=output['parse_state'], page_count=output['page_count'], error_json=None if output['parse_state'] == 'succeeded' else {'code': 'FILE_PARSE_INCOMPLETE', 'message': '解析存在缺口', 'issues': output['issues']}))
+            output['published_current'] = changed.rowcount == 1
+            connection.execute(update(jobs).where(jobs.c.id == job['id']).values(output_json=output))
+        if output['parse_state'] != 'succeeded':
+            output['_task_error'] = {'code': 'FILE_PARSE_INCOMPLETE', 'message': '解析存在缺口，可重试；已生成图像与原文保留'}
+        return output
+
+    def detail(self, file_id, parse_job_id=None):
+        row = self.files.get_row(file_id)
+        selected = parse_job_id or row['current_parse_job_id']
+        with self.db.engine.connect() as connection:
+            job = connection.execute(select(jobs).where(jobs.c.id == selected, jobs.c.project_id == row['project_id'])).mappings().first() if selected else None
+            if parse_job_id and (not job or job['kind'] != 'parse' or job['input_json'].get('file_id') != file_id):
+                raise DomainError('RESOURCE_NOT_FOUND', '该文件的解析产物不存在', 404)
+            output = job['output_json'] if job and job['output_json'] else {}
+            blocks = [block_view(b) for b in connection.execute(select(source_blocks).where(source_blocks.c.file_id == file_id, source_blocks.c.parse_job_id == selected)).mappings()]
+        return {'file': file_view(row), 'blocks': blocks, 'issues': output.get('issues', []) + ([row['error_json']['message']] if row['error_json'] else []), 'visual_assets': output.get('visual_assets', []), 'page_manifest': output.get('page_manifest', [])}
+
+    def page(self, file_id, page_index, parse_job_id=None):
+        detail = self.detail(file_id, parse_job_id)
+        selected = parse_job_id or self.files.get_row(file_id)['current_parse_job_id']
+        with self.db.engine.connect() as connection:
+            job = connection.execute(select(jobs).where(jobs.c.id == selected)).mappings().first() if selected else None
+        for asset in detail['visual_assets']:
+            if asset['page_index'] == page_index:
+                key = job['output_json']['asset_objects'][asset['asset_id']]
+                return self.files.storage.download(key, asset['sha256'])
+        raise DomainError('INPUT_NOT_READY', '该页图像未就绪，请检查逐页对账', 409)

@@ -17,7 +17,8 @@ def test_health_and_capabilities_match_design(tmp_path):
     caps = client.get('/api/v1/capabilities').json()
     assert caps['storage'] == caps['database'] == 'available'
     assert caps['is_simulated'] is True
-    for key in ['parser_pdf', 'ocr', 'word_converter', 'workflow_api']:
+    assert caps['parser_pdf'] == 'available'
+    for key in ['ocr', 'workflow_api']:
         assert caps[key] == 'unavailable'
 
 
@@ -59,4 +60,4 @@ def test_cors_and_openapi():
     client = TestClient(create_app(Settings(_env_file=None)))
     response = client.options('/api/v1/health', headers={'Origin': 'http://localhost:5173', 'Access-Control-Request-Method': 'GET'})
     assert response.headers['access-control-allow-origin'] == 'http://localhost:5173'
-    assert set(client.get('/openapi.json').json()['paths']) == {'/api/v1/health', '/api/v1/capabilities', '/api/v1/projects', '/api/v1/projects/{project_id}', '/api/v1/jobs/{job_id}', '/api/v1/jobs/{job_id}/retry', '/api/v1/projects/{project_id}/files', '/api/v1/files/{file_id}', '/api/v1/files/{file_id}/content', '/api/v1/files/{file_id}/pages/{page_index}'}
+    assert set(client.get('/openapi.json').json()['paths']) == {'/api/v1/health', '/api/v1/capabilities', '/api/v1/projects', '/api/v1/projects/{project_id}', '/api/v1/jobs/{job_id}', '/api/v1/jobs/{job_id}/retry', '/api/v1/projects/{project_id}/files', '/api/v1/files/{file_id}', '/api/v1/files/{file_id}/content', '/api/v1/files/{file_id}/pages/{page_index}', '/api/v1/files/{file_id}/parse'}

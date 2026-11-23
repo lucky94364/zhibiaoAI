@@ -40,7 +40,7 @@ def run_once(store, handlers=None):
                 store.progress(job_id, token, value)
             output = handler(job, progress)
             if not lease_lost.is_set():
-                store.finish(job_id, token, output=output)
+                store.finish(job_id, token, output=output, error=output.get("_task_error"))
     except KeyboardInterrupt:
         store.finish(job_id, token, interrupted=True, error={'code': 'WORKER_INTERRUPTED', 'message': 'worker 已停止'})
         raise
@@ -64,13 +64,15 @@ def main():
     logging.basicConfig(level=logging.INFO)
     database = Database(Settings().database_url)
     store = JobStore(database)
+    from app.services.parsing import ParseService
+    parsing = ParseService(database, Settings())
     try:
         logger.info('恢复过期任务：%s', store.recover())
         if args.recover_only:
             return
         while True:
             store.recover()
-            worked = run_once(store)
+            worked = run_once(store, {"parse": parsing.handle})
             if args.once:
                 return
             if not worked:

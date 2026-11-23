@@ -21,11 +21,17 @@ class Settings(BaseSettings):
     model_base_url: str = ""
     model_api_key: SecretStr = SecretStr("")
     model_name: str = ""
-    ocr_provider: Literal["none", "paddleocr"] = "none"
+    ocr_provider: Literal["none", "paddleocr", "tesseract"] = "none"
+    tesseract_bin: str = "tesseract"
+    tessdata_dir: Path = PROJECT_ROOT / "var/tools/tessdata"
+    word_font_dir: Path = PROJECT_ROOT / "var/tools/fonts"
+    ocr_languages: str = "chi_sim+eng"
+    parse_timeout_seconds: int = 120
+    render_scale: float = 2.0
     libreoffice_bin: str = ""
     demo_actor_id: str = "demo-user"
 
-    @field_validator("storage_dir")
+    @field_validator("storage_dir", "tessdata_dir", "word_font_dir")
     @classmethod
     def root_storage(cls, value: Path) -> Path:
         return (PROJECT_ROOT / value).resolve()
