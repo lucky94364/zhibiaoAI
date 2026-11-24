@@ -8,7 +8,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
-VERSION = 's08.rules.2'
+VERSION = 's09.rules.1'
 
 
 def reduce_logic(logic, states):
@@ -95,7 +95,14 @@ def evaluate(requirement, materials, context, blocks, units):
         for m in materials:
             for fact in m['facts']:
                 if fact['field_key']!=condition['field_key']:continue
-                state=compare(condition,fact['normalized_value'],fact['unit'],context) if trusted(fact) else 'unknown'
+                # A different/unknown subject's date or amount cannot become
+                # either a positive or a negative decision about this bidder.
+                identity_ok=True
+                if condition['field_key'] not in ('entity_name','person_name','query_subject'):
+                    identity_ok=any(f['field_key']=='entity_name' and trusted(f) and f['normalized_value']==context.get('bidder_name') for f in m['facts'])
+                    if requirement.get('subject_role') in ('person','personnel','project_leader','拟派负责人','负责人'):
+                        identity_ok=identity_ok and any(f['field_key']=='person_name' and trusted(f) and f['normalized_value']==context.get('project_leader') for f in m['facts'])
+                state=compare(condition,fact['normalized_value'],fact['unit'],context) if trusted(fact) and identity_ok else 'unknown'
                 matched.append((state,evidence(m,fact)))
         values=[s for s,_ in matched]
         # Multiple contradictory values for the same field are not averaged.
@@ -116,9 +123,9 @@ def constrain(requirement, suggestion, hard, coverage):
     output=deepcopy(suggestion);by_key={c['condition_key']:c for c in hard}
     for c in output['condition_results']:
         fixed=by_key[c['condition_key']]
-        if fixed['state'] in ('pass','fail'):c.update(deepcopy(fixed))
-        elif not coverage['complete'] or coverage.get('unverified_visual'):
+        if not coverage['complete'] or coverage.get('unverified_visual') or output['conflicts']:
             c.update(state='unknown',reason='材料/覆盖/视觉事实仍待复核',evidence_refs=[])
+        elif fixed['state'] in ('pass','fail'):c.update(deepcopy(fixed))
     root=reduce_logic(requirement['logic'],{c['condition_key']:c['state'] for c in output['condition_results']})
     if root=='fail':state='contradicted'
     elif output['conflicts'] or coverage.get('unresolved') or coverage.get('unverified_visual') or requirement['ambiguities']:state='needs_review'

@@ -421,15 +421,16 @@ def test_lost_lease_cannot_write_sources_or_materials(material_inputs):
         assert not list(c.execute(select(source_blocks).where(source_blocks.c.method=='visual_observation')))
 
 
-def test_partial_publication_reports_incomplete_without_claiming_all_success(material_inputs):
+def test_pending_partial_extraction_stays_history_without_effective_publication(material_inputs):
     case=material_inputs
     def mutate(o,p):
         o['material_candidates'][0]['material_type']='unknown';o['material_candidates'][0]['labels']=['unknown']
     accepted,_=accept(case);run(case,Adapter(mutate));job=JobStore(case[0][0]).get(accepted['job_id'])
     assert job['state']=='failed' and job['error']['code']=='MATERIAL_EXTRACTION_INCOMPLETE'
-    assert job['output']['partial'] and job['output']['published_current']
-    assert len(job['output']['unpublished_material_ids'])==1
-    assert listing(case)['total']==2 and listing(case,True)['total']==3
+    # S09: initial pending files cannot partially enter the formal input.
+    assert job['output']['partial'] and not job['output']['published_current']
+    assert len(job['output']['unpublished_material_ids'])==3
+    assert listing(case)['total']==0 and listing(case,True)['total']==3
 
 
 def test_final_asset_pin_change_rejects_publication(material_inputs):

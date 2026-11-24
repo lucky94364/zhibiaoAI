@@ -231,7 +231,7 @@ def test_supplement_migration_preserves_history_and_both_unique_rules(tmp_path):
     with db.transaction() as conn:conn.execute(insert(supplement_operations).values(**row))
     migrate(url)
     with db.engine.connect() as conn:
-        assert dict(conn.execute(select(supplement_operations)).mappings().one())==row
+        assert dict(conn.execute(select(supplement_operations)).mappings().one())=={**row,'details_json':{}}
         assert conn.exec_driver_sql('PRAGMA foreign_key_check').all()==[]
     with pytest.raises(IntegrityError),db.transaction() as conn:
         conn.execute(insert(supplement_operations).values(**{**row,'id':'SUP-duplicate'}))

@@ -161,3 +161,9 @@ Scope 对齐 requirement_domains 和 selection_mode。labels/chapters 作为模�
 S08已实现持久核验任务、完整快照/规则/WF03建议/后置约束、原子矩阵发布及确切check复核。POST verifications要求当前已确认要求，S08仅接受整次范围，局部recheck留S09；GET checks由服务端返回result与action_only、validity、review_state、引用和provenance，输入变化的旧范围保守标stale。原要求提取complete=false与unresolved持续显示，不声明全项目无遗漏。待编制响应/未来履约/待澄清不当作supported或资格失败；确认只改变复核信息。0007_s08追加最新任务指针和不可变结果诊断，不改历史。
 
 真实集团WF03已在原初四项模拟要求/三份needs_review材料上接通，四项全部needs_review，integrated限定子集；不是业务准确率或完整闭环验收。日期/年度/金额只比较明确单位和已知基准，未知字段不猜映射；跨独立证据单位不能拼接同项目all证明，any保留完整替代路径。同名自然语言类型匹配不可靠时保留全目录待复核，不误判missing。详细文件、命令、运行证据、确定性边界测试及限制见docs/current/progress/S08.md。
+
+## 2026-11-24 S09 实现增补
+
+POST supplements 已实现 add/replace：new_file_ids、expected_input_revision、reason 必填，replace 还需一个 target_file_id 且只有一个新文件；add 不接受目标。202 返回 SupplementOperation，新增可选 details 包含子任务、提交版本和影响原因；GET supplements 返回当前状态。新 pending 文件由操作独占解析/提取，未准备完整前不进入有效材料与核验快照。failed 表示未切换；recheck_failed 表示已提交材料但重检未成功；使用当前父 job 的 retry 恢复，不允许所属子任务独立重试。
+
+VerifyRequest 的 recheck_requirement_ids 现支持 requirement_ids 内的子集；服务端按逐项完整依赖扩大，未知/映射或主体冲突保守重算。报告范围保持完整，未变项必须绑定原结果 hash/快照/确认；重检期间可返回沿用 current 与受影响 stale/pending 并存，不能假报整份更新。替换失效的关系保留历史；暂存、原子提交与真实模型限定验收见 [S09记录](progress/S09.md)。此前S07/S08“未实现补材/局部重检”为当时状态。

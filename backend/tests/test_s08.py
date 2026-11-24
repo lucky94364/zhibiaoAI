@@ -120,7 +120,7 @@ def test_complete_publication_replay_no_duplicate_rows(ready):
 def test_parse_failure_is_unknown_not_missing(ready):
     (db,_,s),pid=ready
     with db.transaction() as c:
-        c.execute(insert(files).values(id='DOC-failed',project_id=pid,logical_file_id='LFILE-failed',version_no=1,source_kind='material',original_name='license-supported.pdf',relative_path='license',sha256='a'*64,storage_key='objects/'+'a'*64,active_state='pending',parse_state='failed'))
+        c.execute(insert(files).values(id='DOC-failed',project_id=pid,logical_file_id='LFILE-failed',version_no=1,source_kind='material',original_name='license-supported.pdf',relative_path='license',sha256='a'*64,storage_key='objects/'+'a'*64,active_state='active',parse_state='failed'))
     accepted,_=request(ready,ids=['REQ-0']);run(ready);item=matrix(ready)['items'][0]
     assert JobStore(db).get(accepted['job_id'])['state']=='succeeded'
     assert item['result']['check_state']=='needs_review' and any('解析' in x for x in item['result']['issues'])
@@ -137,7 +137,7 @@ def test_unconfirmed_requirement_and_scope_reject(ready):
     RequirementService(db,s).review(pid,ReviewRequest(target_kind='requirement',target_id='REQ-0',target_revision=1,expected_input_revision=1,decision='request_changes',note='需修订'),'change','test')
     response=client.post(f'/api/v1/projects/{pid}/verifications',json={'requirement_ids':['REQ-0'],'expected_input_revision':1},headers={'Idempotency-Key':'no'})
     assert response.status_code==409 and response.json()['error']['code']=='REQUIREMENT_UNCONFIRMED'
-    with pytest.raises(ValueError):VerifyRequest(requirement_ids=['R'],recheck_requirement_ids=[],expected_input_revision=1)
+    with pytest.raises(ValueError):VerifyRequest(requirement_ids=['R'],recheck_requirement_ids=['OUTSIDE'],expected_input_revision=1)
 
 
 def condition(field='expiry_date',operator='gte_context_date',expected='deadline_date',unit=None):

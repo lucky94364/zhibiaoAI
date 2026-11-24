@@ -51,7 +51,7 @@ Index('ix_jobs_claim', jobs.c.state, jobs.c.created_at)
 Index('ix_jobs_recovery', jobs.c.state, jobs.c.heartbeat_at)
 
 files = scoped('files', col('logical_file_id'), col('version_no', Integer), col('replaces_file_id', nullable=True),
-    col('source_kind'), col('original_name'), col('relative_path'), col('sha256'), col('storage_key'),
+    col('supplement_operation_id', nullable=True), col('source_kind'), col('original_name'), col('relative_path'), col('sha256'), col('storage_key'),
     col('page_count', Integer, nullable=True), col('active_state'), col('parse_state'), col('current_parse_job_id', nullable=True), col('latest_material_job_id', nullable=True), col('error_json', JSON, nullable=True),
     constraints=(UniqueConstraint('logical_file_id', 'version_no'), ref('replaces_file_id', 'files'), ref('current_parse_job_id', 'jobs'),
         CheckConstraint('version_no >= 1', name='file_version_positive'),
@@ -99,7 +99,7 @@ Index('ix_review_records_target', review_records.c.project_id, review_records.c.
 
 supplement_operations = scoped('supplement_operations', col('operation'), col('target_file_id', nullable=True),
     col('new_file_ids_json', JSON), col('state'), col('job_id', nullable=True), col('base_input_revision', Integer),
-    col('affected_requirement_ids_json', JSON), col('request_key'), col('error_json', JSON, nullable=True),
+    col('affected_requirement_ids_json', JSON), col('details_json', JSON, server_default='{}'), col('request_key'), col('error_json', JSON, nullable=True),
     constraints=(UniqueConstraint('project_id', 'request_key', name='uq_supplement_operations_project_id_request_key'), ref('target_file_id', 'files'), ref('job_id', 'jobs'),
         state('operation', 'add replace'), state('state', 'pending processing committed rechecking completed failed recheck_failed'),
         CheckConstraint("operation != 'replace' OR target_file_id IS NOT NULL", name='replace_requires_target')))

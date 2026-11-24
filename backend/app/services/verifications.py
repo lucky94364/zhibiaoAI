@@ -21,6 +21,7 @@ from app.ai.port import Workflow
 from app.ai.contracts import schema_validate, SCHEMA
 from app.ai import validators
 from app.tasks.store import JobStore
+from app.services import verification_dependencies as dependencies
 
 
 class VerificationContext(EvidenceContext):
@@ -45,7 +46,7 @@ class VerificationService:
 
     def config_hash(self):
         config=self.settings.model_dump(mode='json',include={'ai_provider','model_base_url','model_name','model_protocol','wf03_model_id','model_json_mode','model_max_tokens','model_enable_thinking','model_reasoning_effort','ai_format_retries'})
-        return digest({'config':config,'rules':rules.VERSION,'schema':SCHEMA,'pipeline':'s08.3',
+        return digest({'config':config,'rules':rules.VERSION,'schema':SCHEMA,'pipeline':'s09.1',
             'prompt':(Path(__file__).parents[1]/'ai/prompts/wf03.txt').read_text()})
 
     def _capture(self,c,p,ids):
@@ -60,8 +61,11 @@ class VerificationService:
             _,row=self.requirements._current(c,rid,p['id']);req=self.requirements._view(c,p,row)
             if req['review_state']!='confirmed':raise DomainError('REQUIREMENT_UNCONFIRMED','正式核验只能使用当前已确认要求')
             reqs.append(req)
-        fs=[dict(f) for f in c.execute(select(files).where(files.c.project_id==p['id'],files.c.source_kind=='material',files.c.active_state.notin_(['superseded','disabled'])).order_by(files.c.id)).mappings()]
+        fs=[dict(f) for f in c.execute(select(files).where(files.c.project_id==p['id'],files.c.source_kind=='material',files.c.active_state=='active').order_by(files.c.id)).mappings()]
         catalog=[material_view(m) for m in c.execute(select(materials).where(materials.c.project_id==p['id']).order_by(materials.c.id)).mappings() if self.materials._valid(c,m)]
+        # Lifecycle ownership is frozen separately by S09 operations, not part
+        # of business evidence; staged files are absent from this active set.
+        for f in fs:f.pop('supplement_operation_id',None)
         blocks=[];manifest=[];parse=[];extractions=[]
         for f in fs:
             row=c.execute(select(jobs).where(jobs.c.id==f['current_parse_job_id'])).mappings().first()
@@ -93,22 +97,47 @@ class VerificationService:
             def create(conn):
                 p=get_project(conn,pid,lock=True)
                 if p['input_revision']!=body.expected_input_revision:raise DomainError('VERSION_CONFLICT','项目输入版本已变化')
-                frozen=self._capture(conn,p,body.requirement_ids);sid=new_id('SNP');stamp=now()
-                conn.execute(insert(snapshots).values(id=sid,project_id=pid,input_revision=p['input_revision'],context_json=frozen['context'],
-                    requirement_versions_json=[{'requirement_id':r['requirement_id'],'revision':r['revision'],'content_hash':r['content_hash']} for r in frozen['requirements']],
-                    active_file_ids_json=[f['id'] for f in frozen['files']],active_material_ids_json=[m['material_id'] for m in frozen['materials']],
-                    coverage_json={'requirement_extraction':frozen['requirement_extraction'],'page_manifest':frozen['page_manifest']},scope_json=frozen['scope'],hash=digest(frozen),created_at=stamp))
-                accepted=self.store._enqueue(conn,pid,'verify',{'snapshot':frozen,'snapshot_hash':digest(frozen),'config_hash':self.config_hash(),
-                    'publication_key':new_id('VER'),'actor':actor},'verify:'+key,sid)
-                conn.execute(update(projects).where(projects.c.id==pid).values(latest_verification_job_id=accepted['job_id']))
-                return accepted
+                return self.enqueue(conn,p,body.requirement_ids,key,actor,recheck=body.recheck_requirement_ids)
             return perform_once(c,pid,'verify',key,{'body':body.model_dump(mode='json'),'actor':actor},create)
+
+    def enqueue(self,c,p,ids,key,actor,recheck=None,from_job_id=None,operation_id=None,supplement_parent=None):
+        """Enqueue frozen scope inside the caller's transaction (S09 atomic commit).
+
+        Requested targets may only enlarge the mandatory dependency changes. Old
+        configs/full-snapshot-only bindings are never silently migrated to reusable
+        item bindings. Original check/confirmation hashes remain unchanged.
+        """
+        frozen=self._capture(c,p,ids);sid=new_id('SNP');config=self.config_hash()
+        previous_id=from_job_id or p['current_verification_job_id']
+        prior=c.execute(select(jobs).where(jobs.c.id==previous_id,jobs.c.project_id==p['id'])).mappings().first() if previous_id else None
+        prior_output=(prior['output_json'] or {}) if prior else {};old={}
+        if prior and prior['input_json'].get('config_hash')==config and prior_output.get('dependency_protocol')==dependencies.PROTOCOL:
+            old={r['requirement_id']:r for r in prior_output.get('result_bindings',[])+prior_output.get('action_bindings',[])}
+        requested=set(ids) if recheck is None else set(recheck);reuse={};targets=[]
+        for req in frozen['requirements']:
+            rid=req['requirement_id'];dep=dependencies.item_hash(frozen,req,config);bind=old.get(rid)
+            if rid not in requested and bind and bind.get('item_dependency_hash')==dep and bind.get('requirement_revision')==req['revision']:
+                if bind.get('check_id'):
+                    row=c.execute(select(check_results).where(check_results.c.id==bind['check_id'],check_results.c.project_id==p['id'])).mappings().first()
+                    if not row or digest(self.result_view(row))!=bind.get('result_content_hash'):targets.append(rid);continue
+                reuse[rid]={**deepcopy(bind),'from_job_id':prior['id'],'reuse_reason':'逐项要求/上下文/候选集合/来源/覆盖/规则依赖完全相同；沿用原check与原复核'}
+            else:targets.append(rid)
+        c.execute(insert(snapshots).values(id=sid,project_id=p['id'],input_revision=p['input_revision'],context_json=frozen['context'],
+            requirement_versions_json=[{'requirement_id':r['requirement_id'],'revision':r['revision'],'content_hash':r['content_hash']} for r in frozen['requirements']],
+            active_file_ids_json=[f['id'] for f in frozen['files']],active_material_ids_json=[m['material_id'] for m in frozen['materials']],
+            coverage_json={'requirement_extraction':frozen['requirement_extraction'],'page_manifest':frozen['page_manifest']},scope_json=frozen['scope'],hash=digest(frozen),created_at=now()))
+        accepted=self.store._enqueue(c,p['id'],'verify',{'snapshot':frozen,'snapshot_hash':digest(frozen),'config_hash':config,
+            'publication_key':new_id('VER'),'actor':actor,'operation_id':operation_id,'reuse_bindings':reuse,'recheck_requirement_ids':targets,**({'supplement_parent':supplement_parent} if supplement_parent else {})},'verify:'+key,sid,parent=supplement_parent['parent_job_id'] if supplement_parent else None)
+        c.execute(update(projects).where(projects.c.id==p['id']).values(latest_verification_job_id=accepted['job_id']))
+        return accepted
 
     def _lease(self,c,job):
         if not c.execute(select(jobs.c.id).where(jobs.c.id==job['id'],jobs.c.state=='running',jobs.c.claim_token==job['claim_token'])).first():
             raise DomainError('VERSION_CONFLICT','核验任务领取权已失效')
 
     def _current(self,c,job):
+        from app.services.supplement_guard import assert_recheck
+        assert_recheck(c,job)
         p=get_project(c,job['project_id']);frozen=job['input_json']['snapshot']
         if p['latest_verification_job_id']!=job['id'] or p['input_revision']!=frozen['input_revision']:
             raise DomainError('VERSION_CONFLICT','核验已有新输入或较新任务，禁止旧任务发布')
@@ -122,10 +151,7 @@ class VerificationService:
         Do not promote needs_review artifacts for a demo. A relation admission
         error excludes the affected selection instead of bypassing that relation.
         """
-        expected=set(req['expected_material_types'])
-        from app.services.material_fields import MATERIAL_TYPES
-        unmapped=bool(expected-set(MATERIAL_TYPES))
-        possible=[m for m in frozen['materials'] if unmapped or not expected or m['material_type'] in expected or expected & set(m['labels']) or m['material_type']=='unknown']
+        possible=dependencies.candidates(frozen,req)
         admitted=[];excluded=[];leaves=set();units={}
         for m in sorted(possible,key=lambda m:(m.get('relation_kind','atomic')=='atomic',m['material_id'])):
             current=set(m['provenance'].get('leaf_material_ids',[]))
@@ -186,9 +212,18 @@ class VerificationService:
             p=get_project(c,job['project_id']);previous=p['operation_records_json'].get('effect:publish-verification:'+payload['publication_key'])
             if previous:return {**deepcopy(previous['response']),'replayed_publication':True}
             self._current(c,job)
-        context=VerificationContext(self.db,self.settings,frozen);planned=[];actions=[];calls=[]
+        context=VerificationContext(self.db,self.settings,frozen);planned=[];actions=[];calls=[];reused=[]
         for i,req in enumerate(frozen['requirements']):
             progress({'stage':'verifying','completed':i,'planned':len(frozen['requirements'])})
+            prior=payload.get('reuse_bindings',{}).get(req['requirement_id'])
+            if prior:
+                if prior['item_dependency_hash']!=dependencies.item_hash(frozen,req,payload['config_hash']):raise DomainError('VERSION_CONFLICT','沿用条目依赖不一致')
+                if prior.get('check_id'):
+                    with self.db.engine.connect() as c:row=c.execute(select(check_results).where(check_results.c.id==prior['check_id'],check_results.c.project_id==job['project_id'])).mappings().one()
+                    if digest(self.result_view(row))!=prior['result_content_hash']:raise DomainError('VERSION_CONFLICT','原核验内容已变化，不能沿用')
+                    reused.append({**deepcopy(prior),'kind':'reused'})
+                else:actions.append(deepcopy(prior))
+                continue
             possible,selected,excluded,units=self._candidates(frozen,req)
             action=None
             if req['handling_type']=='future_obligation':action=('future_reminder','未来履约义务，仅提醒；不能判未来已完成')
@@ -196,9 +231,9 @@ class VerificationService:
             elif req['handling_type']=='response' and not possible:
                 known={fid for m in frozen['materials'] for fid in m['file_ids']}
                 action=('awaiting_clarification','已上传未完成识别的材料，尚不能确认是否有适用响应') if any(f['id'] not in known for f in frozen['files']) else ('awaiting_response','未上传适用响应材料，列编制待办；不是资格失败')
-            dependency=digest({'snapshot_hash':payload['snapshot_hash'],'requirement':req,'rules':rules.VERSION,'units':units,'excluded':excluded})
+            dependency=dependencies.item_hash(frozen,req,payload['config_hash'])
             if action:
-                actions.append({'requirement_id':req['requirement_id'],'requirement_revision':req['revision'],'action_state':action[0],'reason':action[1],'dependency_hash':dependency});continue
+                actions.append({'requirement_id':req['requirement_id'],'requirement_revision':req['revision'],'action_state':action[0],'reason':action[1],'dependency_hash':dependency,'item_dependency_hash':dependency});continue
             coverage=self._coverage(frozen,possible,selected,excluded,req)
             coverage['evidence_units']=units
             hard=rules.evaluate(req,selected,frozen['context'],context.blocks,units)
@@ -208,12 +243,12 @@ class VerificationService:
             call={k:getattr(result,k) for k in CALL_FIELDS};calls.append(call)
             planned.append({'output':output,'requirement':req,'candidate_ids':[m['material_id'] for m in possible],
                 'dependency':dependency,'diagnostics':{'call':call,'rules_version':rules.VERSION,'hard_checks':hard,'coverage':coverage,'evidence_units':units,'model_suggestion':result.payload}})
-        ids=[x['requirement']['requirement_id'] for x in planned]+[x['requirement_id'] for x in actions]
+        ids=[x['requirement']['requirement_id'] for x in planned]+[x['requirement_id'] for x in actions]+[x['requirement_id'] for x in reused]
         if len(ids)!=len(set(ids)) or set(ids)!={r['requirement_id'] for r in frozen['requirements']}:raise DomainError('INPUT_INVALID','核验结果/待办未完整对账')
         with self.db.transaction() as c:
             self._lease(c,job)
             def publish(conn):
-                p=self._current(conn,job);bindings=[]
+                p=self._current(conn,job);bindings=deepcopy(reused)
                 for item in planned:
                     out=item['output'];req=item['requirement'];cid=new_id('CHK')
                     conn.execute(insert(check_results).values(id=cid,project_id=p['id'],job_id=job['id'],snapshot_id=job['snapshot_id'],
@@ -222,9 +257,11 @@ class VerificationService:
                         issues_json=out['issues'],supplement_json=out['supplement_requests'],dependency_hash=item['dependency'],
                         provider=item['diagnostics']['call']['provider'],is_simulated=item['diagnostics']['call']['is_simulated'],
                         diagnostics_json={**item['diagnostics'],'conflicts':out['conflicts'],'created_at':now()}))
-                    bindings.append({'requirement_id':req['requirement_id'],'requirement_revision':req['revision'],'check_id':cid,'kind':'computed','dependency_hash':item['dependency']})
-                output={'result_bindings':bindings,'action_bindings':actions,'snapshot_hash':payload['snapshot_hash'],'published_current':True,
-                    'coverage':{'requirement_extraction':frozen['requirement_extraction'],'page_manifest':frozen['page_manifest'],'scope_count':len(ids),'result_count':len(bindings),'action_count':len(actions)},
+                    stored=conn.execute(select(check_results).where(check_results.c.id==cid)).mappings().one()
+                    bindings.append({'requirement_id':req['requirement_id'],'requirement_revision':req['revision'],'check_id':cid,'kind':'computed','dependency_hash':item['dependency'],
+                        'item_dependency_hash':item['dependency'],'result_content_hash':digest(self.result_view(stored))})
+                output={'dependency_protocol':dependencies.PROTOCOL,'result_bindings':bindings,'action_bindings':actions,'snapshot_hash':payload['snapshot_hash'],'published_current':True,
+                    'coverage':{'requirement_extraction':frozen['requirement_extraction'],'page_manifest':frozen['page_manifest'],'scope_count':len(ids),'result_count':len(bindings),'action_count':len(actions),'reused_count':len(reused),'recheck_requirement_ids':payload.get('recheck_requirement_ids',[])},
                     'calls':calls,'is_simulated':self.settings.ai_provider=='mock'}
                 conn.execute(update(projects).where(projects.c.id==p['id']).values(current_verification_job_id=job['id'],updated_at=now()))
                 # Persist the effect and its output together, even if worker finish
@@ -257,24 +294,52 @@ class VerificationService:
         if job and jid==job['id'] and job['input_json']['config_hash']==self.config_hash():
             try:current=digest(self._capture(c,p,[r['requirement_id'] for r in frozen['requirements']]))==job['input_json']['snapshot_hash']
             except DomainError:pass
+        reusable=set();pending_ids=[]
+        if not current:
+            latest=c.execute(select(jobs).where(jobs.c.id==p['latest_verification_job_id'],jobs.c.project_id==p['id'])).mappings().first()
+            if latest and latest['id']!=jid and latest['input_json'].get('config_hash')==self.config_hash() and 'reuse_bindings' in latest['input_json']:
+                candidate=latest['input_json']['snapshot']
+                try:matching=digest(self._capture(c,p,[r['requirement_id'] for r in candidate['requirements']]))==latest['input_json']['snapshot_hash']
+                except DomainError:matching=False
+                if matching:
+                    # A pending/failed recheck may display unchanged bindings as
+                    # current only through its explicit, hash-checked reuse plan.
+                    # The published project pointer is not advanced here.
+                    old={x['requirement_id']:x for x in output.get('result_bindings',[])+output.get('action_bindings',[])}
+                    plan=latest['input_json']['reuse_bindings'];results=[];actions=[]
+                    for req in candidate['requirements']:
+                        rid=req['requirement_id'];bind=plan.get(rid) or old.get(rid)
+                        if not bind:pending_ids.append(req);continue
+                        if rid in plan:reusable.add(rid)
+                        if bind.get('check_id'):results.append({**bind,'kind':'reused' if rid in plan else bind['kind']})
+                        else:actions.append(bind)
+                    output={'result_bindings':results,'action_bindings':actions,'coverage':{'requirement_extraction':candidate['requirement_extraction'],
+                        'pending_verification_job_id':latest['id'],'recheck_requirement_ids':latest['input_json']['recheck_requirement_ids'],
+                        'scope_count':len(candidate['requirements']),'reused_count':len(reusable)},'is_simulated':self.settings.ai_provider=='mock'}
+                    job=latest;frozen=candidate
         items=[]
         for bind in output.get('result_bindings',[]):
             row=c.execute(select(check_results).where(check_results.c.id==bind['check_id'],check_results.c.project_id==p['id'])).mappings().one()
             result=self.result_view(row);review=c.execute(select(review_records).where(review_records.c.project_id==p['id'],review_records.c.target_kind=='check',review_records.c.target_id==row['id'],review_records.c.target_content_hash==digest(result)).order_by(review_records.c.created_at.desc(),review_records.c.id.desc()).limit(1)).mappings().first()
+            item_current=(current or bind['requirement_id'] in reusable) and digest(result)==bind.get('result_content_hash',digest(result))
             # Review completion does not resolve missing/contradictory/unknown
             # evidence. Only a supported, reviewed result has no remaining action.
             if result['check_state'] in ('missing','partial','contradicted'):action='awaiting_material'
             elif result['check_state']=='needs_review':action='awaiting_clarification'
-            else:action='done' if current and review and review['decision']=='confirm' else 'ready_for_review'
+            else:action='done' if item_current and review and review['decision']=='confirm' else 'ready_for_review'
             items.append({'requirement_id':row['requirement_id'],'requirement_revision':row['requirement_revision'],'result':result,'binding_kind':bind['kind'],
-                'validity':'current' if current else 'stale','review_state':'stale' if not current else 'confirmed' if review and review['decision']=='confirm' else 'pending',
-                'review_record_id':review['id'] if review else None,'reuse_reason':None,'action_state':action,'action_reason': '证据缺口/不符仍需处理，复核确认不能消除业务问题' if action=='awaiting_material' else '来源、字段或适用性疑问仍需澄清' if action=='awaiting_clarification' else None})
+                'validity':'current' if item_current else 'stale','review_state':'stale' if not item_current else 'confirmed' if review and review['decision']=='confirm' else 'pending',
+                'review_record_id':review['id'] if review else None,'reuse_reason':(bind.get('reuse_reason','')+' from_job_id='+str(bind.get('from_job_id'))+' original_snapshot='+row['snapshot_id']) if bind['kind']=='reused' else None,'action_state':action,'action_reason': '证据缺口/不符仍需处理，复核确认不能消除业务问题' if action=='awaiting_material' else '来源、字段或适用性疑问仍需澄清' if action=='awaiting_clarification' else None})
         for bind in output.get('action_bindings',[]):
+            item_current=current or bind['requirement_id'] in reusable
             items.append({'requirement_id':bind['requirement_id'],'requirement_revision':bind['requirement_revision'],'result':None,'binding_kind':'action_only',
-                'validity':'current' if current else 'stale','review_state':'pending' if current else 'stale','review_record_id':None,'reuse_reason':None,
+                'validity':'current' if item_current else 'stale','review_state':'pending' if item_current else 'stale','review_record_id':None,'reuse_reason':None,
                 'action_state':bind['action_state'],'action_reason':bind['reason']})
+        for req in pending_ids:
+            items.append({'requirement_id':req['requirement_id'],'requirement_revision':req['revision'],'result':None,'binding_kind':'pending','validity':'pending',
+                'review_state':'pending','review_record_id':None,'reuse_reason':None,'action_state':'ready_for_review','action_reason':'真实重检任务尚未完成，未生成业务结论'})
         return schema_validate('CheckMatrix',{'project_id':p['id'],'input_revision':p['input_revision'],'verification_job_id':jid,
-            'snapshot_id':job['snapshot_id'] if job else None,'items':items,'coverage':output.get('coverage',{}),'has_stale':bool(items) and not current,'is_simulated':output.get('is_simulated',False)})
+            'snapshot_id':job['snapshot_id'] if job else None,'items':items,'coverage':output.get('coverage',{}),'has_stale':any(i['validity']!='current' for i in items),'is_simulated':output.get('is_simulated',False)})
 
     def matrix(self,pid):
         with self.db.transaction() as c:return self._matrix(c,get_project(c,pid))

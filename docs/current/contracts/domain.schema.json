@@ -2857,6 +2857,9 @@
               "type": "null"
             }
           ]
+        },
+        "details": {
+          "type": "object"
         }
       },
       "required": [

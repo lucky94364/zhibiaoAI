@@ -1,6 +1,6 @@
 {
   "baseline_version": "2.1",
-  "updated_on": "2026-11-23",
+  "updated_on": "2026-11-24",
   "application_implemented": false,
   "document_preparation": "complete",
   "external_workflow_api": "retired_by_decision_2026-11-23",
@@ -74,8 +74,11 @@
     {
       "id": "S09",
       "title": "补材与局部重检",
-      "status": "not_started",
-      "evidence_file": null
+      "status": "integrated",
+      "evidence_file": "S09.md",
+      "scope": "后端补材/替换、暂存隔离、原子切换与有依据的局部重检；真实模拟证书替换/合同新增完成，所有结果needs_review；非业务准确率或前端闭环",
+      "last_verified_on": "2026-11-24",
+      "verification": "210 passed (161.89s), 1 existing warning; real replace 4->5, add 5->6 completed/current/needs_review; parse failure kept revision 6; independent HTTP/worker/restart and 0008 head/check passed; see S09_real_runs.json"
     },
     {
       "id": "S10",
@@ -157,30 +160,40 @@
     "mode": "real_model_required",
     "mock_is_acceptance": false,
     "env_update_authorized": true,
-    "next_task": "S08按限定真实接入子集交付，后续推进S09补材、替换与局部重检；保留真实业务准确率和既有OCR/覆盖限制",
+    "next_task": "S10前端工作台实际API集成及本机真实后端联调；不扩展S11/P1",
     "full_tender_extraction": "partial_published_186_requirements_processed_711_of_713_complete_false_real-refine-tender-20261123-220627",
     "wf02_repeatability": "three_consecutive_complete_real-materials-repeat-20261123-215054",
     "real_negative_controls": "three_passed_real-negatives-20261123-215102"
   },
   "regression": {
-    "verified_on": "2026-11-23",
-    "tests_passed": 200,
+    "verified_on": "2026-11-24",
+    "tests_passed": 210,
     "warnings": 1,
     "scope": "deterministic_program_boundaries_only",
-    "evidence_file": "S08.md",
-    "elapsed_seconds": 113.73
+    "evidence_file": "S09.md",
+    "elapsed_seconds": 161.89
   },
   "coordination_review": {
-    "date": "2026-11-23",
-    "decision": "accept_s08_limited_integration_and_proceed_s09",
-    "basis": "复核S08实现及真实四项保守路径，沿用用户允许记录非阻断问题并推进的取舍；详见S08.md",
+    "date": "2026-11-24",
+    "decision": "accept_s09_limited_integration_and_proceed_s10",
+    "evidence_file": "S09.md",
+    "next_stage": "S10",
+    "next_scope": "前端完整工作台接真实API；不扩展S11或P1",
     "retained_limits": [
-      "真实四项结果均needs_review，supported/contradicted业务准确率未验收",
-      "既有材料均needs_review，不能通过确认自动提升可用性",
-      "S06仍711/713块覆盖；MinerU保真与冻结分页人工对照未验收"
+      "真实四项仍needs_review，业务准确率未验收",
+      "真实案例全量重检；局部沿用仅程序边界验证",
+      "S04/S12及711/713覆盖、MinerU限制保留"
     ],
-    "next_stage": "S09",
-    "next_scope": "补材/替换原子版本切换、影响分析、局部重检和有依据的结果沿用；不扩展S10前端集成",
-    "independent_regression": "200 passed, 1 existing warning, 113.73s; local API/worker/restart and documentation checks passed"
+    "independent_regression": "210 passed, 1 existing warning, 139.03s; API/worker/restart and documentation passed"
+  },
+  "supplement_integration": {
+    "status": "integrated",
+    "evidence_file": "S09.md",
+    "real_runs_file": "S09_real_runs.json",
+    "real_partial_reuse_verified": false,
+    "deterministic_partial_reuse_verified": true,
+    "business_accuracy_verified": false,
+    "independent_api_worker_restart": "passed_mock_program_boundaries_only",
+    "migration_head": "0008_s09"
   }
 }

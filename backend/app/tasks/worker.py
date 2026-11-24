@@ -14,6 +14,16 @@ def run_once(store, handlers=None):
     job = store.claim()
     if job is None:
         return False
+    return execute_claimed(store,job,handlers)
+
+
+def execute_claimed(store,job,handlers):
+    """Execute one already fenced job; S09 may own synchronous child leases.
+
+    The root serial worker stays running while a child uses its own heartbeat and
+    token. Child acquisition is private to the parent operation, not a second
+    public queue claimant; loss of either lease blocks staged publication.
+    """
     token, job_id = job['claim_token'], job['id']
     stopped = Event()
     lease_lost = Event()
@@ -71,17 +81,19 @@ def main():
     from app.services.requirements import RequirementService
     from app.services.materials import MaterialService
     from app.services.verifications import VerificationService
+    from app.services.supplements import SupplementService
     parsing = ParseService(database, Settings())
     requirements = RequirementService(database, Settings())
     materials = MaterialService(database, Settings())
     verifications = VerificationService(database, Settings())
+    supplements = SupplementService(database, Settings())
     try:
         logger.info('恢复过期任务：%s', store.recover())
         if args.recover_only:
             return
         while True:
             store.recover()
-            worked = run_once(store, {"parse": parsing.handle, "extract_requirements": requirements.handle, "extract_materials": materials.handle, "verify": verifications.handle})
+            worked = run_once(store, {"parse": parsing.handle, "extract_requirements": requirements.handle, "extract_materials": materials.handle, "verify": verifications.handle, "supplement": supplements.handle})
             if args.once:
                 return
             if not worked:

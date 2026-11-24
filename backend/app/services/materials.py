@@ -15,6 +15,7 @@ from app.ai.mapping import prepare_visual_sources
 from app.ai.contracts import SCHEMA, schema_validate
 from app.ai import validators
 from app.tasks.store import JobStore
+from app.services.supplement_guard import assert_stage
 
 JSON_FIELDS = ('file_ids','labels','facts','source_block_ids','visual_asset_ids','questions','group_members','provenance')
 SCALARS = ('title','material_type','entity_name','person_name','product_model','extraction_job_id',
@@ -39,7 +40,7 @@ class MaterialService:
         return digest({'config':config,'image_capability':evidence,'schema':SCHEMA,'fields':FIELD_DEFINITIONS,'pipeline':'s07.1',
             'prompt':(Path(__file__).parents[1]/'ai/prompts/wf02.txt').read_text()})
 
-    def request(self, pid, body, key, actor):
+    def request(self, pid, body, key, actor, stage=None):
         """创建持久提取任务并冻结完整输入；同键同体返回旧受理，不重复入队。
 
         只接受当前 material 解析产物，替换提交留给 S09。此处仅更新最新任务
@@ -51,7 +52,8 @@ class MaterialService:
                 context=EvidenceContext(self.db,self.settings,pid,body.file_ids,'material')
                 for fid in body.file_ids:
                     f=c.execute(select(files).where(files.c.id==fid)).mappings().one()
-                    if f['replaces_file_id']:
+                    if f['supplement_operation_id'] and f['active_state']=='pending' and not stage:raise DomainError('INPUT_NOT_READY','补材材料由操作编排，不可直接发布')
+                    if f['replaces_file_id'] and f['active_state']=='pending' and not stage:
                         raise DomainError('FEATURE_NOT_AVAILABLE','替换材料切换属于S09，本阶段不提交替换',409)
                 request=MultimodalMaterialInput.from_context(context,FIELD_DEFINITIONS,MATERIAL_TYPES)
                 from app.ai.capabilities import image_evidence
@@ -60,8 +62,10 @@ class MaterialService:
                     'context':p['context_json'],'project_scope':p['scope_json'],
                     'scope':body.scope.model_dump(mode='json') if body.scope else p['scope_json'],
                     'multimodal':request.payload()}
-                accepted=self.store._enqueue(c,pid,'extract_materials',{'snapshot':snapshot,'snapshot_hash':digest(snapshot),
-                    'config_hash':self.config_hash(),'publication_key':new_id('MEX'),'actor':actor},'material-extraction:'+key)
+                task={'snapshot':snapshot,'snapshot_hash':digest(snapshot),'config_hash':self.config_hash(),'publication_key':new_id('MEX'),'actor':actor}
+                if stage:task['stage']=stage
+                assert_stage(c,{'project_id':pid,'input_json':task},body.file_ids)
+                accepted=self.store._enqueue(c,pid,'extract_materials',task,'material-extraction:'+key,parent=stage['parent_job_id'] if stage else None)
                 c.execute(update(files).where(files.c.id.in_(body.file_ids),files.c.project_id==pid).values(latest_material_job_id=accepted['job_id']))
                 return accepted
             return perform_once(conn,pid,'material-extraction',key,{'body':body.model_dump(mode='json',exclude_unset=True),'actor':actor},create)
@@ -79,6 +83,7 @@ class MaterialService:
 
         既检查 parse 指针，也比较图像/页清单；图像变化不得借同一文件 ID
         继承旧观察。返回当前项目，任一依赖变化抛 VERSION_CONFLICT。"""
+        assert_stage(c,job,list(snapshot['pins']))
         p=get_project(c,job['project_id'])
         self._revision(p,snapshot['input_revision'])
         if p['context_json']!=snapshot['context'] or p['scope_json']!=snapshot['project_scope']:
@@ -190,6 +195,14 @@ class MaterialService:
                 # A partial/unknown retry cannot evict a prior complete current set.
                 if old and not switch:
                     for item in planned:item['artifact_state']='superseded'
+                staging=bool(payload.get('stage'))
+                # Staged observations/artifacts are immutable history, invisible
+                # to current material/candidate views until the owner's commit.
+                pending=any(conn.execute(select(files.c.active_state).where(files.c.id==fid)).scalar()=='pending' for fid in snapshot['pins'])
+                if staging or (pending and not switch):
+                    for item in planned:
+                        item['artifact_state']='superseded'
+                        if staging:item['provenance']['supplement_operation_id']=payload['stage']['operation_id']
                 new_current=[]
                 for item in planned:
                     mid=new_id('MAT');item['provenance']['evidence_unit_ids']=[mid];item['provenance']['leaf_material_ids']=[mid]
@@ -197,16 +210,20 @@ class MaterialService:
                     if stored['artifact_state']=='current':new_current.append(mid)
                 if new_current:
                     if switch:
+                        conn.execute(update(files).where(files.c.id.in_(list(snapshot['pins'])),files.c.active_state=='pending').values(active_state='active'))
                         self._retire(conn,p['id'],[r['id'] for r in old])
                     output['invalidation']=self._invalidate(conn,p, [r['id'] for r in old] if switch else [], 'material_extraction')
                     output['published_current']=True
                     output['published_input_revision']=p['input_revision']+1
-                else:output['_task_error']={'code':'INPUT_NOT_READY','message':'未知/未处理图像或不完整新产物未替换当前集合'}
+                elif not staging:output['_task_error']={'code':'MATERIAL_EXTRACTION_INCOMPLETE' if any(x['material_type']!='unknown' for x in planned) else 'INPUT_NOT_READY','message':'未知/未处理图像或不完整新产物未替换当前集合'}
                 output['current_material_ids']=new_current
                 output['unpublished_material_ids']=[mid for mid in output['material_ids'] if mid not in new_current]
                 output['partial']=bool(output['unpublished_material_ids']) or not coverage['complete']
                 if new_current and output['partial']:
                     output['_task_error']={'code':'MATERIAL_EXTRACTION_INCOMPLETE','message':'仅发布待复核的部分产物，未处理/未知部分保留历史'}
+                if staging:
+                    output.update(staging_ready=switch,staged_material_ids=output['material_ids'],partial=not switch)
+                    if not switch:output['_task_error']={'code':'MATERIAL_EXTRACTION_INCOMPLETE','message':'暂存提取未完整覆盖或分类未知，旧有效集合保持'}
                 # Translate candidate locations to official material suggestions, never create groups automatically.
                 for suggestion in output['group_suggestions']:
                     suggestion['member_material_ids']=[mid for mid,item in zip(output['material_ids'],planned) if set(suggestion.get('member_block_ids',[]))&set(item['source_block_ids']) or set(suggestion.get('member_asset_ids',[]))&set(item['visual_asset_ids'])]
@@ -234,7 +251,7 @@ class MaterialService:
         seen.add(row['id'])
         for fid,pin in row['provenance_json']['pins'].items():
             f=c.execute(select(files).where(files.c.id==fid,files.c.project_id==row['project_id'])).mappings().first()
-            if not f or [f['sha256'],f['current_parse_job_id']]!=list(pin) or f['active_state'] in ('superseded','disabled'):return False
+            if not f or [f['sha256'],f['current_parse_job_id']]!=list(pin) or f['active_state']!='active':return False
         for member in row['group_members_json']:
             m=c.execute(select(materials).where(materials.c.id==member['material_id'],materials.c.project_id==row['project_id'])).mappings().first()
             if not m or not self._valid(c,m,seen):return False

@@ -12,7 +12,7 @@ class VerifyRequest(StrictModel):
         if any(not x for x in self.requirement_ids):raise ValueError('要求ID不能为空')
         if 'recheck_requirement_ids' in self.model_fields_set and self.recheck_requirement_ids is None:raise ValueError('省略未使用的重检范围，不允许显式null')
         if len(set(self.requirement_ids))!=len(self.requirement_ids):raise ValueError('重复要求')
-        if self.recheck_requirement_ids is not None and set(self.recheck_requirement_ids)!=set(self.requirement_ids):raise ValueError('S08仅整次范围核验，局部重检留给S09')
+        if self.recheck_requirement_ids is not None and (not set(self.recheck_requirement_ids)<=set(self.requirement_ids) or len(set(self.recheck_requirement_ids))!=len(self.recheck_requirement_ids)):raise ValueError('重检范围须为不重复的报告子集')
         return self
 
 

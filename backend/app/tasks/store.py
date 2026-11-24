@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, insert, update, or_
-from app.models import jobs, snapshots, files, projects
+from app.models import jobs, snapshots, files, projects, supplement_operations
 from app.schemas.core import JobKind
 from pydantic import TypeAdapter
 from app.services.projects import get_project
@@ -55,17 +55,22 @@ class JobStore:
         with self.db.transaction() as connection:
             parent = find_job(connection, job_id)
             get_project(connection, parent['project_id'], lock=True)
+            if parent['kind']!='supplement' and (parent['input_json'].get('stage') or parent['input_json'].get('supplement_parent')):raise DomainError('INPUT_NOT_READY','补材子任务只能随所属补材操作重试，不能独立发布')
             if parent['state'] not in ('failed', 'interrupted'):
                 raise DomainError('INPUT_NOT_READY', '仅失败或中断任务可以重试')
             request_key = 'retry:' + key
             previous = connection.execute(select(jobs).where(jobs.c.project_id == parent['project_id'], jobs.c.request_key == request_key)).mappings().first()
-            child = connection.execute(select(jobs.c.id).where(jobs.c.parent_job_id == job_id)).first()
+            child = connection.execute(select(jobs.c.id).where(jobs.c.parent_job_id == job_id,jobs.c.kind==parent['kind'])).first()
             if child and previous is None:
                 raise DomainError('VERSION_CONFLICT', '该任务已有重试，请查询重试任务')
             # Preserve input/checkpoints; handlers must perform side effects with their own guarded transaction.
             payload = dict(parent['input_json'])
             accepted = self._enqueue(connection, parent['project_id'], parent['kind'], payload, request_key,
                                  parent['snapshot_id'], parent=job_id, attempt=parent['attempt'] + 1, actor=actor)
+            if parent['kind']=='supplement' and previous is None:
+                op=connection.execute(select(supplement_operations).where(supplement_operations.c.id==parent['input_json']['operation_id'])).mappings().one()
+                changed=connection.execute(update(supplement_operations).where(supplement_operations.c.id==op['id'],supplement_operations.c.job_id==job_id).values(job_id=accepted['job_id'],state='recheck_failed' if op['details_json'].get('committed_revision') is not None else 'pending',error_json=None))
+                if changed.rowcount!=1:raise DomainError('VERSION_CONFLICT','补材操作已有较新任务')
             if parent['kind'] == 'parse' and previous is None and 'file_id' in payload and 'sha256' in payload:
                 changed = connection.execute(update(files).where(files.c.id == payload['file_id'], files.c.project_id == parent['project_id'], files.c.current_parse_job_id == job_id).values(current_parse_job_id=accepted['job_id'], parse_state='processing'))
                 if changed.rowcount != 1:
@@ -116,6 +121,9 @@ class JobStore:
                 raise DomainError('VERSION_CONFLICT', '任务领取权已失效，禁止旧任务提交')
             if error or interrupted:
                 job = find_job(connection, job_id)
+                if job['kind']=='supplement':
+                    op=connection.execute(select(supplement_operations).where(supplement_operations.c.id==job['input_json']['operation_id'],supplement_operations.c.job_id==job_id)).mappings().first()
+                    if op and op['state']!='completed':connection.execute(update(supplement_operations).where(supplement_operations.c.id==op['id']).values(state='recheck_failed' if op['details_json'].get('committed_revision') is not None else 'failed',error_json=error or {'code':'WORKER_INTERRUPTED','message':'补材任务中断，可明确重试'}))
                 if job['kind'] == 'parse' and 'file_id' in job['input_json']:
                     connection.execute(update(files).where(files.c.id == job['input_json']['file_id'], files.c.project_id == job['project_id'], files.c.current_parse_job_id == job_id, files.c.parse_state == 'processing').values(parse_state='failed', error_json=error or {'code': 'WORKER_INTERRUPTED', 'message': '解析任务中断'}))
 
@@ -123,6 +131,10 @@ class JobStore:
         cutoff = (datetime.now(timezone.utc) - timedelta(seconds=stale_seconds)).isoformat(timespec='microseconds')
         with self.db.transaction() as connection:
             expired = list(connection.execute(select(jobs).where(jobs.c.state == 'running', or_(jobs.c.heartbeat_at < cutoff, jobs.c.heartbeat_at.is_(None)))).mappings())
+            for root in expired:
+                if root['kind']=='supplement':
+                    op=connection.execute(select(supplement_operations).where(supplement_operations.c.id==root['input_json']['operation_id'],supplement_operations.c.job_id==root['id'])).mappings().first()
+                    if op and op['state']!='completed':connection.execute(update(supplement_operations).where(supplement_operations.c.id==op['id']).values(state='recheck_failed' if op['details_json'].get('committed_revision') is not None else 'failed',error_json={'code':'WORKER_INTERRUPTED','message':'补材心跳过期，可重试，不重复切换'}))
             result = connection.execute(update(jobs).where(jobs.c.state == 'running', or_(jobs.c.heartbeat_at < cutoff, jobs.c.heartbeat_at.is_(None))).values(
                 state='interrupted', ended_at=now(), claim_token=None,
                 error_json={'code': 'WORKER_INTERRUPTED', 'message': '任务心跳过期；需明确重试，未自动重复副作用'}))

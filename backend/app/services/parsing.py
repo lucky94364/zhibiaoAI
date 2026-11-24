@@ -2,6 +2,7 @@ import json
 from sqlalchemy import select, update, insert
 from app.models import files, source_blocks, jobs
 from app.services.common import DomainError, digest
+from app.services.supplement_guard import assert_stage
 from app.services.files import FileService, file_view
 from app.services.idempotency import perform_once
 from app.tasks.store import JobStore
@@ -18,14 +19,22 @@ class ParseService:
         self.files = FileService(database, settings)
         self.store = JobStore(database)
 
-    def request(self, file_id, body, key, actor):
+    def config_hash(self):
+        """Bind parser/OCR configuration; old unsigned parses are not cache hits."""
+        config=self.settings.model_dump(mode='json',include={k for k in type(self.settings).model_fields if any(x in k for x in ('ocr','mineru','word','converter','render','image')) and 'key' not in k})
+        return digest({'parser':'s09.1','config':config})
+
+    def request(self, file_id, body, key, actor, stage=None):
         with self.db.transaction() as connection:
             row = connection.execute(select(files).where(files.c.id == file_id)).mappings().first()
             if row is None:
                 raise DomainError('RESOURCE_NOT_FOUND', '文件不存在', 404)
-            payload = {'file_id': file_id, 'sha256': row['sha256'], 'options': body, 'actor': actor}
+            if row['active_state']=='pending' and row['supplement_operation_id'] and not stage:raise DomainError('INPUT_NOT_READY','补材文件由操作编排，不能独立解析')
+            payload = {'file_id': file_id, 'sha256': row['sha256'], 'options': body, 'actor': actor,'parser_config_hash':self.config_hash()}
+            if stage:payload['stage']=stage
             def create(conn):
-                accepted = self.store._enqueue(conn, row['project_id'], 'parse', payload, 'parse:' + key)
+                assert_stage(conn,{'project_id':row['project_id'],'input_json':payload},[file_id])
+                accepted = self.store._enqueue(conn, row['project_id'], 'parse', payload, 'parse:' + key,parent=stage['parent_job_id'] if stage else None)
                 conn.execute(update(files).where(files.c.id == file_id).values(current_parse_job_id=accepted['job_id'], parse_state='processing', error_json=None))
                 return accepted
             return perform_once(connection, row['project_id'], 'parse', key, payload, create)
@@ -40,6 +49,7 @@ class ParseService:
             lease = connection.execute(select(jobs).where(jobs.c.id == job['id'], jobs.c.state == 'running', jobs.c.claim_token == job['claim_token'])).first()
             if not lease:
                 raise DomainError('VERSION_CONFLICT', '解析任务领取权失效')
+            assert_stage(connection,job,[row['id']])
             for block in output['blocks']:
                 connection.execute(insert(source_blocks).values(**block))
             changed = connection.execute(update(files).where(files.c.id == row['id'], files.c.current_parse_job_id == job['id'], files.c.sha256 == row['sha256']).values(parse_state=output['parse_state'], page_count=output['page_count'], error_json=None if output['parse_state'] == 'succeeded' else {'code': 'FILE_PARSE_INCOMPLETE', 'message': '解析存在缺口', 'issues': output['issues']}))

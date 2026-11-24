@@ -1,0 +1,240 @@
+{
+  "recorded_on": "2026-11-24",
+  "scope": "Same synthetic project family, real WF02/WF03 integration and precommit parse failure; no independent accuracy dataset",
+  "business_accuracy_verified": false,
+  "runs": [
+    {
+      "record": "var/acceptance/s09-real-20261123-230102/add-230516-summary.json",
+      "mode": "add",
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "gold_used": false,
+      "business_accuracy_verified": false,
+      "before_revision": 5,
+      "pending_upload_preserved_matrix": true,
+      "accepted_preserved_matrix": true,
+      "operation_id": "SUP-b0045ff6-3d1e-4836-a798-df4640c65848",
+      "operation_state": "completed",
+      "error": null,
+      "affected_count": 4,
+      "committed_revision": 6,
+      "children": {
+        "parse:DOC-45dcd909-9a29-478f-8211-510a841279f9": "JOB-89a76f4f-e6f0-47c8-8935-4e8d480f6f96",
+        "extract": "JOB-f55c3e1b-4cfe-4341-aa23-300772dadaf9",
+        "recheck": "JOB-ff7df34d-2916-4fcb-ac5b-dccecb3bcb83"
+      },
+      "after_revision": 6,
+      "matrix_count": 4,
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "validities": [
+        "current",
+        "current",
+        "current",
+        "current"
+      ],
+      "calls": [
+        {
+          "operation": "wf02",
+          "provider_run_id": "chatcmpl-97bd66126e94de7d",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf02",
+          "provider_run_id": "chatcmpl-aae3659360c9e949",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-b12f26c3204cda63",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-864e7ea65797e5ec",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-a869db1255faddd5",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-860dfa51a2a236f7",
+          "model_id": "DeepSeek-V4-Flash"
+        }
+      ],
+      "unchanged_file_parse_reused": true
+    },
+    {
+      "record": "var/acceptance/s09-real-20261123-230102/parse-failure-230640-summary.json",
+      "mode": "parse-failure",
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "gold_used": false,
+      "business_accuracy_verified": false,
+      "before_revision": 6,
+      "pending_upload_preserved_matrix": true,
+      "accepted_preserved_matrix": true,
+      "operation_id": "SUP-da70ac7d-4fb6-4512-b656-c7341d6a01c3",
+      "operation_state": "failed",
+      "error": {
+        "code": "SUPPLEMENT_STEP_FAILED",
+        "message": "补材子任务未成功；旧材料或已提交集合保持",
+        "details": {
+          "phase": "parse:DOC-6c3285c6-e074-43d6-8492-bfb5cf22f283",
+          "child_job_id": "JOB-41af7f65-a912-4e89-9b04-010f3dbf8d4c",
+          "error": {
+            "code": "FILE_PARSE_INCOMPLETE",
+            "message": "解析存在缺口，可重试；已生成图像与原文保留"
+          }
+        }
+      },
+      "affected_count": 0,
+      "committed_revision": null,
+      "children": {
+        "parse:DOC-6c3285c6-e074-43d6-8492-bfb5cf22f283": "JOB-41af7f65-a912-4e89-9b04-010f3dbf8d4c"
+      },
+      "after_revision": 6,
+      "matrix_count": 4,
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "validities": [
+        "current",
+        "current",
+        "current",
+        "current"
+      ],
+      "calls": [],
+      "unchanged_file_parse_reused": true
+    },
+    {
+      "record": "var/acceptance/s09-real-20261123-230102/replace-230430-summary.json",
+      "mode": "replace",
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "gold_used": false,
+      "business_accuracy_verified": false,
+      "before_revision": 4,
+      "pending_upload_preserved_matrix": true,
+      "target_file_id": "DOC-50604e67-5795-42fa-90fe-af5df4ff3d92",
+      "accepted_preserved_matrix": true,
+      "operation_id": "SUP-271256c9-13cb-4bec-ae2c-6cce094a38ce",
+      "operation_state": "completed",
+      "error": null,
+      "affected_count": 4,
+      "committed_revision": 5,
+      "children": {
+        "parse:DOC-6fe5ff02-65b0-428c-8c69-b1276111413f": "JOB-9b93ee34-c66d-4ba6-8b9e-fdccd9074498",
+        "extract": "JOB-6fe15e94-e19d-48a4-b118-25cff237aabc",
+        "recheck": "JOB-82397980-fbe7-4282-a0cb-d83158133942"
+      },
+      "after_revision": 5,
+      "matrix_count": 4,
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "validities": [
+        "current",
+        "current",
+        "current",
+        "current"
+      ],
+      "calls": [
+        {
+          "operation": "wf02",
+          "provider_run_id": "chatcmpl-9f53b21e81106107",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf02",
+          "provider_run_id": "chatcmpl-a3537aa90d7e20bf",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-bd0d6bc032cfba55",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-b4e2711841a18c21",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-9775227d2a6ee2c2",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-86da3582cf7f621b",
+          "model_id": "DeepSeek-V4-Flash"
+        }
+      ],
+      "unchanged_file_parse_reused": true,
+      "old_target_preserved": true
+    },
+    {
+      "record": "var/acceptance/s09-real-20261123-230102/setup-230102-summary.json",
+      "mode": "setup",
+      "is_simulated": false,
+      "input_role": "synthetic_only",
+      "gold_used": false,
+      "business_accuracy_verified": false,
+      "before_revision": 4,
+      "job_id": "JOB-713cfe64-eef8-445e-9d4b-a1bcda5a7092",
+      "job_state": "succeeded",
+      "error": null,
+      "after_revision": 4,
+      "matrix_count": 4,
+      "states": [
+        "needs_review",
+        "needs_review",
+        "needs_review",
+        "needs_review"
+      ],
+      "validities": [
+        "current",
+        "current",
+        "current",
+        "current"
+      ],
+      "calls": [
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-954639a4259a76ff",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-8b6e508d4f0795ec",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-9e612f31f57403c9",
+          "model_id": "DeepSeek-V4-Flash"
+        },
+        {
+          "operation": "wf03",
+          "provider_run_id": "chatcmpl-8c534c0f186b5244",
+          "model_id": "DeepSeek-V4-Flash"
+        }
+      ],
+      "unchanged_file_parse_reused": true
+    }
+  ]
+}
