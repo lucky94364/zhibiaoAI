@@ -81,15 +81,17 @@ class EvidenceBatch:
     This does not relax Workflow's complete-set validation for this batch.
     """
     def __init__(self, parent, block_ids):
-        if parent.source_kind != 'tender' or len(set(block_ids)) != len(block_ids) or not set(block_ids) <= set(parent.blocks):
+        if parent.source_kind != 'tender' or len(set(block_ids)) != len(block_ids) or not set(block_ids) <= set(parent._blocks):
             invalid('招标批次允许集无效')
         self.parent, self.block_ids = parent, tuple(block_ids)
         self.source_kind = parent.source_kind
 
     @property
     def blocks(self):
-        blocks = self.parent.blocks
-        return {bid:blocks[bid] for bid in self.block_ids}
+        # The parent allowlist is immutable after construction. Copy only this
+        # batch, rather than the entire 1,500-block document on each validation
+        # access. assert_current still checks every global pin and input version.
+        return {bid:deepcopy(self.parent._blocks[bid]) for bid in self.block_ids}
 
     def assert_current(self):
         self.parent.assert_current()

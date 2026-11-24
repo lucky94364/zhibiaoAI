@@ -39,8 +39,12 @@ strings = array(text)
 S["Id"] = nonempty
 S["Timestamp"] = {"type": "string", "format": "date-time"}
 S["Context"] = obj({"bidder_name": nonempty, "project_leader": nonempty, "deadline": ref("Timestamp"), "timezone": nonempty, "consortium_members": strings}, ["bidder_name", "project_leader", "deadline", "timezone"])
-S["AIContext"] = deepcopy(S["Context"])
-S["AIContext"]["properties"]["deadline_date"] = {"type": "string", "format": "date"}
+S["DraftContext"] = deepcopy(S["Context"])
+for key in ("bidder_name","project_leader","deadline"):
+    S["DraftContext"]["properties"][key]=nullable(S["Context"]["properties"][key])
+S["DraftContext"]["required"]=[]
+S["AIContext"] = deepcopy(S["DraftContext"])
+S["AIContext"]["properties"]["deadline_date"] = nullable({"type": "string", "format": "date"})
 S["AIContext"]["required"].append("deadline_date")
 S["Scope"] = obj({"label": nonempty, "source_clause_labels": strings, "section_titles": strings}, ["label"])
 S["Scope"]["properties"].update({"requirement_domains": array(enum("supplier", "commercial", "unknown")), "selection_mode": enum("human_selected", "section_extraction")})
@@ -60,9 +64,9 @@ S["MultimodalMaterialInput"] = obj({"prompt_version": nonempty, "material_types"
 S["MultimodalMaterialInput"]["description"] = "后端内部输入，非集团协议；按prompt_version加载提示词，与实际图像、OCR/原生文本联合交付。逐页含失败清单，资产允许集/版本/交付/处理覆盖仍需服务端校验。"
 S["VisualObservationCandidate"] = obj({"observation_key": nonempty, "asset_id": ref("Id"), "region": nullable(ref("NormalizedVisualRegion")), "observation": nonempty, "state": enum("clear", "unclear", "conflicting"), "ocr_block_ids": strings, "questions": strings})
 S["VisualObservationPointer"] = obj({"observation_key": nonempty})
-S["ProjectCreate"] = obj({"name": nonempty, "context": ref("Context"), "scope": ref("Scope")})
-S["Project"] = obj({"project_id": ref("Id"), "name": nonempty, "context": ref("Context"), "scope": ref("Scope"), "input_revision": revision, "state": enum("preparing", "reviewing", "ready_in_scope", "abandoned", "archived"), "current_verification_job_id": nullable(ref("Id")), "created_at": ref("Timestamp"), "updated_at": ref("Timestamp")})
-S["ProjectPatch"] = obj({"expected_input_revision": revision, "name": nonempty, "context": ref("Context"), "scope": ref("Scope")}, ["expected_input_revision"])
+S["ProjectCreate"] = obj({"name": nonempty, "context": ref("DraftContext"), "scope": ref("Scope")}, ["name"])
+S["Project"] = obj({"project_id": ref("Id"), "name": nonempty, "context": ref("DraftContext"), "scope": ref("Scope"), "input_revision": revision, "state": enum("preparing", "reviewing", "ready_in_scope", "abandoned", "archived"), "current_verification_job_id": nullable(ref("Id")), "created_at": ref("Timestamp"), "updated_at": ref("Timestamp")})
+S["ProjectPatch"] = obj({"expected_input_revision": revision, "name": nonempty, "context": ref("DraftContext"), "scope": ref("Scope")}, ["expected_input_revision"])
 status = enum("available", "unavailable", "not_configured", "unknown")
 S["Capabilities"] = obj({"ai_provider": enum("mock", "haier_workflow", "internal_model"), "is_simulated": boolean, "parser_pdf": status, "ocr": status, "word_converter": status, "storage": status, "database": status, "workflow_api": status})
 export_kind = enum("requirements_list", "report", "reviewed_bundle", "annotated_tender")
@@ -70,6 +74,8 @@ S["Capabilities"]["properties"]["export_kinds"] = array(export_kind)
 S["Capabilities"]["properties"]["material_multimodal"] = status
 S["Capabilities"]["properties"]["model_api"] = status
 S["FileRecord"] = obj({"file_id": ref("Id"), "project_id": ref("Id"), "logical_file_id": ref("Id"), "version_no": revision, "replaces_file_id": nullable(ref("Id")), "source_kind": enum("tender", "material"), "original_name": nonempty, "relative_path": text, "sha256": text, "active_state": enum("pending", "active", "superseded", "disabled"), "parse_state": enum("pending", "processing", "succeeded", "partial", "failed"), "page_count": nullable(integer), "error": nullable(json_object)})
+for field in ("current_parse_job_id", "latest_material_job_id", "supplement_operation_id"):
+    S["FileRecord"]["properties"][field] = nullable(ref("Id"))
 S["FileDetail"] = obj({"file": ref("FileRecord"), "blocks": array(ref("SourceBlock")), "issues": strings})
 S["FileDetail"]["properties"].update({"visual_assets": array(ref("VisualAsset")), "page_manifest": array(ref("MaterialPageManifest"))})
 S["Fact"] = obj({"fact_id": ref("Id"), "field_key": nonempty, "raw_value": {}, "normalized_value": {}, "unit": nullable(text), "extraction_state": enum("clear", "absent", "unclear", "conflicting"), "source_refs": array(ref("SourceRef"))})
@@ -128,6 +134,7 @@ S["JobAccepted"] = obj({"job_id": ref("Id"), "state": job_state, "snapshot_id": 
 S["Job"] = obj({"job_id": ref("Id"), "project_id": ref("Id"), "kind": enum("parse", "extract_requirements", "extract_materials", "verify", "supplement", "export"), "state": job_state, "snapshot_id": nullable(ref("Id")), "progress": json_object, "output": nullable(json_object), "error": nullable(json_object), "attempt": revision, "parent_job_id": nullable(ref("Id"))})
 S["ParseRequest"] = obj({"force": boolean}, [])
 S["ExtractionRequest"] = obj({"file_ids": {"type": "array", "items": ref("Id"), "minItems": 1}, "expected_input_revision": revision, "scope": ref("Scope")}, ["file_ids", "expected_input_revision"])
+S["ExtractionRequest"]["properties"]["strategy"] = enum("legacy", "semantic_v2")
 S["VerifyRequest"] = obj({"requirement_ids": {"type": "array", "items": ref("Id"), "minItems": 1}, "recheck_requirement_ids": array(ref("Id")), "expected_input_revision": revision}, ["requirement_ids", "expected_input_revision"])
 S["MaterialCorrectionRequest"] = obj({"expected_input_revision": revision, "reason": nonempty, "corrections": {"type": "array", "minItems": 1, "items": obj({"fact_id": ref("Id"), "source_block_id": ref("Id"), "transcription_text": nonempty, "normalized_value": {}, "unit": nullable(text)})}})
 S["ReviewRequest"] = obj({"target_kind": enum("requirement", "check"), "target_id": ref("Id"), "target_revision": nullable(revision), "expected_input_revision": revision, "decision": enum("confirm", "request_changes"), "note": text})
@@ -143,6 +150,10 @@ S["AIRequirementsResponse"] = obj({"candidates": array(ref("RequirementCandidate
 S["AIMaterialsResponse"] = obj({"material_candidates": array(ref("MaterialCandidate")), "questions": strings, "unclassified_block_ids": strings, "visual_observations": array(ref("VisualObservationCandidate")), "processed_asset_ids": strings, "unresolved_asset_ids": strings})
 S["AIMaterialsResponse"]["properties"]["group_suggestions"] = array(ref("MaterialGroupingSuggestion"))
 S["Health"] = obj({"status": enum("ok"), "version": nonempty, "timestamp": ref("Timestamp")})
+S["JobSummary"] = obj({**{k:deepcopy(v) for k,v in S["Job"]["properties"].items() if k not in ("snapshot_id", "output")}, "created_at": ref("Timestamp"), "owner_operation_id": nullable(ref("Id"))})
+S["TenderIntake"] = obj({"project_id": ref("Id"), "intake": nullable(json_object)})
+S["ProjectActivity"] = obj({"jobs": array(ref("JobSummary")), "operations": array(ref("SupplementOperation")), "history_limit": integer})
+S["SourceLocation"] = obj({"file": ref("FileRecord"), "block": ref("SourceBlock")})
 for name in ["Project", "FileRecord", "Requirement", "Material", "ResponseRecord"]:
     S[name + "List"] = obj({"items": array(ref(name)), "total": integer})
 S["RequirementExtractionInfo"] = obj({"extraction_job_id": ref("Id"), "provider": nonempty, "is_simulated": boolean,
@@ -192,6 +203,13 @@ endpoint("/projects", "get", "list_projects", "ProjectList")
 endpoint("/projects", "post", "create_project", "Project", 201, "ProjectCreate")
 endpoint("/projects/{project_id}", "get", "get_project", "Project")
 endpoint("/projects/{project_id}", "patch", "update_project", "Project", request="ProjectPatch")
+endpoint("/tender-intakes", "post", "start_tender_intake", "TenderIntake", 202, multipart=True)
+paths["/tender-intakes"]["post"]["requestBody"]["content"]["multipart/form-data"]["schema"] = obj({"file":{"type":"string","format":"binary"}})
+endpoint("/projects/{project_id}/tender-intake", "get", "get_tender_intake", "TenderIntake")
+endpoint("/projects/{project_id}/tender-intake/resume", "post", "resume_tender_intake", "TenderIntake", 202)
+paths["/projects/{project_id}/tender-intake/resume"]["post"]["requestBody"]={"required":False,"content":{"application/json":{"schema":obj({"expected_input_revision":nullable(revision)},[])}}}
+endpoint("/projects/{project_id}/activity", "get", "get_project_activity", "ProjectActivity")
+endpoint("/projects/{project_id}/sources/{block_id}", "get", "get_project_source", "SourceLocation")
 endpoint("/projects/{project_id}/files", "get", "list_files", "FileRecordList")
 endpoint("/projects/{project_id}/files", "post", "upload_file", "FileRecord", 201, multipart=True)
 endpoint("/files/{file_id}", "get", "get_file", "FileDetail")

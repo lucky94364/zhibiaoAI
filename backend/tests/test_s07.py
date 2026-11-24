@@ -141,7 +141,7 @@ def test_classification_correction_history_invalidation_and_idempotency(material
         assert old['facts_json'][0]==old_fact
         block=c.execute(select(source_blocks).where(source_blocks.c.id==fact['source_refs'][0]['block_id'])).mappings().one()
         assert block['quality_json']['human_verified'] and block['quality_json']['is_simulated']
-    assert corrected['provenance']['invalidation']['recheck_state']=='not_implemented_s08_s09'
+    assert corrected['provenance']['invalidation']['recheck_state']=='awaiting_verification'
     assert client.post(url,json=correction,headers={'Idempotency-Key':'correct'}).json()==corrected
     assert listing(case,True)['total']==5
 

@@ -290,11 +290,11 @@ class MaterialService:
         return sorted(retired)
 
     def _invalidate(self,c,p,ids,reason):
-        """递增输入版本并清空当前核验指针，记录变更依赖；不伪造尚未实现的重检。"""
+        """递增输入版本并清空当前核验指针，记录变更依赖；用户须按当前输入明确发起核验。"""
         c.execute(update(projects).where(projects.c.id==p['id']).values(input_revision=p['input_revision']+1,
             current_verification_job_id=None,state=p['state'] if p['state'] in ('archived','abandoned') else 'reviewing',updated_at=now()))
         return {'old_input_revision':p['input_revision'],'new_input_revision':p['input_revision']+1,
-            'changed_material_ids':ids,'reason':reason,'verification_invalidated':True,'recheck_state':'not_implemented_s08_s09'}
+            'changed_material_ids':ids,'reason':reason,'verification_invalidated':True,'recheck_state':'awaiting_verification'}
 
     def amend(self,mid,body,key,actor,kind):
         """人工分类/字段修订发布新产物，保留旧材料、事实及关联组历史。

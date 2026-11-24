@@ -82,6 +82,8 @@ def main():
     from app.services.materials import MaterialService
     from app.services.verifications import VerificationService
     from app.services.supplements import SupplementService
+    from app.services.tender_intakes import TenderIntakeService
+    intake = TenderIntakeService(database, Settings())
     parsing = ParseService(database, Settings())
     requirements = RequirementService(database, Settings())
     materials = MaterialService(database, Settings())
@@ -93,6 +95,7 @@ def main():
             return
         while True:
             store.recover()
+            intake.advance()
             worked = run_once(store, {"parse": parsing.handle, "extract_requirements": requirements.handle, "extract_materials": materials.handle, "verify": verifications.handle, "supplement": supplements.handle})
             if args.once:
                 return

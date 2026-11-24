@@ -57,3 +57,11 @@ docs/history/*
 
 !docs/current/progress/S09.md
 !docs/current/progress/S09_real_runs.json
+
+!docs/current/progress/S10.md
+!docs/current/progress/S10_real_runs.json
+
+!docs/current/progress/requirement_optimization.md
+!docs/current/progress/requirement_optimization_real_runs.json
+
+!docs/current/progress/tender_acceptance.md

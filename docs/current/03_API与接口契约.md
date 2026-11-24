@@ -167,3 +167,10 @@ S08已实现持久核验任务、完整快照/规则/WF03建议/后置约束、�
 POST supplements 已实现 add/replace：new_file_ids、expected_input_revision、reason 必填，replace 还需一个 target_file_id 且只有一个新文件；add 不接受目标。202 返回 SupplementOperation，新增可选 details 包含子任务、提交版本和影响原因；GET supplements 返回当前状态。新 pending 文件由操作独占解析/提取，未准备完整前不进入有效材料与核验快照。failed 表示未切换；recheck_failed 表示已提交材料但重检未成功；使用当前父 job 的 retry 恢复，不允许所属子任务独立重试。
 
 VerifyRequest 的 recheck_requirement_ids 现支持 requirement_ids 内的子集；服务端按逐项完整依赖扩大，未知/映射或主体冲突保守重算。报告范围保持完整，未变项必须绑定原结果 hash/快照/确认；重检期间可返回沿用 current 与受影响 stale/pending 并存，不能假报整份更新。替换失效的关系保留历史；暂存、原子提交与真实模型限定验收见 [S09记录](progress/S09.md)。此前S07/S08“未实现补材/局部重检”为当时状态。
+
+
+## 2026-11-24 S10最新集成状态
+
+S10 已完成真实 API 前端工作台限定集成（integrated），入口 `/projects`；任务恢复、原文页级定位、409、补材失败/重试、真实证书替换及四项重检经过浏览器验收。真实WF01为17/19块、7候选，只有四条完整要求确认后进入本次核验，最终四项均current/needs_review，不表示完整提取或业务准确率。独立mock事务验收与真实调用分开；既有S04/S12/MinerU/711/713限制保留。当前未推进S11或部署，完整业务闭环未完成。详情见[阶段记录](progress/S10.md)及[调用索引](progress/S10_real_runs.json)。本节更新此前S10未启动/仅原型的历史状态。
+
+新增 `GET /api/v1/projects/{project_id}/activity`（最近200条加所有执行中任务/补材操作，不含输入/输出），及 `GET /api/v1/projects/{project_id}/sources/{block_id}`（项目隔离的真实历史来源）。FileRecord增加可空的 current_parse_job_id、latest_material_job_id、supplement_operation_id；既有数据库字段的只读展示，无新迁移。任务摘要含 owner_operation_id，所属补材子任务由父操作恢复。契约生成源同步更新。

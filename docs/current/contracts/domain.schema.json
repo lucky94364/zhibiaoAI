@@ -44,19 +44,89 @@
       ],
       "additionalProperties": false
     },
+    "DraftContext": {
+      "type": "object",
+      "properties": {
+        "bidder_name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project_leader": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "deadline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "consortium_members": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
     "AIContext": {
       "type": "object",
       "properties": {
         "bidder_name": {
-          "type": "string",
-          "minLength": 1
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "project_leader": {
-          "type": "string",
-          "minLength": 1
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "deadline": {
-          "$ref": "#/$defs/Timestamp"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "timezone": {
           "type": "string",
@@ -69,15 +139,18 @@
           }
         },
         "deadline_date": {
-          "type": "string",
-          "format": "date"
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
-        "bidder_name",
-        "project_leader",
-        "deadline",
-        "timezone",
         "deadline_date"
       ],
       "additionalProperties": false
@@ -543,16 +616,14 @@
           "minLength": 1
         },
         "context": {
-          "$ref": "#/$defs/Context"
+          "$ref": "#/$defs/DraftContext"
         },
         "scope": {
           "$ref": "#/$defs/Scope"
         }
       },
       "required": [
-        "name",
-        "context",
-        "scope"
+        "name"
       ],
       "additionalProperties": false
     },
@@ -567,7 +638,7 @@
           "minLength": 1
         },
         "context": {
-          "$ref": "#/$defs/Context"
+          "$ref": "#/$defs/DraftContext"
         },
         "scope": {
           "$ref": "#/$defs/Scope"
@@ -628,7 +699,7 @@
           "minLength": 1
         },
         "context": {
-          "$ref": "#/$defs/Context"
+          "$ref": "#/$defs/DraftContext"
         },
         "scope": {
           "$ref": "#/$defs/Scope"
@@ -827,6 +898,36 @@
           "anyOf": [
             {
               "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "current_parse_job_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "latest_material_job_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "supplement_operation_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
             },
             {
               "type": "null"
@@ -2557,6 +2658,13 @@
         },
         "scope": {
           "$ref": "#/$defs/Scope"
+        },
+        "strategy": {
+          "type": "string",
+          "enum": [
+            "legacy",
+            "semantic_v2"
+          ]
         }
       },
       "required": [
@@ -3176,6 +3284,158 @@
         "status",
         "version",
         "timestamp"
+      ],
+      "additionalProperties": false
+    },
+    "JobSummary": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "project_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "parse",
+            "extract_requirements",
+            "extract_materials",
+            "verify",
+            "supplement",
+            "export"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "succeeded",
+            "failed",
+            "interrupted",
+            "cancelled"
+          ]
+        },
+        "progress": {
+          "type": "object"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "parent_job_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "owner_operation_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "job_id",
+        "project_id",
+        "kind",
+        "state",
+        "progress",
+        "error",
+        "attempt",
+        "parent_job_id",
+        "created_at",
+        "owner_operation_id"
+      ],
+      "additionalProperties": false
+    },
+    "TenderIntake": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "intake": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "intake"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectActivity": {
+      "type": "object",
+      "properties": {
+        "jobs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JobSummary"
+          }
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SupplementOperation"
+          }
+        },
+        "history_limit": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "jobs",
+        "operations",
+        "history_limit"
+      ],
+      "additionalProperties": false
+    },
+    "SourceLocation": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/FileRecord"
+        },
+        "block": {
+          "$ref": "#/$defs/SourceBlock"
+        }
+      },
+      "required": [
+        "file",
+        "block"
       ],
       "additionalProperties": false
     },

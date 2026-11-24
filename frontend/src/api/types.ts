@@ -1,0 +1,141 @@
+/** Backend-owned business states. JSON details remain inspectable, never inferred. */
+export type Json =
+  | null
+  | boolean
+  | number
+  | string
+  | Json[]
+  | { [key: string]: Json };
+export type Bag = Record<string, any>;
+export interface Context {
+  bidder_name: string | null;
+  project_leader: string | null;
+  deadline: string | null;
+  timezone: string;
+  consortium_members: string[];
+}
+export interface Scope {
+  label: string;
+  source_clause_labels: string[];
+  section_titles: string[];
+  requirement_domains: string[];
+  selection_mode: string;
+}
+export interface Project {
+  project_id: string;
+  name: string;
+  context: Context;
+  scope: Scope;
+  input_revision: number;
+  state: string;
+}
+export interface FileRecord {
+  file_id: string;
+  source_kind: "tender" | "material";
+  original_name: string;
+  relative_path: string;
+  version_no: number;
+  logical_file_id: string;
+  replaces_file_id: string | null;
+  active_state: string;
+  parse_state: string;
+  page_count: number | null;
+  error: Bag | null;
+  current_parse_job_id: string | null;
+  latest_material_job_id: string | null;
+  supplement_operation_id: string | null;
+}
+export interface Ref {
+  block_id: string;
+  quote: string;
+  file_id?: string;
+  parse_job_id?: string;
+  page_index?: number;
+}
+export interface Requirement {
+  requirement_id: string;
+  revision: number;
+  content_hash: string;
+  title: string;
+  category: string;
+  requirement_domain: string;
+  handling_type: string;
+  phase: string;
+  subject_role: string;
+  expected_material_types: string[];
+  proof_forms: string[];
+  conditions: Bag[];
+  logic: Json;
+  source_refs: Ref[];
+  ambiguities: string[];
+  review_state: string;
+}
+export interface Material {
+  material_id: string;
+  title: string;
+  material_type: string;
+  labels: string[];
+  entity_name: string | null;
+  person_name: string | null;
+  extraction_state: string;
+  artifact_state: string;
+  file_ids: string[];
+  facts: Bag[];
+  questions: string[];
+  relation_kind: string;
+  group_members: Bag[];
+  canonical_member_id: string | null;
+  provenance: Bag;
+  source_block_ids: string[];
+  extraction_job_id: string | null;
+}
+export interface Job {
+  job_id: string;
+  project_id: string;
+  kind: string;
+  state: string;
+  attempt: number;
+  parent_job_id: string | null;
+  owner_operation_id?: string | null;
+  progress: Bag;
+  error: Bag | null;
+  output?: Bag | null;
+}
+export interface Operation {
+  operation_id: string;
+  operation: string;
+  state: string;
+  job_id: string;
+  target_file_id: string | null;
+  new_file_ids: string[];
+  affected_requirement_ids: string[];
+  details: Bag;
+  error: Bag | null;
+}
+export interface Matrix {
+  items: Bag[];
+  input_revision: number;
+  verification_job_id: string | null;
+  snapshot_id: string | null;
+  coverage: Bag;
+  is_simulated: boolean;
+  has_stale: boolean;
+}
+export interface Activity {
+  jobs: Job[];
+  operations: Operation[];
+  history_limit: number;
+}
+export interface FileDetail {
+  file: FileRecord;
+  blocks: Bag[];
+  issues: string[];
+  visual_assets: Bag[];
+  page_manifest: Bag[];
+}
+export interface Capabilities {
+  ai_provider: string;
+  is_simulated: boolean;
+  material_multimodal: string;
+  [key: string]: string | boolean;
+}

@@ -83,8 +83,11 @@
     {
       "id": "S10",
       "title": "前端工作台",
-      "status": "not_started",
-      "evidence_file": null
+      "status": "integrated",
+      "evidence_file": "S10.md",
+      "scope": "真实API工作台限定集成；真实模拟材料上传/提取/核验/替换与失败恢复；全部needs_review，非完整覆盖或业务准确率",
+      "last_verified_on": "2026-11-24",
+      "verification": "212 passed,143.42s,1 existing warning; TypeScript/build and browser real API acceptance; WF01 17/19 incomplete; see S10_real_runs.json"
     },
     {
       "id": "S11",
@@ -118,8 +121,10 @@
     "status": "implemented_mock",
     "entry": "/",
     "evidence_file": "S10.md",
-    "scope": "用户单独授权的前端展示原型；内存模拟，不代表 S03—S11 API 实现或 S10 集成验收",
-    "document_preview": "implemented_mock: 十页模拟排版、要求定位高亮、分页；DOC→PDF仅展示关系，非真实转换"
+    "scope": "用户单独授权的前端展示原型；内存模拟，不代表 S03—S11 API 实现或 S10 集成验收；为历史记录，当前checkout未找到该演示源码",
+    "document_preview": "implemented_mock: 十页模拟排版、要求定位高亮、分页；DOC→PDF仅展示关系，非真实转换",
+    "historical_record": true,
+    "current_source_available": false
   },
   "requirements_revision": {
     "version": "2.1",
@@ -175,16 +180,14 @@
   },
   "coordination_review": {
     "date": "2026-11-24",
-    "decision": "accept_s09_limited_integration_and_proceed_s10",
-    "evidence_file": "S09.md",
-    "next_stage": "S10",
-    "next_scope": "前端完整工作台接真实API；不扩展S11或P1",
-    "retained_limits": [
-      "真实四项仍needs_review，业务准确率未验收",
-      "真实案例全量重检；局部沿用仅程序边界验证",
-      "S04/S12及711/713覆盖、MinerU限制保留"
+    "decision": "accept_s10_and_tender_intake_optimization_subset_for_local_commit",
+    "independent_regression": "224 passed, 1 existing warning, 147.80s; optimization suite 13 passed; frontend build and documentation passed",
+    "remaining": [
+      "12 original blocks unresolved",
+      "after-sales scoring any relationship requires human review",
+      "4-way real-provider throughput not yet measured"
     ],
-    "independent_regression": "210 passed, 1 existing warning, 139.03s; API/worker/restart and documentation passed"
+    "next_action": "用户先测试提取并讨论后续优先级；未下发S11任务"
   },
   "supplement_integration": {
     "status": "integrated",
@@ -195,5 +198,61 @@
     "business_accuracy_verified": false,
     "independent_api_worker_restart": "passed_mock_program_boundaries_only",
     "migration_head": "0008_s09"
+  },
+  "frontend_workbench": {
+    "status": "integrated",
+    "entry": "/projects",
+    "evidence_file": "S10.md",
+    "real_runs_file": "S10_real_runs.json",
+    "business_accuracy_verified": false,
+    "complete_business_loop": false,
+    "next_stage_authorized": false
+  },
+  "s10_delivery_review": {
+    "status": "ready_for_review",
+    "next_stage_authorized": false,
+    "next_stage": "S11",
+    "evidence_file": "S10.md",
+    "real_runs_file": "S10_real_runs.json",
+    "retained_limits": [
+      "WF01本次17/19块不完整",
+      "四项current/needs_review，非业务准确率验收",
+      "S04/S12及MinerU、711/713限制保留"
+    ],
+    "validation": "212 passed full regression + 2 passed final S10 owner-index regression; TypeScript/build, documentation, lock and browser acceptance passed"
+  },
+  "requirement_optimization": {
+    "status": "partial",
+    "evidence_file": "requirement_optimization.md",
+    "real_runs_file": "requirement_optimization_real_runs.json",
+    "strategy": "semantic_v2.2",
+    "planned_batches_before": 195,
+    "planned_batches_after": 21,
+    "whole_file_acceptance": "integrated_limited_real",
+    "browser_e2e": "passed_real_small_tender_and_existing_whole_result_display",
+    "date_policy": "optional_display_no_wall_clock_gate",
+    "business_accuracy_verified": false,
+    "wall_seconds": 793.1,
+    "processed_blocks": 1541,
+    "input_blocks": 1553,
+    "unresolved_blocks": 12,
+    "candidate_count": 170,
+    "observed_provider_run_count": 37,
+    "program_regression": "218 passed,153.58s,1 existing warning",
+    "frontend_build": "passed",
+    "coverage_complete": false,
+    "closing_record": "tender_acceptance.md",
+    "closing_regression": "26 passed,5.69s; frontend build passed",
+    "manual_accuracy_check": "partial: scoring any relation requires review; unresolved OCR may contain important dates",
+    "batch_concurrency_update": {
+      "default": 4,
+      "range": [
+        1,
+        16
+      ],
+      "environment": "ZB_REQUIREMENT_SEMANTIC_CONCURRENCY",
+      "activation": "local API/worker restarted after zero active/queued tasks",
+      "validation": "12 passed,5.44s; observed deterministic peak 1/4, not real-provider throughput acceptance"
+    }
   }
 }

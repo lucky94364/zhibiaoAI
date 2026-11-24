@@ -34,6 +34,7 @@ class VerificationContext(EvidenceContext):
     def __init__(self, db, settings, snapshot):
         self.db,self.settings,self.project_id=db,settings,snapshot['project_id']
         self.source_kind='material';self.revision=snapshot['input_revision']
+        self.business_context=deepcopy(snapshot['context'])
         self._pins={f['id']:(f['sha256'],f['current_parse_job_id']) for f in snapshot['files']}
         self._blocks={b['block_id']:deepcopy(b) for b in snapshot['blocks']}
         self._assets={};self._objects={};self._manifest=deepcopy(snapshot['page_manifest'])

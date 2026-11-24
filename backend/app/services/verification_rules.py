@@ -44,7 +44,7 @@ def compare(condition, value, unit, context):
         try:
             expected=datetime.fromisoformat(context['deadline'].replace('Z','+00:00')).astimezone(ZoneInfo(context['timezone'])).date()
             value=date.fromisoformat(str(value))
-        except (ValueError,TypeError,KeyError):return 'unknown'
+        except (ValueError,TypeError,KeyError,AttributeError):return 'unknown'
         op='gte' if op.startswith('gte') else 'lte'
     elif op in ('gte','lte'):
         if condition['unit']!=unit:return 'unknown'
@@ -84,7 +84,7 @@ def evaluate(requirement, materials, context, blocks, units):
             counted=set();refs=[]
             for m in materials:
                 project=next((f for f in m['facts'] if f['field_key']=='project_name' and trusted(f)),None)
-                subject=next((f for f in m['facts'] if f['field_key']=='entity_name' and trusted(f) and f['normalized_value']==context['bidder_name']),None)
+                subject=next((f for f in m['facts'] if f['field_key']=='entity_name' and trusted(f) and context.get('bidder_name') and f['normalized_value']==context['bidder_name']),None)
                 if m['material_type'] in ('performance_contract','performance_package') and project and subject:
                     counted.update(units.get(m['material_id'],[]));refs.extend(evidence(m,project)+evidence(m,subject))
             # A lower bound can pass gte; unknown projects cannot prove an upper
@@ -99,9 +99,9 @@ def evaluate(requirement, materials, context, blocks, units):
                 # either a positive or a negative decision about this bidder.
                 identity_ok=True
                 if condition['field_key'] not in ('entity_name','person_name','query_subject'):
-                    identity_ok=any(f['field_key']=='entity_name' and trusted(f) and f['normalized_value']==context.get('bidder_name') for f in m['facts'])
+                    identity_ok=any(f['field_key']=='entity_name' and trusted(f) and context.get('bidder_name') and f['normalized_value']==context.get('bidder_name') for f in m['facts'])
                     if requirement.get('subject_role') in ('person','personnel','project_leader','拟派负责人','负责人'):
-                        identity_ok=identity_ok and any(f['field_key']=='person_name' and trusted(f) and f['normalized_value']==context.get('project_leader') for f in m['facts'])
+                        identity_ok=identity_ok and any(f['field_key']=='person_name' and trusted(f) and context.get('project_leader') and f['normalized_value']==context.get('project_leader') for f in m['facts'])
                 state=compare(condition,fact['normalized_value'],fact['unit'],context) if trusted(fact) and identity_ok else 'unknown'
                 matched.append((state,evidence(m,fact)))
         values=[s for s,_ in matched]

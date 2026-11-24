@@ -46,6 +46,29 @@ def accept(case,key='extract',scope=None):
     return r.json(),body
 
 
+def force_new_generation(case,key):
+    """Fault injection: normal API now coalesces/rejects live duplicates.
+
+    Simulate a newer persisted generation from another writer so the lower-level
+    late-publication/version guard remains tested independently of that UI guard.
+    """
+    from app.services.common import new_id
+    env,pid,_=case;db=env[0];store=JobStore(db)
+    with db.transaction() as c:
+        p=c.execute(select(projects).where(projects.c.id==pid)).mappings().one()
+        old=c.execute(select(jobs).where(jobs.c.id==p['latest_requirement_job_id'])).mappings().one()
+        payload=deepcopy(old['input_json']);payload['publication_key']=new_id('EXT')
+        from app.services.requirement_pipeline import batches
+        from app.services.common import digest
+        settings=env[2]
+        payload['snapshot']['batches']=batches({b['block_id']:b for b in payload['snapshot']['blocks']},settings.requirement_batch_blocks,settings.requirement_batch_chars)
+        payload['snapshot_hash']=digest(payload['snapshot'])
+        payload['config_hash']=RequirementService(db,settings).config_hash()
+        accepted=store._enqueue(c,pid,'extract_requirements',payload,'fault-new:'+key)
+        c.execute(update(projects).where(projects.c.id==pid).values(latest_requirement_job_id=accepted['job_id']))
+        return accepted
+
+
 def listing(case,history=False):
     env,pid,_=case
     r=env[1].get(f'/api/v1/projects/{pid}/requirements',params={'include_history':history})
@@ -158,7 +181,7 @@ def test_publication_commit_then_interruption_retry_does_not_duplicate(tender):
 def test_old_running_task_cannot_publish(tender,change):
     env,pid,ids=tender;db,client,settings=env
     accepted,_=accept(tender);store=JobStore(db);old=store.claim()
-    if change=='new_job':accept(tender,'new')
+    if change=='new_job':force_new_generation(tender,'new')
     elif change=='context':
         assert client.patch(f'/api/v1/projects/{pid}',json={'expected_input_revision':1,'scope':{'label':'新范围'}},headers={'Idempotency-Key':'context'}).status_code==200
     else:ParseService(db,settings).request(ids[0],{'force':True},'reparse','tester')
@@ -178,7 +201,7 @@ def test_late_completion_after_model_does_not_replace_new_generation(tender):
     class Late(RecordingAdapter):
         def invoke(self,*args):
             raw=super().invoke(*args)
-            if len(self.calls)==1:accept(tender,'newer')
+            if len(self.calls)==1:force_new_generation(tender,'newer')
             return raw
     adapter=Late();run(tender,RequirementService(db,settings,factory(adapter)))
     with db.engine.connect() as conn:
@@ -417,7 +440,7 @@ def test_atomic_publish_rejects_newer_request_after_reconciliation(tender):
     class LateReconcile(CrossChapterAdapter):
         def invoke(self,operation,prompt,payload,images):
             raw=super().invoke(operation,prompt,payload,images)
-            if payload.get('phase')=='reconcile':accept(tender,'new-after-model')
+            if payload.get('phase')=='reconcile':force_new_generation(tender,'new-after-model')
             return raw
     service=RequirementService(db,settings,factory(LateReconcile(ids[0])))
     accepted=service.request(pid,ExtractionRequest(file_ids=ids,expected_input_revision=1),'old','tester')

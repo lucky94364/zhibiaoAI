@@ -51,3 +51,45 @@ class FragmentReferences:
             if isinstance(value,list):return [walk(v) for v in value]
             return deepcopy(value)
         return walk(data)
+
+
+class CompactRequirementReferences(FragmentReferences):
+    """WF01-only compact wire keys, mapped back to immutable full references.
+
+    No source text is normalized or deduplicated. Every block/fragment remains
+    present; source coordinates and formal IDs stay server-owned in the frozen
+    snapshot instead of being echoed thousands of times by the model. Unknown
+    keys fail closed, and public coverage/quotes use the original IDs/bytes.
+    """
+    version='wf01.compact.v2'
+
+    def __init__(self,context):
+        super().__init__(context)
+        self.blocks=context.blocks
+        self.block_keys={f'B{i+1}':bid for i,bid in enumerate(self.blocks)}
+        self.reverse={bid:key for key,bid in self.block_keys.items()}
+        self.mapping={f'F{i+1}':fragment for i,fragment in enumerate(self.mapping.values())}
+
+    def payload(self):
+        return {'reference_protocol':self.version,
+            'blocks':[{'block_key':key,'text':self.blocks[bid]['text'],'method':self.blocks[bid]['method'],
+                       'page_index':self.blocks[bid].get('page_index'),'native_anchor':self.blocks[bid].get('native_anchor'),
+                       'section':self.blocks[bid].get('section'),'quality':self.blocks[bid].get('quality')}
+                      for key,bid in self.block_keys.items()],
+            'source_fragments':[{'fragment_key':key,'block_key':self.reverse[f['block_id']],'text':f['text']} for key,f in self.mapping.items()]}
+
+    def schema(self,name):
+        schema=super().schema(name)
+        for key in ('processed_block_ids','unresolved_block_ids'):
+            schema['$defs'][name]['properties'][key]['items']={'type':'string','enum':list(self.block_keys)}
+        return schema
+
+    def decode(self,data):
+        self.context.assert_current()
+        value=deepcopy(data)
+        for field in ('processed_block_ids','unresolved_block_ids'):
+            if any(key not in self.block_keys for key in value[field]):invalid('原文块短键不属于当前不可变批次')
+            value[field]=[self.block_keys[key] for key in value[field]]
+        # The parent decoder resolves only exact immutable fragment slices and
+        # rechecks global version pins; public validators run after translation.
+        return super().decode(value)

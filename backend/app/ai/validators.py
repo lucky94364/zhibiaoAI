@@ -184,6 +184,11 @@ def check(data, context, requirement, selected_materials, rule_checks, coverage)
                 m=materials_by_id[e['material_id']]
                 f=next(f for f in m['facts'] if f['fact_id']==e['fact_id'])
                 if f['field_key'] not in allowed:invalid('条件证据字段不在当前允许范围')
+        # A model may interpret text, but cannot invent an unconfigured bidder,
+        # leader or date basis and turn that unknown into either pass or fail.
+        business=getattr(context,'business_context',None)
+        if business is not None and condition['operator']=='eq_context' and (not isinstance(condition['expected'],str) or not business.get(condition['expected'])) and result['state'] in ('pass','fail'):
+            invalid('未配置的上下文不能给明确核验结论')
         if condition['operator']=='unknown' and result['state'] in ('pass','fail'):invalid('未知操作符不能给明确结论')
         if rule_checks.get(result['condition_key']) == 'fail' and result['state'] == 'pass':
             invalid('模型推翻明确规则失败')

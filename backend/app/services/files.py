@@ -18,7 +18,7 @@ def safe_path(value, filename=False):
 
 def file_view(row):
     fields = ('project_id', 'logical_file_id', 'version_no', 'replaces_file_id', 'source_kind', 'original_name', 'relative_path', 'sha256', 'active_state', 'parse_state')
-    return {**{key: row[key] for key in fields}, 'file_id': row['id'], 'page_count': row.get('page_count'), 'error': row['error_json']}
+    return {**{key: row[key] for key in fields}, 'file_id': row['id'], 'page_count': row.get('page_count'), 'error': row['error_json'], 'current_parse_job_id': row.get('current_parse_job_id'), 'latest_material_job_id': row.get('latest_material_job_id'), 'supplement_operation_id': row.get('supplement_operation_id')}
 
 
 class FileService:

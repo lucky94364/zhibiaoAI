@@ -16,6 +16,8 @@ from app.services.common import DomainError, new_id
 from app.api.materials import router as material_router
 from app.api.verifications import router as verification_router
 from app.api.supplements import router as supplement_router
+from app.api.activity import router as activity_router
+from app.api.tender_intakes import router as tender_intake_router
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import create_engine, text
@@ -92,11 +94,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(material_router(database, settings), prefix=settings.api_prefix)
     app.include_router(verification_router(database, settings), prefix=settings.api_prefix)
     app.include_router(supplement_router(database, settings), prefix=settings.api_prefix)
+    app.include_router(activity_router(database, settings), prefix=settings.api_prefix)
+    app.include_router(tender_intake_router(database, settings), prefix=settings.api_prefix)
 
     @app.middleware("http")
     async def request_id(request: Request, call_next):
         request.state.request_id = new_id('request')
-        if request.method == 'POST' and request.url.path.endswith('/files'):
+        if request.method == 'POST' and (request.url.path.endswith('/files') or request.url.path.endswith('/tender-intakes')):
             # Bound multipart envelope as well as the streamed file itself.
             ceiling = settings.max_upload_mb * 1024 * 1024 + 65536
             length = request.headers.get('content-length')

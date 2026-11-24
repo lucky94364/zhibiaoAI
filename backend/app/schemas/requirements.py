@@ -33,6 +33,7 @@ class RequirementList(StrictModel):
 
 
 class ExtractionRequest(StrictModel):
+    strategy: Literal["legacy", "semantic_v2"] = "legacy"
     file_ids: list[str] = Field(min_length=1)
     expected_input_revision: int = Field(ge=1)
     scope: Scope | None = None

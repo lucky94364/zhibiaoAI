@@ -13,6 +13,9 @@ class FileRecord(StrictModel):
     sha256: str
     active_state: Literal['pending', 'active', 'superseded', 'disabled']
     parse_state: Literal['pending', 'processing', 'succeeded', 'partial', 'failed']
+    current_parse_job_id: str | None = None
+    latest_material_job_id: str | None = None
+    supplement_operation_id: str | None = None
     page_count: int | None
     error: dict | None
 

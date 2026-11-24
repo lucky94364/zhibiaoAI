@@ -37,7 +37,7 @@ def schema_validate(name, data, document=None):
     errors=list(Draft202012Validator(document or {**SCHEMA, '$ref': f'#/$defs/{name}'}).iter_errors(data))
     if errors:
         raise DomainError('AI_OUTPUT_INVALID',f'{name} 类型或枚举无效',422,
-            {'schema':name,'violations':[{'path':list(e.absolute_path),'validator':e.validator} for e in errors[:12]]})
+            {'schema':name,'violations':[{'path':list(e.absolute_path),'validator':e.validator,**({'allowed_values':e.validator_value} if e.validator=='enum' and len(e.validator_value)<=20 else {})} for e in errors[:12]]})
     return deepcopy(data)
 
 

@@ -2,6 +2,8 @@
 from collections import defaultdict
 from copy import deepcopy
 from pathlib import Path
+import json
+from time import perf_counter
 from sqlalchemy import select, insert, update
 from app.models import projects, requirements, files, jobs, review_records
 from app.services.common import DomainError, digest, new_id, now
@@ -16,6 +18,17 @@ from app.tasks.store import JobStore
 
 FIELDS = ('title','category','requirement_domain','handling_type','proof_forms','subject_role','expected_material_types','conditions','logic','source_refs','phase','ambiguities')
 JSON_FIELDS = {'proof_forms','expected_material_types','conditions','logic','source_refs','ambiguities'}
+
+
+def _provider_ids(calls):
+    """Collect nested split calls without dropping rejected-attempt diagnostics."""
+    for call in calls:
+        if call.get('provider_run_id'):yield call['provider_run_id']
+        for attempt in call.get('diagnostics',[]):
+            if attempt.get('provider_run_id'):yield attempt['provider_run_id']
+        yield from _provider_ids(call.get('subcalls',[]))
+        for attempt in call.get('split_failure',{}).get('attempts',[]):
+            if attempt.get('provider_run_id'):yield attempt['provider_run_id']
 
 
 def candidate_view(row):
@@ -35,10 +48,17 @@ class RequirementService:
         self.db, self.settings, self.workflow_factory = database, settings, workflow_factory
         self.store = JobStore(database)
 
-    def config_hash(self):
+    def config_hash(self, strategy="legacy"):
         config = self.settings.model_dump(mode='json', include={'ai_provider','model_base_url','model_name','model_protocol','wf01_model_id','model_json_mode','model_max_tokens','model_enable_thinking','model_reasoning_effort','ai_format_retries','wf01_reference_protocol','wf01_reconcile_protocol','requirement_batch_blocks','requirement_batch_chars','requirement_merge_blocks','requirement_merge_chars','requirement_merge_candidates'})
         prompt = Path(__file__).parents[1]/'ai/prompts/wf01.txt'
-        return digest({'config':config,'prompt':prompt.read_text(),'schema':SCHEMA,'pipeline':'s06.1'})
+        # Freeze the exact legacy fingerprint, including its historical contract.
+        # Old failed tasks/checkpoints remain retryable under their own strategy.
+        if strategy == 'legacy':
+            legacy=json.loads((Path(__file__).parents[3]/'docs/current/contracts/domain.s10_legacy.schema.json').read_text())
+            return digest({'config':config,'prompt':prompt.read_text(),'schema':legacy,'pipeline':'s06.1'})
+        config.update(self.settings.model_dump(mode='json',include={k for k in type(self.settings).model_fields if k.startswith('requirement_semantic_')}))
+        from app.services.requirement_planner import VERSION
+        return digest({'config':config,'prompt':prompt.read_text(),'schema':SCHEMA,'pipeline':VERSION,'context_policy':'draft_optional_v1'})
 
     def request(self, project_id, body, key, actor):
         payload = {'request':body.model_dump(mode='json',exclude_unset=True),'actor':actor}
@@ -60,7 +80,20 @@ class RequirementService:
                     parsed = connection.execute(select(jobs).where(jobs.c.id==file['current_parse_job_id'])).mappings().one()
                     if file['parse_state'] != 'succeeded':
                         snapshot['parse_issues'].append({'file_id':fid,'parse_state':file['parse_state'],'issues':parsed['output_json'].get('issues',[])})
-                snapshot['batches'] = batches(context.blocks,self.settings.requirement_batch_blocks,self.settings.requirement_batch_chars)
+                if body.strategy == 'semantic_v2':
+                    from app.services.requirement_planner import plan
+                    snapshot['plan'] = plan(context.blocks,self.settings)
+                    snapshot['batches'] = snapshot['plan']['batches']
+                else:
+                    snapshot['batches'] = batches(context.blocks,self.settings.requirement_batch_blocks,self.settings.requirement_batch_chars)
+                # New keys cannot accidentally retire a live equivalent intent.
+                # The existing job/its original idempotent acceptance is returned.
+                running=connection.execute(select(jobs).where(jobs.c.project_id==project_id,jobs.c.kind=='extract_requirements',jobs.c.state.in_(['queued','running']))).mappings().all()
+                for prior in running:
+                    if prior['input_json'].get('config_hash')==self.config_hash(body.strategy) and self._extraction_dependencies(prior['input_json']['snapshot'])==self._extraction_dependencies(snapshot):
+                        return {'job_id':prior['id'],'state':prior['state'],'snapshot_id':prior['snapshot_id']}
+                if running:
+                    raise DomainError('INPUT_NOT_READY','本项目已有要求提取在进行；请先查看该任务，未使其过期',409,{'job_id':running[0]['id']})
                 reuse=None
                 # Explicit dependency compatibility, never a forged snapshot/hash:
                 # only current published output, identical source/context/scope,
@@ -68,11 +101,11 @@ class RequirementService:
                 # solely because that prior publication created the current list.
                 if self.settings.requirement_reuse_compatible and project['current_requirement_job_id']:
                     prior=connection.execute(select(jobs).where(jobs.c.id==project['current_requirement_job_id'],jobs.c.project_id==project_id)).mappings().one()
-                    if prior['input_json'].get('config_hash')==self.config_hash() and self._extraction_dependencies(prior['input_json']['snapshot'])==self._extraction_dependencies(snapshot):
+                    if prior['input_json'].get('config_hash')==self.config_hash(body.strategy) and self._extraction_dependencies(prior['input_json']['snapshot'])==self._extraction_dependencies(snapshot):
                         reuse={'strategy':'retain_valid_conditions_v1','job_id':prior['id'],'snapshot_hash':prior['input_json']['snapshot_hash'],
                             'dependency_hash':self._extraction_dependencies(snapshot)}
                 accepted = self.store._enqueue(connection,project_id,'extract_requirements',
-                    {'snapshot':snapshot,'snapshot_hash':digest(snapshot),'config_hash':self.config_hash(),
+                    {'snapshot':snapshot,'snapshot_hash':digest(snapshot),'config_hash':self.config_hash(body.strategy),
                      'reused_extraction_parent':reuse,
                      'publication_key':new_id('EXT'),'actor':actor},'requirement-extraction:'+key)
                 connection.execute(update(projects).where(projects.c.id==project_id).values(latest_requirement_job_id=accepted['job_id']))
@@ -160,7 +193,7 @@ class RequirementService:
 
     def handle(self, job, progress):
         payload = job['input_json']; snapshot = payload['snapshot']
-        if digest(snapshot) != payload['snapshot_hash'] or self.config_hash()!=payload['config_hash']:
+        if digest(snapshot) != payload['snapshot_hash'] or self.config_hash('semantic_v2' if snapshot.get('plan') else 'legacy')!=payload['config_hash']:
             raise DomainError('VERSION_CONFLICT','提取快照或模型/提示词配置已变化；请新建任务')
         with self.db.transaction() as conn:
             self._lease(conn,job)
@@ -180,9 +213,21 @@ class RequirementService:
             'reused_extraction_parent':deepcopy(payload.get('reused_extraction_parent'))}
         candidates, questions, processed, unresolved, calls = [], [], [], [], []
         ai_context = deepcopy(snapshot['context'])
-        from app.schemas.core import Context
-        ai_context['deadline_date'] = Context.model_validate(snapshot['context']).deadline_date.isoformat()
-        for index, ids in enumerate(snapshot['batches']):
+        from app.schemas.core import DraftContext
+        configured=DraftContext.model_validate(snapshot['context'])
+        ai_context['deadline_date'] = configured.deadline_date.isoformat() if configured.deadline_date else None
+        if snapshot.get('plan'):
+            ai_context['extraction_policy']='semantic_v2_optional_context'
+        if snapshot.get('plan'):
+            from app.services.requirement_execution import extract_batches
+            staged['batch_checkpoints']={}
+            extracted=extract_batches(self,job,context,ai_context,snapshot,staged,progress)
+            # Network concurrency ends here. Publication and all subsequent writes
+            # stay owned by this one worker/lease and existing atomic transaction.
+            for checkpoint in extracted:
+                output=checkpoint['payload'];candidates.extend(output['candidates']);questions.extend(output['questions']);calls.append(checkpoint['call'])
+                processed.extend(output['processed_block_ids']);unresolved.extend(output['unresolved_block_ids'])
+        for index, ids in enumerate([] if snapshot.get('plan') else snapshot['batches']):
             batch = context.batch(ids)
             progress({'stage':'extracting','completed':index,'planned':len(snapshot['batches'])})
             if index < len(checkpoints) and checkpoints[index]['block_ids']==ids and not (payload.get('reused_extraction_parent') and checkpoints[index]['payload']['unresolved_block_ids']):
@@ -205,7 +250,7 @@ class RequirementService:
         candidates = exact_duplicates(candidates)
         cohorts = defaultdict(list)
         for candidate in candidates: cohorts[cohort_key(candidate)].append(candidate)
-        reconciled = []
+        reconciled = []; merge_started=perf_counter();merge_failures=[]
         for cohort in cohorts.values():
             if len(cohort)==1:
                 reconciled.extend(cohort); continue
@@ -218,12 +263,28 @@ class RequirementService:
                 for item in cohort: item['ambiguities'].append(note)
                 reconciled.extend(cohort); continue
             progress({'stage':'reconciling','candidate_count':len(cohort)})
-            result = self.workflow_factory(self.settings,context.batch(ids)).reconcile_requirements(cohort,ai_context,snapshot['scope'])
-            validate_reconciliation(cohort,result.payload['candidates'])
+            try:
+                result = self.workflow_factory(self.settings,context.batch(ids)).reconcile_requirements(cohort,ai_context,snapshot['scope'])
+                validate_reconciliation(cohort,result.payload['candidates'])
+            except DomainError as error:
+                if not snapshot.get('plan') or error.code not in ('AI_OUTPUT_INVALID','AI_UPSTREAM_FAILED','AI_TIMEOUT'):
+                    raise
+                # A rejected merge is not permission to rewrite validated source
+                # conditions. Retain every original candidate/tree/reference and
+                # an explicit unresolved relationship, rather than losing reads.
+                note='跨章节模型合并未通过，保留原候选全部条件/逻辑/来源，关系待人工核对'
+                questions.append(note);merge_failures.append({'code':error.code,'details':error.details,'candidate_count':len(cohort)})
+                for item in cohort:item['ambiguities'].append(note)
+                reconciled.extend(cohort);continue
             if result.payload['unresolved_block_ids']:
                 questions.append('跨章节合并仍有未解决来源，请人工复核')
             questions.extend(result.payload['questions']); reconciled.extend(result.payload['candidates'])
             calls.append({name:getattr(result,name) for name in ('provider','is_simulated','model_id','model_version','provider_run_id','prompt_version','prompt_hash','schema_hash','diagnostics','reference_protocol','reference_manifest_hash')})
+        if snapshot.get('plan'):
+            staged['performance']['reconciliation_seconds']=round(perf_counter()-merge_started,3)
+            staged['performance']['merge_failures']=merge_failures
+            staged['performance']['merge_calls']=max(0,len(calls)-len(snapshot['batches']))
+            self._checkpoint(job,staged)
         selected, excluded = [], []
         domains = snapshot['scope'].get('requirement_domains',[])
         for candidate in reconciled:
@@ -237,6 +298,7 @@ class RequirementService:
         output = {**staged,'candidates':selected,'out_of_scope_candidates':excluded,'questions':list(dict.fromkeys(questions)),
             'coverage':coverage,'calls':calls,'provider':self.settings.ai_provider,'is_simulated':self.settings.ai_provider=='mock',
             'scope':snapshot['scope'],'extraction_job_id':job['id']}
+        progress({'stage':'publishing','completed':len(snapshot['batches']),'planned':len(snapshot['batches'])})
         with self.db.transaction() as conn:
             self._lease(conn,job)
             if not context.blocks or (unresolved and not selected):
@@ -261,7 +323,7 @@ class RequirementService:
                     input_revision=project['input_revision']+1,current_verification_job_id=None,
                     state=project['state'] if project['state'] in ('archived','abandoned') else 'reviewing',updated_at=now()))
                 connection.execute(update(jobs).where(jobs.c.id==job['id']).values(output_json=output,
-                    provider_run_ids_json=list(dict.fromkeys(c['provider_run_id'] for c in calls if c['provider_run_id']))))
+                    provider_run_ids_json=list(dict.fromkeys(_provider_ids(calls)))))
                 return output
             return perform_once(conn,job['project_id'],'publish-requirements',payload['publication_key'],{'snapshot_hash':payload['snapshot_hash']},publish)
 

@@ -1,0 +1,878 @@
+{
+  "stage": "S10",
+  "status": "integrated",
+  "date": "2026-11-24",
+  "scope": "真实API浏览器工作台限定验收；非业务准确率或完整项目闭环",
+  "project_id": "PRJ-e5a9099d-3564-402e-9bfc-42a3fdf345e3",
+  "input_revision": 8,
+  "source_database": "var/acceptance/s09-real-20261123-230102/app.db (synthetic acceptance copy)",
+  "acceptance_directory": "var/acceptance/s10-live",
+  "gold_or_reference_bid_input": false,
+  "business_accuracy_verified": false,
+  "real_partial_reuse_verified": false,
+  "runs": [
+    {
+      "job_id": "JOB-7cc0afd6-6ea4-4c78-ad2f-0f0c6037008b",
+      "kind": "extract_requirements",
+      "state": "succeeded",
+      "coverage": {
+        "input_block_ids": [
+          "BLK-fe314bfb-6114-4e6a-a7c1-d94a0eb33a5f",
+          "BLK-45b64727-daf9-459f-8b32-27dae52bbbdb",
+          "BLK-fdf95892-d494-4b1a-a556-ab498eb5d789",
+          "BLK-6ceae81b-2e1e-45d7-b4f1-659591d6fcfa",
+          "BLK-9c577573-63f8-46b1-b3b8-f9e31903dd86",
+          "BLK-25ad785d-23cf-459b-9a88-c97ebd9f3ac0",
+          "BLK-431cab0b-19b2-45a0-bb10-973dc747bbeb",
+          "BLK-b7d04670-0567-4a27-9767-59b8074805de",
+          "BLK-39be3188-82ff-4569-813e-c46beea66965",
+          "BLK-627f49ea-82da-4054-a93e-1c231718804f",
+          "BLK-6e3c7d9d-dd2d-4333-bc21-db35327c4153",
+          "BLK-cff572c9-b3e1-4f94-bb65-67b6afb8bcfc",
+          "BLK-a74edf67-e338-4a16-9958-fd1a46d05d80",
+          "BLK-40baadbc-a775-49c5-b45f-ea629cc61173",
+          "BLK-4bafd1cc-e450-4b1d-adad-836a6f66635d",
+          "BLK-6d5b7fe0-c9fd-4581-96ab-d645e35c3717",
+          "BLK-08be1cc4-8e89-496e-9731-0f7f1aa40f16",
+          "BLK-f75a0c4f-fe41-43b6-8c18-0543314902d2",
+          "BLK-125226da-84be-4a41-92fd-47e55a56d55e"
+        ],
+        "processed_block_ids": [
+          "BLK-fe314bfb-6114-4e6a-a7c1-d94a0eb33a5f",
+          "BLK-45b64727-daf9-459f-8b32-27dae52bbbdb",
+          "BLK-fdf95892-d494-4b1a-a556-ab498eb5d789",
+          "BLK-6ceae81b-2e1e-45d7-b4f1-659591d6fcfa",
+          "BLK-9c577573-63f8-46b1-b3b8-f9e31903dd86",
+          "BLK-25ad785d-23cf-459b-9a88-c97ebd9f3ac0",
+          "BLK-431cab0b-19b2-45a0-bb10-973dc747bbeb",
+          "BLK-b7d04670-0567-4a27-9767-59b8074805de",
+          "BLK-627f49ea-82da-4054-a93e-1c231718804f",
+          "BLK-6e3c7d9d-dd2d-4333-bc21-db35327c4153",
+          "BLK-cff572c9-b3e1-4f94-bb65-67b6afb8bcfc",
+          "BLK-a74edf67-e338-4a16-9958-fd1a46d05d80",
+          "BLK-40baadbc-a775-49c5-b45f-ea629cc61173",
+          "BLK-4bafd1cc-e450-4b1d-adad-836a6f66635d",
+          "BLK-6d5b7fe0-c9fd-4581-96ab-d645e35c3717",
+          "BLK-f75a0c4f-fe41-43b6-8c18-0543314902d2",
+          "BLK-125226da-84be-4a41-92fd-47e55a56d55e"
+        ],
+        "unresolved_block_ids": [
+          "BLK-39be3188-82ff-4569-813e-c46beea66965",
+          "BLK-08be1cc4-8e89-496e-9731-0f7f1aa40f16"
+        ],
+        "parse_issues": [],
+        "page_manifest": [
+          {
+            "file_id": "DOC-1ad6938e-16d2-4c2f-9052-5e60ac168e1e",
+            "parse_job_id": "JOB-3e9f2573-700a-4918-9b42-5f38af99b432",
+            "page_index": 1,
+            "asset_id": "IMG-5dff14cb-7bcf-448a-a276-fbbe2c28d7d7",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": []
+          }
+        ],
+        "complete": false
+      },
+      "candidate_count": null,
+      "calls": [
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-9fbb4d011d42cb30",
+          "prompt_version": "s05.1",
+          "prompt_hash": "8e7b561518ada7ebdcc623392f8d8eff3fa1de8a718ec1e80e63e3e08185a0b9",
+          "schema_hash": "dc1e113471c6106ef5769e117fbf05ab3b70448f331af6140abae9b9957d34ef",
+          "reference_protocol": "wf01.fragments.v1"
+        },
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-842f0b0f829bf9ff",
+          "prompt_version": "s05.1",
+          "prompt_hash": "8e7b561518ada7ebdcc623392f8d8eff3fa1de8a718ec1e80e63e3e08185a0b9",
+          "schema_hash": "dc1e113471c6106ef5769e117fbf05ab3b70448f331af6140abae9b9957d34ef",
+          "reference_protocol": "wf01.fragments.v1"
+        },
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-be30c837307122f2",
+          "prompt_version": "s05.1",
+          "prompt_hash": "8e7b561518ada7ebdcc623392f8d8eff3fa1de8a718ec1e80e63e3e08185a0b9",
+          "schema_hash": "dc1e113471c6106ef5769e117fbf05ab3b70448f331af6140abae9b9957d34ef",
+          "reference_protocol": "wf01.fragments.v1"
+        }
+      ]
+    },
+    {
+      "job_id": "JOB-80091bc8-b0c9-4598-a91a-32b76d8e853e",
+      "kind": "verify",
+      "state": "succeeded",
+      "coverage": {
+        "requirement_extraction": {
+          "coverage": {
+            "input_block_ids": [
+              "BLK-fe314bfb-6114-4e6a-a7c1-d94a0eb33a5f",
+              "BLK-45b64727-daf9-459f-8b32-27dae52bbbdb",
+              "BLK-fdf95892-d494-4b1a-a556-ab498eb5d789",
+              "BLK-6ceae81b-2e1e-45d7-b4f1-659591d6fcfa",
+              "BLK-9c577573-63f8-46b1-b3b8-f9e31903dd86",
+              "BLK-25ad785d-23cf-459b-9a88-c97ebd9f3ac0",
+              "BLK-431cab0b-19b2-45a0-bb10-973dc747bbeb",
+              "BLK-b7d04670-0567-4a27-9767-59b8074805de",
+              "BLK-39be3188-82ff-4569-813e-c46beea66965",
+              "BLK-627f49ea-82da-4054-a93e-1c231718804f",
+              "BLK-6e3c7d9d-dd2d-4333-bc21-db35327c4153",
+              "BLK-cff572c9-b3e1-4f94-bb65-67b6afb8bcfc",
+              "BLK-a74edf67-e338-4a16-9958-fd1a46d05d80",
+              "BLK-40baadbc-a775-49c5-b45f-ea629cc61173",
+              "BLK-4bafd1cc-e450-4b1d-adad-836a6f66635d",
+              "BLK-6d5b7fe0-c9fd-4581-96ab-d645e35c3717",
+              "BLK-08be1cc4-8e89-496e-9731-0f7f1aa40f16",
+              "BLK-f75a0c4f-fe41-43b6-8c18-0543314902d2",
+              "BLK-125226da-84be-4a41-92fd-47e55a56d55e"
+            ],
+            "processed_block_ids": [
+              "BLK-fe314bfb-6114-4e6a-a7c1-d94a0eb33a5f",
+              "BLK-45b64727-daf9-459f-8b32-27dae52bbbdb",
+              "BLK-fdf95892-d494-4b1a-a556-ab498eb5d789",
+              "BLK-6ceae81b-2e1e-45d7-b4f1-659591d6fcfa",
+              "BLK-9c577573-63f8-46b1-b3b8-f9e31903dd86",
+              "BLK-25ad785d-23cf-459b-9a88-c97ebd9f3ac0",
+              "BLK-431cab0b-19b2-45a0-bb10-973dc747bbeb",
+              "BLK-b7d04670-0567-4a27-9767-59b8074805de",
+              "BLK-627f49ea-82da-4054-a93e-1c231718804f",
+              "BLK-6e3c7d9d-dd2d-4333-bc21-db35327c4153",
+              "BLK-cff572c9-b3e1-4f94-bb65-67b6afb8bcfc",
+              "BLK-a74edf67-e338-4a16-9958-fd1a46d05d80",
+              "BLK-40baadbc-a775-49c5-b45f-ea629cc61173",
+              "BLK-4bafd1cc-e450-4b1d-adad-836a6f66635d",
+              "BLK-6d5b7fe0-c9fd-4581-96ab-d645e35c3717",
+              "BLK-f75a0c4f-fe41-43b6-8c18-0543314902d2",
+              "BLK-125226da-84be-4a41-92fd-47e55a56d55e"
+            ],
+            "unresolved_block_ids": [
+              "BLK-39be3188-82ff-4569-813e-c46beea66965",
+              "BLK-08be1cc4-8e89-496e-9731-0f7f1aa40f16"
+            ],
+            "parse_issues": [],
+            "page_manifest": [
+              {
+                "file_id": "DOC-1ad6938e-16d2-4c2f-9052-5e60ac168e1e",
+                "parse_job_id": "JOB-3e9f2573-700a-4918-9b42-5f38af99b432",
+                "page_index": 1,
+                "asset_id": "IMG-5dff14cb-7bcf-448a-a276-fbbe2c28d7d7",
+                "image_state": "ready",
+                "ocr_state": "succeeded",
+                "issues": []
+              }
+            ],
+            "complete": false
+          },
+          "questions": [
+            "Q04 类似合同未明确要求提供合同关键页或验收/发票等金额证明材料，是否仅凭合同正文认定金额？",
+            "Q01 营业执照“明确记载为长期有效的可按长期处理”中，如何证明“明确记载为长期有效”未限定载体形式，是否需要补充登记机关证明？",
+            "Q02证书“有效期须覆盖投标截止日期”中，投标截止时点未知（仅给出deadline_date=2026-11-30），开标时点是否另有规定？",
+            "Q04类似合同条款在块文本中以“合”截断，是否还有后续要求（如合同数量、金额、服务内容）未在给定来源中出现？",
+            "Q04要求“签订日期须为2024年1月1日及以后”，是否设合同有效期或业绩数量上限？未明示。",
+            "第1页BLK-39be3188“有效的，可按长期处理”缺少上下文主体，无法确定其指向的证书或资料，是否需要与其它页交叉引用？",
+            "BLK-08be1cc4-8e89-496e-9731-0f7f1aa40f16 仅含片段“同 金额 不 低 于 人 民 币 100 万 元 。”，其主语、指标口径（如合同金额/注册资本/业绩金额）、适用主体及前置条件在本批中缺失，无法形成完整供应商/商务条件，需补充完整条款或上下文。",
+            "BLK-08be1cc4-8e89-496e-9731-0f7f1aa40f16 片段以“同”字起始，疑为跨页/跨窗口截断；本批未提供该条款的标题、章节或附件引用，存在引用缺失与语义不完整疑问，需核对原文完整段落。",
+            "部分招标原文未解决，清单不代表完整提取"
+          ],
+          "scope": {
+            "label": "原初四项模拟要求S08限定验收"
+          },
+          "snapshot_hash": "f9bdb31ee4578f7177f18d0b0807e3974996080be9832b697d61f64a72d27d05",
+          "is_simulated": false
+        },
+        "page_manifest": [
+          {
+            "file_id": "DOC-051073e4-fad9-49b1-b47b-45596686e95c",
+            "parse_job_id": "JOB-51ad5e7c-dfed-4497-a0db-6a241957c5f1",
+            "page_index": 1,
+            "asset_id": "IMG-9f2f8e71-71c7-4907-9a94-4f19624257a2",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": []
+          },
+          {
+            "file_id": "DOC-45dcd909-9a29-478f-8211-510a841279f9",
+            "parse_job_id": "JOB-89a76f4f-e6f0-47c8-8935-4e8d480f6f96",
+            "page_index": 1,
+            "asset_id": "IMG-7c740ff6-35d6-4526-b9a3-eb318b272596",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": []
+          },
+          {
+            "file_id": "DOC-6fe5ff02-65b0-428c-8c69-b1276111413f",
+            "parse_job_id": "JOB-9b93ee34-c66d-4ba6-8b9e-fdccd9074498",
+            "page_index": 1,
+            "asset_id": "IMG-440431fd-b0c8-45aa-9814-c18f76ff0d72",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": []
+          },
+          {
+            "file_id": "DOC-bfcde268-6a6e-4756-a2f4-ab871f1367d7",
+            "parse_job_id": "JOB-cf7e8a2a-1288-4582-9c3a-0250bbce86bf",
+            "page_index": 1,
+            "asset_id": "IMG-937a2809-f127-4ec0-9597-b0345c631d28",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": []
+          }
+        ],
+        "scope_count": 4,
+        "result_count": 4,
+        "action_count": 0,
+        "reused_count": 0,
+        "recheck_requirement_ids": [
+          "REQ-38ec053c-d63a-44ce-9617-bdc99d6b3cf5",
+          "REQ-913bd6b2-e2ec-4f9d-bb94-f1aaacd6eeda",
+          "REQ-d519e233-a59e-4bce-a169-7ef90c80491d",
+          "REQ-87594023-f3e4-4dbb-b58e-eaa1a2fa3300"
+        ]
+      },
+      "candidate_count": null,
+      "calls": [
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-b2ea1eec6a0e821c",
+          "prompt_version": "s05.1",
+          "prompt_hash": "5512f9ee71a4ea4d03a581d089a4dfb49cefaa2a5c522c3f9e29f3974dcc2db6",
+          "schema_hash": "dc1e113471c6106ef5769e117fbf05ab3b70448f331af6140abae9b9957d34ef",
+          "reference_protocol": "quote"
+        },
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-8d4b3ca7e10498c1",
+          "prompt_version": "s05.1",
+          "prompt_hash": "5512f9ee71a4ea4d03a581d089a4dfb49cefaa2a5c522c3f9e29f3974dcc2db6",
+          "schema_hash": "dc1e113471c6106ef5769e117fbf05ab3b70448f331af6140abae9b9957d34ef",
+          "reference_protocol": "quote"
+        },
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-98b479172e2efded",
+          "prompt_version": "s05.1",
+          "prompt_hash": "5512f9ee71a4ea4d03a581d089a4dfb49cefaa2a5c522c3f9e29f3974dcc2db6",
+          "schema_hash": "dc1e113471c6106ef5769e117fbf05ab3b70448f331af6140abae9b9957d34ef",
+          "reference_protocol": "quote"
+        },
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-89b31cf8699ffa59",
+          "prompt_version": "s05.1",
+          "prompt_hash": "5512f9ee71a4ea4d03a581d089a4dfb49cefaa2a5c522c3f9e29f3974dcc2db6",
+          "schema_hash": "dc1e113471c6106ef5769e117fbf05ab3b70448f331af6140abae9b9957d34ef",
+          "reference_protocol": "quote"
+        }
+      ]
+    },
+    {
+      "job_id": "JOB-c8bc14b0-5cb6-4d87-9d5e-191d33f088a6",
+      "kind": "extract_materials",
+      "state": "succeeded",
+      "coverage": {
+        "page_manifest": [
+          {
+            "file_id": "DOC-3972dfbe-7ed8-49ac-b47b-c3b3df076b53",
+            "parse_job_id": "JOB-e24c41a3-46f7-40c8-8749-0d56a8ff95fe",
+            "page_index": 1,
+            "asset_id": "IMG-eef6c3c5-9651-45c1-b91f-2080533df34e",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": []
+          }
+        ],
+        "delivered_assets": [
+          [
+            "IMG-eef6c3c5-9651-45c1-b91f-2080533df34e",
+            "c49cba93225d7a175a14637237eda36116075acac03f47e8b12e6bb59c38fbf7"
+          ]
+        ],
+        "processed_asset_ids": [
+          "IMG-eef6c3c5-9651-45c1-b91f-2080533df34e"
+        ],
+        "unresolved_asset_ids": [],
+        "unclassified_block_ids": [],
+        "complete": true,
+        "pages": [
+          {
+            "file_id": "DOC-3972dfbe-7ed8-49ac-b47b-c3b3df076b53",
+            "parse_job_id": "JOB-e24c41a3-46f7-40c8-8749-0d56a8ff95fe",
+            "page_index": 1,
+            "asset_id": "IMG-eef6c3c5-9651-45c1-b91f-2080533df34e",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": [],
+            "model_state": "processed"
+          }
+        ]
+      },
+      "candidate_count": 1,
+      "calls": [
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-9e058ce32fb7fded",
+          "prompt_version": "s05.1",
+          "prompt_hash": "addd7e9bdef6448b3df649a875aeda69fced053e728f35f17e36250d6369c61c",
+          "schema_hash": "dc1e113471c6106ef5769e117fbf05ab3b70448f331af6140abae9b9957d34ef",
+          "reference_protocol": "wf01.fragments.v1"
+        }
+      ]
+    },
+    {
+      "job_id": "JOB-5c6f07e4-d079-43eb-9782-d71637c9c228",
+      "kind": "verify",
+      "state": "succeeded",
+      "coverage": {
+        "requirement_extraction": {
+          "coverage": {
+            "input_block_ids": [
+              "BLK-fe314bfb-6114-4e6a-a7c1-d94a0eb33a5f",
+              "BLK-45b64727-daf9-459f-8b32-27dae52bbbdb",
+              "BLK-fdf95892-d494-4b1a-a556-ab498eb5d789",
+              "BLK-6ceae81b-2e1e-45d7-b4f1-659591d6fcfa",
+              "BLK-9c577573-63f8-46b1-b3b8-f9e31903dd86",
+              "BLK-25ad785d-23cf-459b-9a88-c97ebd9f3ac0",
+              "BLK-431cab0b-19b2-45a0-bb10-973dc747bbeb",
+              "BLK-b7d04670-0567-4a27-9767-59b8074805de",
+              "BLK-39be3188-82ff-4569-813e-c46beea66965",
+              "BLK-627f49ea-82da-4054-a93e-1c231718804f",
+              "BLK-6e3c7d9d-dd2d-4333-bc21-db35327c4153",
+              "BLK-cff572c9-b3e1-4f94-bb65-67b6afb8bcfc",
+              "BLK-a74edf67-e338-4a16-9958-fd1a46d05d80",
+              "BLK-40baadbc-a775-49c5-b45f-ea629cc61173",
+              "BLK-4bafd1cc-e450-4b1d-adad-836a6f66635d",
+              "BLK-6d5b7fe0-c9fd-4581-96ab-d645e35c3717",
+              "BLK-08be1cc4-8e89-496e-9731-0f7f1aa40f16",
+              "BLK-f75a0c4f-fe41-43b6-8c18-0543314902d2",
+              "BLK-125226da-84be-4a41-92fd-47e55a56d55e"
+            ],
+            "processed_block_ids": [
+              "BLK-fe314bfb-6114-4e6a-a7c1-d94a0eb33a5f",
+              "BLK-45b64727-daf9-459f-8b32-27dae52bbbdb",
+              "BLK-fdf95892-d494-4b1a-a556-ab498eb5d789",
+              "BLK-6ceae81b-2e1e-45d7-b4f1-659591d6fcfa",
+              "BLK-9c577573-63f8-46b1-b3b8-f9e31903dd86",
+              "BLK-25ad785d-23cf-459b-9a88-c97ebd9f3ac0",
+              "BLK-431cab0b-19b2-45a0-bb10-973dc747bbeb",
+              "BLK-b7d04670-0567-4a27-9767-59b8074805de",
+              "BLK-627f49ea-82da-4054-a93e-1c231718804f",
+              "BLK-6e3c7d9d-dd2d-4333-bc21-db35327c4153",
+              "BLK-cff572c9-b3e1-4f94-bb65-67b6afb8bcfc",
+              "BLK-a74edf67-e338-4a16-9958-fd1a46d05d80",
+              "BLK-40baadbc-a775-49c5-b45f-ea629cc61173",
+              "BLK-4bafd1cc-e450-4b1d-adad-836a6f66635d",
+              "BLK-6d5b7fe0-c9fd-4581-96ab-d645e35c3717",
+              "BLK-f75a0c4f-fe41-43b6-8c18-0543314902d2",
+              "BLK-125226da-84be-4a41-92fd-47e55a56d55e"
+            ],
+            "unresolved_block_ids": [
+              "BLK-39be3188-82ff-4569-813e-c46beea66965",
+              "BLK-08be1cc4-8e89-496e-9731-0f7f1aa40f16"
+            ],
+            "parse_issues": [],
+            "page_manifest": [
+              {
+                "file_id": "DOC-1ad6938e-16d2-4c2f-9052-5e60ac168e1e",
+                "parse_job_id": "JOB-3e9f2573-700a-4918-9b42-5f38af99b432",
+                "page_index": 1,
+                "asset_id": "IMG-5dff14cb-7bcf-448a-a276-fbbe2c28d7d7",
+                "image_state": "ready",
+                "ocr_state": "succeeded",
+                "issues": []
+              }
+            ],
+            "complete": false
+          },
+          "questions": [
+            "Q04 类似合同未明确要求提供合同关键页或验收/发票等金额证明材料，是否仅凭合同正文认定金额？",
+            "Q01 营业执照“明确记载为长期有效的可按长期处理”中，如何证明“明确记载为长期有效”未限定载体形式，是否需要补充登记机关证明？",
+            "Q02证书“有效期须覆盖投标截止日期”中，投标截止时点未知（仅给出deadline_date=2026-11-30），开标时点是否另有规定？",
+            "Q04类似合同条款在块文本中以“合”截断，是否还有后续要求（如合同数量、金额、服务内容）未在给定来源中出现？",
+            "Q04要求“签订日期须为2024年1月1日及以后”，是否设合同有效期或业绩数量上限？未明示。",
+            "第1页BLK-39be3188“有效的，可按长期处理”缺少上下文主体，无法确定其指向的证书或资料，是否需要与其它页交叉引用？",
+            "BLK-08be1cc4-8e89-496e-9731-0f7f1aa40f16 仅含片段“同 金额 不 低 于 人 民 币 100 万 元 。”，其主语、指标口径（如合同金额/注册资本/业绩金额）、适用主体及前置条件在本批中缺失，无法形成完整供应商/商务条件，需补充完整条款或上下文。",
+            "BLK-08be1cc4-8e89-496e-9731-0f7f1aa40f16 片段以“同”字起始，疑为跨页/跨窗口截断；本批未提供该条款的标题、章节或附件引用，存在引用缺失与语义不完整疑问，需核对原文完整段落。",
+            "部分招标原文未解决，清单不代表完整提取"
+          ],
+          "scope": {
+            "label": "原初四项模拟要求S08限定验收"
+          },
+          "snapshot_hash": "f9bdb31ee4578f7177f18d0b0807e3974996080be9832b697d61f64a72d27d05",
+          "is_simulated": false
+        },
+        "page_manifest": [
+          {
+            "file_id": "DOC-051073e4-fad9-49b1-b47b-45596686e95c",
+            "parse_job_id": "JOB-51ad5e7c-dfed-4497-a0db-6a241957c5f1",
+            "page_index": 1,
+            "asset_id": "IMG-9f2f8e71-71c7-4907-9a94-4f19624257a2",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": []
+          },
+          {
+            "file_id": "DOC-3972dfbe-7ed8-49ac-b47b-c3b3df076b53",
+            "parse_job_id": "JOB-e24c41a3-46f7-40c8-8749-0d56a8ff95fe",
+            "page_index": 1,
+            "asset_id": "IMG-eef6c3c5-9651-45c1-b91f-2080533df34e",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": []
+          },
+          {
+            "file_id": "DOC-45dcd909-9a29-478f-8211-510a841279f9",
+            "parse_job_id": "JOB-89a76f4f-e6f0-47c8-8935-4e8d480f6f96",
+            "page_index": 1,
+            "asset_id": "IMG-7c740ff6-35d6-4526-b9a3-eb318b272596",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": []
+          },
+          {
+            "file_id": "DOC-bfcde268-6a6e-4756-a2f4-ab871f1367d7",
+            "parse_job_id": "JOB-cf7e8a2a-1288-4582-9c3a-0250bbce86bf",
+            "page_index": 1,
+            "asset_id": "IMG-937a2809-f127-4ec0-9597-b0345c631d28",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": []
+          }
+        ],
+        "scope_count": 4,
+        "result_count": 4,
+        "action_count": 0,
+        "reused_count": 0,
+        "recheck_requirement_ids": [
+          "REQ-38ec053c-d63a-44ce-9617-bdc99d6b3cf5",
+          "REQ-913bd6b2-e2ec-4f9d-bb94-f1aaacd6eeda",
+          "REQ-d519e233-a59e-4bce-a169-7ef90c80491d",
+          "REQ-87594023-f3e4-4dbb-b58e-eaa1a2fa3300"
+        ]
+      },
+      "candidate_count": null,
+      "calls": [
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-91c19b27a949fc0a",
+          "prompt_version": "s05.1",
+          "prompt_hash": "5512f9ee71a4ea4d03a581d089a4dfb49cefaa2a5c522c3f9e29f3974dcc2db6",
+          "schema_hash": "dc1e113471c6106ef5769e117fbf05ab3b70448f331af6140abae9b9957d34ef",
+          "reference_protocol": "quote"
+        },
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-971c4fd1517819f8",
+          "prompt_version": "s05.1",
+          "prompt_hash": "5512f9ee71a4ea4d03a581d089a4dfb49cefaa2a5c522c3f9e29f3974dcc2db6",
+          "schema_hash": "dc1e113471c6106ef5769e117fbf05ab3b70448f331af6140abae9b9957d34ef",
+          "reference_protocol": "quote"
+        },
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-a3c679d67f91b4e3",
+          "prompt_version": "s05.1",
+          "prompt_hash": "5512f9ee71a4ea4d03a581d089a4dfb49cefaa2a5c522c3f9e29f3974dcc2db6",
+          "schema_hash": "dc1e113471c6106ef5769e117fbf05ab3b70448f331af6140abae9b9957d34ef",
+          "reference_protocol": "quote"
+        },
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-8cfdec7f69931ef4",
+          "prompt_version": "s05.1",
+          "prompt_hash": "5512f9ee71a4ea4d03a581d089a4dfb49cefaa2a5c522c3f9e29f3974dcc2db6",
+          "schema_hash": "dc1e113471c6106ef5769e117fbf05ab3b70448f331af6140abae9b9957d34ef",
+          "reference_protocol": "quote"
+        }
+      ]
+    },
+    {
+      "job_id": "JOB-a6724d78-1137-4c4e-ba84-4967432721ae",
+      "kind": "verify",
+      "state": "succeeded",
+      "coverage": {
+        "requirement_extraction": {
+          "coverage": {
+            "input_block_ids": [
+              "BLK-fe314bfb-6114-4e6a-a7c1-d94a0eb33a5f",
+              "BLK-45b64727-daf9-459f-8b32-27dae52bbbdb",
+              "BLK-fdf95892-d494-4b1a-a556-ab498eb5d789",
+              "BLK-6ceae81b-2e1e-45d7-b4f1-659591d6fcfa",
+              "BLK-9c577573-63f8-46b1-b3b8-f9e31903dd86",
+              "BLK-25ad785d-23cf-459b-9a88-c97ebd9f3ac0",
+              "BLK-431cab0b-19b2-45a0-bb10-973dc747bbeb",
+              "BLK-b7d04670-0567-4a27-9767-59b8074805de",
+              "BLK-39be3188-82ff-4569-813e-c46beea66965",
+              "BLK-627f49ea-82da-4054-a93e-1c231718804f",
+              "BLK-6e3c7d9d-dd2d-4333-bc21-db35327c4153",
+              "BLK-cff572c9-b3e1-4f94-bb65-67b6afb8bcfc",
+              "BLK-a74edf67-e338-4a16-9958-fd1a46d05d80",
+              "BLK-40baadbc-a775-49c5-b45f-ea629cc61173",
+              "BLK-4bafd1cc-e450-4b1d-adad-836a6f66635d",
+              "BLK-6d5b7fe0-c9fd-4581-96ab-d645e35c3717",
+              "BLK-08be1cc4-8e89-496e-9731-0f7f1aa40f16",
+              "BLK-f75a0c4f-fe41-43b6-8c18-0543314902d2",
+              "BLK-125226da-84be-4a41-92fd-47e55a56d55e"
+            ],
+            "processed_block_ids": [
+              "BLK-fe314bfb-6114-4e6a-a7c1-d94a0eb33a5f",
+              "BLK-45b64727-daf9-459f-8b32-27dae52bbbdb",
+              "BLK-fdf95892-d494-4b1a-a556-ab498eb5d789",
+              "BLK-6ceae81b-2e1e-45d7-b4f1-659591d6fcfa",
+              "BLK-9c577573-63f8-46b1-b3b8-f9e31903dd86",
+              "BLK-25ad785d-23cf-459b-9a88-c97ebd9f3ac0",
+              "BLK-431cab0b-19b2-45a0-bb10-973dc747bbeb",
+              "BLK-b7d04670-0567-4a27-9767-59b8074805de",
+              "BLK-627f49ea-82da-4054-a93e-1c231718804f",
+              "BLK-6e3c7d9d-dd2d-4333-bc21-db35327c4153",
+              "BLK-cff572c9-b3e1-4f94-bb65-67b6afb8bcfc",
+              "BLK-a74edf67-e338-4a16-9958-fd1a46d05d80",
+              "BLK-40baadbc-a775-49c5-b45f-ea629cc61173",
+              "BLK-4bafd1cc-e450-4b1d-adad-836a6f66635d",
+              "BLK-6d5b7fe0-c9fd-4581-96ab-d645e35c3717",
+              "BLK-f75a0c4f-fe41-43b6-8c18-0543314902d2",
+              "BLK-125226da-84be-4a41-92fd-47e55a56d55e"
+            ],
+            "unresolved_block_ids": [
+              "BLK-39be3188-82ff-4569-813e-c46beea66965",
+              "BLK-08be1cc4-8e89-496e-9731-0f7f1aa40f16"
+            ],
+            "parse_issues": [],
+            "page_manifest": [
+              {
+                "file_id": "DOC-1ad6938e-16d2-4c2f-9052-5e60ac168e1e",
+                "parse_job_id": "JOB-3e9f2573-700a-4918-9b42-5f38af99b432",
+                "page_index": 1,
+                "asset_id": "IMG-5dff14cb-7bcf-448a-a276-fbbe2c28d7d7",
+                "image_state": "ready",
+                "ocr_state": "succeeded",
+                "issues": []
+              }
+            ],
+            "complete": false
+          },
+          "questions": [
+            "Q04 类似合同未明确要求提供合同关键页或验收/发票等金额证明材料，是否仅凭合同正文认定金额？",
+            "Q01 营业执照“明确记载为长期有效的可按长期处理”中，如何证明“明确记载为长期有效”未限定载体形式，是否需要补充登记机关证明？",
+            "Q02证书“有效期须覆盖投标截止日期”中，投标截止时点未知（仅给出deadline_date=2026-11-30），开标时点是否另有规定？",
+            "Q04类似合同条款在块文本中以“合”截断，是否还有后续要求（如合同数量、金额、服务内容）未在给定来源中出现？",
+            "Q04要求“签订日期须为2024年1月1日及以后”，是否设合同有效期或业绩数量上限？未明示。",
+            "第1页BLK-39be3188“有效的，可按长期处理”缺少上下文主体，无法确定其指向的证书或资料，是否需要与其它页交叉引用？",
+            "BLK-08be1cc4-8e89-496e-9731-0f7f1aa40f16 仅含片段“同 金额 不 低 于 人 民 币 100 万 元 。”，其主语、指标口径（如合同金额/注册资本/业绩金额）、适用主体及前置条件在本批中缺失，无法形成完整供应商/商务条件，需补充完整条款或上下文。",
+            "BLK-08be1cc4-8e89-496e-9731-0f7f1aa40f16 片段以“同”字起始，疑为跨页/跨窗口截断；本批未提供该条款的标题、章节或附件引用，存在引用缺失与语义不完整疑问，需核对原文完整段落。",
+            "部分招标原文未解决，清单不代表完整提取"
+          ],
+          "scope": {
+            "label": "原初四项模拟要求S08限定验收"
+          },
+          "snapshot_hash": "f9bdb31ee4578f7177f18d0b0807e3974996080be9832b697d61f64a72d27d05",
+          "is_simulated": false
+        },
+        "page_manifest": [
+          {
+            "file_id": "DOC-051073e4-fad9-49b1-b47b-45596686e95c",
+            "parse_job_id": "JOB-51ad5e7c-dfed-4497-a0db-6a241957c5f1",
+            "page_index": 1,
+            "asset_id": "IMG-9f2f8e71-71c7-4907-9a94-4f19624257a2",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": []
+          },
+          {
+            "file_id": "DOC-3972dfbe-7ed8-49ac-b47b-c3b3df076b53",
+            "parse_job_id": "JOB-e24c41a3-46f7-40c8-8749-0d56a8ff95fe",
+            "page_index": 1,
+            "asset_id": "IMG-eef6c3c5-9651-45c1-b91f-2080533df34e",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": []
+          },
+          {
+            "file_id": "DOC-45dcd909-9a29-478f-8211-510a841279f9",
+            "parse_job_id": "JOB-89a76f4f-e6f0-47c8-8935-4e8d480f6f96",
+            "page_index": 1,
+            "asset_id": "IMG-7c740ff6-35d6-4526-b9a3-eb318b272596",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": []
+          },
+          {
+            "file_id": "DOC-bfcde268-6a6e-4756-a2f4-ab871f1367d7",
+            "parse_job_id": "JOB-cf7e8a2a-1288-4582-9c3a-0250bbce86bf",
+            "page_index": 1,
+            "asset_id": "IMG-937a2809-f127-4ec0-9597-b0345c631d28",
+            "image_state": "ready",
+            "ocr_state": "succeeded",
+            "issues": []
+          }
+        ],
+        "scope_count": 4,
+        "result_count": 4,
+        "action_count": 0,
+        "reused_count": 0,
+        "recheck_requirement_ids": [
+          "REQ-38ec053c-d63a-44ce-9617-bdc99d6b3cf5",
+          "REQ-913bd6b2-e2ec-4f9d-bb94-f1aaacd6eeda",
+          "REQ-d519e233-a59e-4bce-a169-7ef90c80491d",
+          "REQ-87594023-f3e4-4dbb-b58e-eaa1a2fa3300"
+        ]
+      },
+      "candidate_count": null,
+      "calls": [
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-b198a556320e5d11",
+          "prompt_version": "s05.1",
+          "prompt_hash": "5512f9ee71a4ea4d03a581d089a4dfb49cefaa2a5c522c3f9e29f3974dcc2db6",
+          "schema_hash": "12b3fe2b9ce93b1fbacfe5987f4a3b467f0c4ddcc45a779591321807db3dc10f",
+          "reference_protocol": "quote"
+        },
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-95df7b256589ebfa",
+          "prompt_version": "s05.1",
+          "prompt_hash": "5512f9ee71a4ea4d03a581d089a4dfb49cefaa2a5c522c3f9e29f3974dcc2db6",
+          "schema_hash": "12b3fe2b9ce93b1fbacfe5987f4a3b467f0c4ddcc45a779591321807db3dc10f",
+          "reference_protocol": "quote"
+        },
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-ad48b43d2fbab4b0",
+          "prompt_version": "s05.1",
+          "prompt_hash": "5512f9ee71a4ea4d03a581d089a4dfb49cefaa2a5c522c3f9e29f3974dcc2db6",
+          "schema_hash": "12b3fe2b9ce93b1fbacfe5987f4a3b467f0c4ddcc45a779591321807db3dc10f",
+          "reference_protocol": "quote"
+        },
+        {
+          "provider": "internal_model",
+          "is_simulated": false,
+          "model_id": "DeepSeek-V4-Flash",
+          "provider_run_id": "chatcmpl-943cc490ff0cb650",
+          "prompt_version": "s05.1",
+          "prompt_hash": "5512f9ee71a4ea4d03a581d089a4dfb49cefaa2a5c522c3f9e29f3974dcc2db6",
+          "schema_hash": "12b3fe2b9ce93b1fbacfe5987f4a3b467f0c4ddcc45a779591321807db3dc10f",
+          "reference_protocol": "quote"
+        }
+      ]
+    }
+  ],
+  "supplements": [
+    {
+      "id": "SUP-4350354e-46e1-4ca7-bf18-e1830f860f5d",
+      "operation": "add",
+      "target_file_id": null,
+      "state": "failed",
+      "job_id": "JOB-b0278283-8c13-4aef-812a-bd3c99a7e1a6",
+      "base_input_revision": 7,
+      "committed_input_revision": null,
+      "details_keys": [
+        "reason",
+        "actor",
+        "created_at",
+        "config_hash",
+        "base_signature",
+        "previous_verification_job_id",
+        "new_uploads",
+        "scope_requirement_ids",
+        "before_snapshot",
+        "children",
+        "readiness_policy"
+      ],
+      "children": [
+        {
+          "id": "JOB-081cbbaa-145a-4e6a-8e69-7e3cb7ff5008",
+          "kind": "supplement",
+          "state": "failed",
+          "attempt": 1,
+          "parent_job_id": null
+        },
+        {
+          "id": "JOB-ce9b122b-1936-4291-bb64-37e076012ad1",
+          "kind": "parse",
+          "state": "failed",
+          "attempt": 1,
+          "parent_job_id": "JOB-081cbbaa-145a-4e6a-8e69-7e3cb7ff5008"
+        },
+        {
+          "id": "JOB-b0278283-8c13-4aef-812a-bd3c99a7e1a6",
+          "kind": "supplement",
+          "state": "failed",
+          "attempt": 2,
+          "parent_job_id": "JOB-081cbbaa-145a-4e6a-8e69-7e3cb7ff5008"
+        },
+        {
+          "id": "JOB-3b8d2bcf-852c-4bbe-a30c-181717946583",
+          "kind": "parse",
+          "state": "failed",
+          "attempt": 1,
+          "parent_job_id": "JOB-b0278283-8c13-4aef-812a-bd3c99a7e1a6"
+        }
+      ]
+    },
+    {
+      "id": "SUP-ba409864-f6f7-4bae-b509-4a3266c4dcd5",
+      "operation": "replace",
+      "target_file_id": "DOC-6fe5ff02-65b0-428c-8c69-b1276111413f",
+      "state": "completed",
+      "job_id": "JOB-dc415e54-54d2-440c-a6db-fad2cf9c11dd",
+      "base_input_revision": 7,
+      "committed_input_revision": null,
+      "details_keys": [
+        "reason",
+        "actor",
+        "created_at",
+        "config_hash",
+        "base_signature",
+        "previous_verification_job_id",
+        "new_uploads",
+        "scope_requirement_ids",
+        "before_snapshot",
+        "children",
+        "readiness_policy",
+        "source_rebound_material_ids",
+        "committed_revision",
+        "committed_at",
+        "staged_material_ids",
+        "retired_material_ids",
+        "extraction_coverage",
+        "impact_reasons"
+      ],
+      "children": [
+        {
+          "id": "JOB-dc415e54-54d2-440c-a6db-fad2cf9c11dd",
+          "kind": "supplement",
+          "state": "succeeded",
+          "attempt": 1,
+          "parent_job_id": null
+        },
+        {
+          "id": "JOB-e24c41a3-46f7-40c8-8749-0d56a8ff95fe",
+          "kind": "parse",
+          "state": "succeeded",
+          "attempt": 1,
+          "parent_job_id": "JOB-dc415e54-54d2-440c-a6db-fad2cf9c11dd"
+        },
+        {
+          "id": "JOB-c8bc14b0-5cb6-4d87-9d5e-191d33f088a6",
+          "kind": "extract_materials",
+          "state": "succeeded",
+          "attempt": 1,
+          "parent_job_id": "JOB-dc415e54-54d2-440c-a6db-fad2cf9c11dd"
+        },
+        {
+          "id": "JOB-5c6f07e4-d079-43eb-9782-d71637c9c228",
+          "kind": "verify",
+          "state": "succeeded",
+          "attempt": 1,
+          "parent_job_id": "JOB-dc415e54-54d2-440c-a6db-fad2cf9c11dd"
+        },
+        {
+          "id": "JOB-a6724d78-1137-4c4e-ba84-4967432721ae",
+          "kind": "verify",
+          "state": "succeeded",
+          "attempt": 1,
+          "parent_job_id": null
+        }
+      ]
+    }
+  ],
+  "browser_scenarios": [
+    "项目创建/上下文保存",
+    "上传真实模拟PDF/PNG、解析及提取",
+    "原文块绑定历史parse及页面",
+    "逐项要求确认，所选四项真实WF03",
+    "复核不改needs_review",
+    "刷新及API重启恢复同一持久任务",
+    "409保留旧编辑，刷新后重新比较",
+    "坏图补材失败/父任务重试，未切换有效版本",
+    "有效证书替换完成并重检四项",
+    "独立mock项目分类/字段订正及重复视图canonical事务"
+  ],
+  "deterministic_control_project_id": "PRJ-7302bf07-ec3e-478a-a9b1-7f3fd3a55d2b",
+  "conflict_control_project_id": "PRJ-7cfa58a4-ad96-458a-bfdc-b9ccf95460cf",
+  "screenshots": [
+    "var/acceptance/s10-live/screenshots/01-source.jpg",
+    "var/acceptance/s10-live/screenshots/02-running-task.jpg",
+    "var/acceptance/s10-live/screenshots/03-conflict.jpg",
+    "var/acceptance/s10-live/screenshots/04-requirement-gaps.jpg",
+    "var/acceptance/s10-live/screenshots/05-current-matrix.jpg",
+    "var/acceptance/s10-live/screenshots/06-precommit-failure.jpg",
+    "var/acceptance/s10-live/screenshots/07-supplement-completed.jpg",
+    "var/acceptance/s10-live/screenshots/08-mock-group.jpg",
+    "var/acceptance/s10-live/screenshots/09-contract-stale.jpg",
+    "var/acceptance/s10-live/screenshots/10-final-matrix.jpg",
+    "var/acceptance/s10-live/screenshots/11-phone.jpg"
+  ],
+  "limits": [
+    "WF01 processed17/input19，2 unresolved，7候选中仅四条完整要求进入本次核验范围",
+    "四项current/needs_review，不宣称通过",
+    "既有711/713、MinerU、DOC分页限制保留",
+    "真实替换重检四项，未验证真实局部沿用",
+    "无S11导出、响应编写或部署"
+  ],
+  "final_matrix": {
+    "verification_job_id": "JOB-a6724d78-1137-4c4e-ba84-4967432721ae",
+    "input_revision": 8,
+    "has_stale": false,
+    "items": [
+      {
+        "requirement_id": "REQ-38ec053c-d63a-44ce-9617-bdc99d6b3cf5",
+        "validity": "current",
+        "check_state": "needs_review",
+        "review_state": "pending"
+      },
+      {
+        "requirement_id": "REQ-913bd6b2-e2ec-4f9d-bb94-f1aaacd6eeda",
+        "validity": "current",
+        "check_state": "needs_review",
+        "review_state": "pending"
+      },
+      {
+        "requirement_id": "REQ-d519e233-a59e-4bce-a169-7ef90c80491d",
+        "validity": "current",
+        "check_state": "needs_review",
+        "review_state": "pending"
+      },
+      {
+        "requirement_id": "REQ-87594023-f3e4-4dbb-b58e-eaa1a2fa3300",
+        "validity": "current",
+        "check_state": "needs_review",
+        "review_state": "pending"
+      }
+    ]
+  },
+  "contract_change_freshness_guard": "Old results correctly became stale after schema addition; final explicit real WF03 rerun with same four confirmed requirements restored current; no guard relaxation"
+}

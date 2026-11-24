@@ -37,6 +37,15 @@ class Settings(BaseSettings):
     wf01_model_id: str = ""
     wf02_model_id: str = ""
     wf03_model_id: str = ""
+    # Opt-in strategy used by the direct tender intake. Legacy retry inputs keep
+    # their original s06.1 plan/config; changing these never rewrites old jobs.
+    requirement_semantic_target_chars: int = Field(default=5000, ge=1000, le=12000)
+    requirement_semantic_max_chars: int = Field(default=16000, ge=1000, le=24000)
+    requirement_semantic_max_blocks: int = Field(default=128, ge=16, le=256)
+    requirement_semantic_prompt_chars: int = Field(default=180000, ge=20000, le=240000)
+    # Independent WF01 model reads only; durable task claiming and writes stay serial.
+    requirement_semantic_concurrency: int = Field(default=4, ge=1, le=16)
+    requirement_semantic_split_depth: int = Field(default=2, ge=0, le=3)
     requirement_reuse_compatible: bool = False
     requirement_batch_blocks: int = Field(default=8, ge=1, le=100)
     requirement_batch_chars: int = Field(default=16000, ge=100, le=100000)

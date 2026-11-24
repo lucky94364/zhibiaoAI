@@ -31,6 +31,26 @@ class Context(StrictModel):
     def deadline_date(self):
         return self.deadline.astimezone(ZoneInfo(self.timezone)).date()
 
+class DraftContext(Context):
+    """Missing bidder/date values are honest unknowns during document intake.
+
+    Existing complete Context remains strict and backward compatible. These
+    optional values are business data, never a wall-clock admission deadline.
+    """
+    bidder_name: str | None = Field(default=None, min_length=1)
+    project_leader: str | None = Field(default=None, min_length=1)
+    deadline: AwareDatetime | None = None
+    timezone: str = "Asia/Shanghai"
+
+    @field_validator('deadline')
+    @classmethod
+    def utc_deadline(cls, value):
+        return value.astimezone(timezone.utc) if value else None
+
+    @property
+    def deadline_date(self):
+        return self.deadline.astimezone(ZoneInfo(self.timezone)).date() if self.deadline else None
+
 class Scope(StrictModel):
     label: str = Field(min_length=1)
     source_clause_labels: list[str] = Field(default_factory=list)
@@ -40,13 +60,13 @@ class Scope(StrictModel):
 
 class ProjectCreate(StrictModel):
     name: str = Field(min_length=1)
-    context: Context
-    scope: Scope
+    context: Context | DraftContext = Field(default_factory=DraftContext)
+    scope: Scope = Field(default_factory=lambda: Scope(label="供应商与商务要求"))
 
 class ProjectPatch(StrictModel):
     expected_input_revision: int = Field(ge=1)
     name: str = Field(default=None, min_length=1)
-    context: Context = None
+    context: Context | DraftContext = None
     scope: Scope = None
 
     @field_validator('name', 'context', 'scope')

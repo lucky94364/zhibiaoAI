@@ -1,3 +1,4 @@
+from time import perf_counter
 from dataclasses import dataclass
 from typing import Protocol
 from copy import deepcopy
@@ -63,7 +64,10 @@ class Workflow:
         codec=None
         if operation in ('wf01','wf02') and self.settings.ai_provider=='internal_model' and getattr(self.settings,operation+'_reference_protocol')=='fragments_v1':
             from app.ai.fragments import FragmentReferences
-            codec=FragmentReferences(self.context)
+            if operation=='wf01' and payload.get('phase')!='reconcile' and payload.get('context',{}).get('extraction_policy')=='semantic_v2_optional_context':
+                from app.ai.fragments import CompactRequirementReferences
+                codec=CompactRequirementReferences(self.context)
+            else:codec=FragmentReferences(self.context)
             payload={**payload,**codec.payload()}
             prompt+='\n内部引用协议wf01.fragments.v1：source_refs只返回{\"fragment_key\":\"S...\"}，必须选择source_fragments中的实际键，不输出block_id/quote。每个条件完整关联其依据，跨窗口条件可选多个片段。完整原文用于理解，不能因窗口边界拆断逻辑、例外或遗漏条件。'
         if operation=='wf01' and payload.get('phase')=='reconcile' and self.settings.ai_provider=='internal_model' and self.settings.wf01_reconcile_protocol=='selection_v1':
@@ -72,12 +76,16 @@ class Workflow:
             payload={**payload,**codec.payload()}
             prompt+='\n当前为wf01.reconcile-selection.v1，覆盖前面的输出格式：只返回groups，每组用member_keys选择输入candidate_key，operator为all或any，questions保留疑问。每个候选恰好出现一次；不返回candidates/conditions/source_refs，不重写条件或属性。不宜合并就分组各保留单一成员。合并时保留原候选逻辑子树，关系不清不要猜。'
         if codec and operation=='wf02':prompt+='\nWF02同样采用上述片段键协议：source_refs只选源片段键；视觉来源仍使用visual_refs/observation_key，不将视觉观察伪造为原文。ocr_block_ids保持真实OCR块ID，不使用片段键。'
+        if operation=='wf01' and payload.get('context',{}).get('extraction_policy')=='semantic_v2_optional_context':
+            prompt+='\ncategory只允许eligibility/disqualification/scoring/submission/delivery/unknown；commercial和supplier属于requirement_domain，不能放入category。处理方式另填handling_type。短键协议中processed_block_ids/unresolved_block_ids只能选blocks内的B键，source_refs只能选F片段键；每块恰有一个去向，所有原文完整保留。\n草稿上下文中的null表示未配置。只提取原文，不推测投标主体/拟派负责人，不把招标联系人作为投标负责人；截止时间只能保留原文日期条件与引用作为待确认内容，不从当前系统日期推断。输入保持完整页面/段落顺序，重复OCR原文仍逐块对账，不能因看似重复而把未读块标processed。'
         feedback=None; diagnostics=[]
         for attempt in range(attempts+1):
             body={**deepcopy(payload),'output_schema':codec.schema(schema) if codec else response_schema(schema)}
             if feedback:body['format_feedback']=feedback
             request=model_request(self.settings,operation,prompt,body,images)
+            attempt_start=perf_counter()
             response=adapter.complete(request)
+            network_seconds=round(perf_counter()-attempt_start,3)
             data=None
             try:
                 data=parse_output(schema,response.text,codec.schema(schema) if codec else None)
@@ -85,7 +93,7 @@ class Workflow:
                 if validate:data=validate(data)
             except DomainError as error:
                 diagnostics.append({'attempt':attempt+1,'provider_run_id':response.provider_run_id,
-                    'model_id':response.model_id,'error_code':error.code,'message':error.message,**error.details})
+                    'model_id':response.model_id,'network_seconds':network_seconds,'error_code':error.code,'message':error.message,**error.details})
                 if error.code!='AI_OUTPUT_INVALID' or attempt==attempts:
                     raise DomainError(error.code,error.message,error.status,{'attempts':diagnostics}) from None
                 repair={}
@@ -124,7 +132,7 @@ class Workflow:
                     **({'previous_response':response.text} if len(response.text)<=50000 else {}),
                     'instruction':'重新生成完整JSON，保持来源和语义；逻辑叶子只能是字符串，每个条件键恰好一次；不得编造或删减引用以规避校验'}
                 continue
-            diagnostics.append({'attempt':attempt+1,'provider_run_id':response.provider_run_id,'model_id':response.model_id,'validated':True})
+            diagnostics.append({'attempt':attempt+1,'provider_run_id':response.provider_run_id,'model_id':response.model_id,'network_seconds':network_seconds,'elapsed_seconds':round(perf_counter()-attempt_start,3),'validated':True})
             self._last_request,self._last_response,self._diagnostics=request,response,diagnostics
             return data
 
