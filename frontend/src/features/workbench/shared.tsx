@@ -5,6 +5,7 @@ import type {
   Activity,
   Bag,
   Capabilities,
+  ChecklistProjection,
   FileRecord,
   Material,
   Matrix,
@@ -39,6 +40,7 @@ export const words: Record<string, string> = {
   usable: "可用",
   unknown: "未知",
   supplier: "供应商",
+  qualification: "资格性审查",
   commercial: "商务",
   eligibility: "资格",
   disqualification: "否决",
@@ -95,6 +97,8 @@ export const words: Record<string, string> = {
   manual_correction: "人工订正",
   pass: "满足",
   fail: "不满足",
+  no_requirements: "暂无已发布要求",
+  not_applicable: "不适用",
 };
 export const label = (v: unknown) => words[String(v)] || String(v ?? "未提供");
 export function Status({ value }: { value: unknown }) {
@@ -142,25 +146,45 @@ export function Nothing({
 }) {
   return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={text} />;
 }
+export function pageLabel(ref: Pick<Ref, "page_index" | "printed_page_label">) {
+  const rawLabel = ref.printed_page_label;
+  const label = rawLabel == null ? "" : String(rawLabel).trim().replace(/^P/i, "");
+  const printed = label ? `P${label}` : "";
+  const physical = ref.page_index != null ? `PDF ${ref.page_index}` : "";
+  return [printed, physical].filter(Boolean).join(" · ") || "页码待回填";
+}
 export function References({
   refs,
   open,
+  limit,
 }: {
   refs?: Ref[];
   open: (ref: Ref) => void;
+  limit?: number;
 }) {
+  const all = refs || [];
+  const shown = limit ? all.slice(0, limit) : all;
+  const button = (r: Ref, i: number) => (
+    <Button
+      key={`${r.block_id}-${i}`}
+      size="small"
+      onClick={() => open(r)}
+      title={`${pageLabel(r)} · ${r.quote || r.block_id}`}
+    >
+      {pageLabel(r)} · 原文 {i + 1}
+    </Button>
+  );
   return (
     <Space wrap>
-      {(refs || []).map((r, i) => (
-        <Button
-          key={`${r.block_id}-${i}`}
-          size="small"
-          onClick={() => open(r)}
-          title={r.quote}
-        >
-          原文 {i + 1} · {r.quote?.slice(0, 24) || r.block_id}
-        </Button>
-      ))}
+      {shown.map(button)}
+      {limit != null && all.length > limit && (
+        <details className="json-detail">
+          <summary>另有 {all.length - limit} 处来源</summary>
+          <Space wrap>
+            {all.slice(limit).map((r, i) => button(r, i + limit))}
+          </Space>
+        </details>
+      )}
     </Space>
   );
 }
@@ -169,6 +193,7 @@ export interface WorkspaceData {
   files: FileRecord[];
   requirements: Requirement[];
   extraction: Bag | null;
+  checklist: ChecklistProjection | null;
   intake: Bag | null;
   materials: Material[];
   matrix: Matrix;

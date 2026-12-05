@@ -1,8 +1,9 @@
 from fastapi import APIRouter
 from app.api.core import Key, Actor
 from app.schemas.core import JobAccepted
-from app.schemas.requirements import ExtractionRequest, RequirementUpdate, Requirement, RequirementList, ReviewRequest, ReviewRecord
+from app.schemas.requirements import ExtractionRequest, RequirementUpdate, Requirement, RequirementList, ReviewRequest, ReviewRecord, ChecklistProjection
 from app.services.requirements import RequirementService
+from app.services.checklist import ChecklistService
 
 
 def router(database, settings):
@@ -16,6 +17,13 @@ def router(database, settings):
     @api.get('/projects/{project_id}/requirements', response_model=RequirementList, operation_id='list_requirements')
     def list_requirements(project_id: str, include_history: bool = False):
         return service.list(project_id,include_history)
+
+    @api.get('/projects/{project_id}/checklist', response_model=ChecklistProjection, operation_id='project_checklist')
+    def project_checklist(project_id: str):
+        # Read-only projection over the current published requirements.  It
+        # creates no checklist table/version and cannot mutate requirement or
+        # verification state.  Technical review is excluded by the agreed scope.
+        return ChecklistService(database,settings).project(project_id)
 
     @api.put('/requirements/{requirement_id}', response_model=Requirement, operation_id='revise_requirement')
     def revise_requirement(requirement_id: str, body: RequirementUpdate, key: Key, actor: Actor = settings.demo_actor_id):

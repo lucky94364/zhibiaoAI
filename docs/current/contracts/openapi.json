@@ -2065,6 +2065,45 @@
         "x-priority": "P1",
         "description": "后续增强接口，P0不开放；需追加响应表、快照绑定、证据类型校验和界面。"
       }
+    },
+    "/projects/{project_id}/checklist": {
+      "get": {
+        "operationId": "project_checklist",
+        "summary": "project_checklist",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "只读核验清单投影；不是新的要求版本，不改变核验状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecklistProjection"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "类型化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5653,6 +5692,394 @@
           "coverage",
           "questions",
           "snapshot_hash"
+        ],
+        "additionalProperties": false
+      },
+      "ChecklistSourceRef": {
+        "type": "object",
+        "properties": {
+          "block_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "file_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parse_job_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "page_index": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "printed_page_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requirement_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "block_id",
+          "quote"
+        ],
+        "additionalProperties": false
+      },
+      "ChecklistScoreCandidate": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "ChecklistScore": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistScoreCandidate"
+            }
+          }
+        },
+        "required": [
+          "points",
+          "text",
+          "candidates"
+        ],
+        "additionalProperties": false
+      },
+      "ChecklistItem": {
+        "type": "object",
+        "properties": {
+          "item_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "item_no": {
+            "type": "string",
+            "minLength": 1
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "qualification",
+              "commercial"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "review_content": {
+            "type": "string"
+          },
+          "requirement_text": {
+            "type": "string"
+          },
+          "evidence_required": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChecklistScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_refs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistSourceRef"
+            }
+          },
+          "requirement_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "needs_review",
+              "missing",
+              "not_applicable"
+            ]
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "item_key",
+          "item_no",
+          "stage",
+          "title",
+          "review_content",
+          "requirement_text",
+          "evidence_required",
+          "source_refs",
+          "requirement_ids",
+          "status",
+          "questions"
+        ],
+        "additionalProperties": false
+      },
+      "ChecklistGroup": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "qualification",
+              "commercial"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItem"
+            }
+          }
+        },
+        "required": [
+          "stage",
+          "title",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "ChecklistExcluded": {
+        "type": "object",
+        "properties": {
+          "requirement_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "technical",
+              "procedural",
+              "unprojected",
+              "out_of_scope"
+            ]
+          }
+        },
+        "required": [
+          "requirement_id",
+          "title",
+          "category",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "ChecklistSummary": {
+        "type": "object",
+        "properties": {
+          "requirements_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "included_requirements": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checklist_items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missing_items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "source_refs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "technical_excluded": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "procedural_excluded": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unprojected": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "not_applicable_items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "requirements_total",
+          "included_requirements",
+          "checklist_items",
+          "missing_items",
+          "source_refs",
+          "technical_excluded",
+          "procedural_excluded",
+          "unprojected",
+          "not_applicable_items"
+        ],
+        "additionalProperties": false
+      },
+      "ChecklistProjection": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "profile_version": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "object",
+            "properties": {
+              "stages": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "qualification",
+                    "commercial"
+                  ]
+                }
+              },
+              "technical_included": {
+                "type": "boolean"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "stages",
+              "technical_included",
+              "note"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "projected",
+              "no_requirements"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItem"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistGroup"
+            }
+          },
+          "excluded": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistExcluded"
+            }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ChecklistSummary"
+          }
+        },
+        "required": [
+          "project_id",
+          "profile_version",
+          "scope",
+          "status",
+          "items",
+          "groups",
+          "excluded",
+          "summary"
         ],
         "additionalProperties": false
       }

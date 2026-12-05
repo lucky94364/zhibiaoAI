@@ -74,3 +74,81 @@ class ReviewRecord(StrictModel):
     note: str
     actor_id: str
     created_at: str
+
+class ChecklistSourceRef(StrictModel):
+    block_id: str = Field(min_length=1)
+    quote: str = Field(min_length=1)
+    file_id: str | None = None
+    parse_job_id: str | None = None
+    page_index: int | None = None
+    printed_page_label: str | None = None
+    source_method: str | None = None
+    requirement_id: str | None = None
+
+
+class ChecklistScoreCandidate(StrictModel):
+    value: float
+    text: str
+
+
+class ChecklistScore(StrictModel):
+    points: float | None = None
+    text: str | None = None
+    candidates: list[ChecklistScoreCandidate] = Field(default_factory=list)
+
+
+class ChecklistItem(StrictModel):
+    item_key: str
+    item_no: str
+    stage: Literal['qualification','commercial']
+    title: str
+    review_content: str
+    requirement_text: str
+    evidence_required: list[str]
+    score: ChecklistScore | None = None
+    source_refs: list[ChecklistSourceRef]
+    requirement_ids: list[str]
+    status: Literal['needs_review','missing','not_applicable']
+    questions: list[str]
+
+
+class ChecklistGroup(StrictModel):
+    stage: Literal['qualification','commercial']
+    title: str
+    items: list[ChecklistItem]
+
+
+class ChecklistExcluded(StrictModel):
+    requirement_id: str
+    title: str
+    category: str
+    reason: Literal['technical','procedural','unprojected','out_of_scope']
+
+
+class ChecklistSummary(StrictModel):
+    requirements_total: int
+    included_requirements: int
+    checklist_items: int
+    missing_items: int
+    source_refs: int
+    technical_excluded: int
+    procedural_excluded: int
+    unprojected: int
+    not_applicable_items: int
+
+
+class ChecklistScope(StrictModel):
+    stages: list[Literal['qualification','commercial']]
+    technical_included: bool
+    note: str
+
+
+class ChecklistProjection(StrictModel):
+    project_id: str
+    profile_version: str
+    scope: ChecklistScope
+    status: Literal['projected','no_requirements']
+    items: list[ChecklistItem]
+    groups: list[ChecklistGroup]
+    excluded: list[ChecklistExcluded]
+    summary: ChecklistSummary

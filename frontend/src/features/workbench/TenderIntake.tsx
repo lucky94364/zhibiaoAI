@@ -1,17 +1,28 @@
 import { Alert, Button, Card, Checkbox, Progress, Space, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { intentKey, write } from "../../api/client";
-import type { Bag } from "../../api/types";
+import { get, intentKey, write } from "../../api/client";
+import type { Bag, Capabilities } from "../../api/types";
 import { mutation, useMutation, useWorkspace } from "./shared";
 
 /** One chosen file creates a durable backend intake. Retrying a failed HTTP
  * request reuses this same body/key; reading or remounting never starts work. */
 export function TenderStart({ refresh }: { refresh: () => Promise<void> }) {
   const navigate = useNavigate(), locked = useRef(false);
-  const action = useMutation(refresh), w = useWorkspace();
-  const canConvert = w.capabilities.word_converter === "available";
+  const action = useMutation(refresh);
+  const [canConvert, setCanConvert] = useState(false);
   const [selected, setSelected] = useState<File>();
+  // This upload entry is also rendered on /projects, where no WorkspaceContext
+  // exists. Fetch the converter capability directly instead of requiring it.
+  useEffect(() => {
+    const controller = new AbortController();
+    get<Capabilities>("/capabilities", controller.signal)
+      .then((value) => setCanConvert(value.word_converter === "available"))
+      .catch(() => {
+        // Keep the conservative "unavailable" message; upload still works.
+      });
+    return () => controller.abort();
+  }, []);
   const [layout, setLayout] = useState<File>();
   const word = /^.*\.docx?$/i.test(selected?.name || "");
   async function upload(file: File, companion?: File) {

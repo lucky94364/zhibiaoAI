@@ -31,3 +31,11 @@
 - `ai_materials_response.json` 仍是文字引用的类型兼容示例，其视觉数组为空，不能证明新 WF02 完成。`multimodal_material_case.json` 展示“假定 OCR 空”的合成输入、候选视觉引用和后端映射；**无实际图片、无真实调用**，零值 hash 不可用于真实 provider。关键视觉事实未核实、主体未知，不能据此支持资格。
 
 文档校验增加该合成示例及三类非法引用/区域/漏资产反例；这些检查不是运行时业务实现，也不验证视觉语义。实际图像交付、分类和反例必须按 07/08 在 S12/S13 单独验收。
+
+
+## 实现增补：核验清单只读投影（2026-12-05）
+
+- 运行时新增 `GET /projects/{project_id}/checklist`，返回 `ChecklistProjection`。这是对当前已发布要求的只读投影，不是新的要求版本，也没有 checklist 表；不改变要求、确认或核验状态。
+- 投影 profile 采用已确认的 18 项骨架：资格 13（9 项通用 + 4 项项目特定资格）+ 商务 5；技术评审不进入清单，原条款仍保留在 `GET /requirements`。`status` 区分 `needs_review / missing / not_applicable`；项目明确写“无特定资格要求”时，项目特定模板项为 `not_applicable` 并引用该“无”原文，不能伪造为缺失要求。
+- `domain.schema.json` 增补 `ChecklistSourceRef/Score/Item/Group/Excluded/Summary/Scope/Projection`；`openapi.json` 增补该操作及响应组件。来源页字段由当前解析块只读回填：`page_index` 为引用权威，`printed_page_label` 只显示，缺失不猜测。
+- 该接口是已实现扩展，不表示 18 项模板适用于所有项目、不表示评分总分、也不表示旧 S04.1 样本的页码缺口已解决。

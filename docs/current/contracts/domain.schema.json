@@ -219,6 +219,28 @@
         },
         "source_method": {
           "$ref": "#/$defs/SourceMethod"
+        },
+        "file_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "parse_job_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "page_index": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "printed_page_label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requirement_id": {
+          "$ref": "#/$defs/Id"
         }
       },
       "required": [
@@ -226,7 +248,7 @@
         "quote"
       ],
       "additionalProperties": false,
-      "description": "source_method由后端按正式源块派生；视觉观察quote不是OCR逐字原文。"
+      "description": "source_method由后端按正式源块派生；视觉观察quote不是OCR逐字原文。file_id/parse_job_id/page_index/printed_page_label为后端按block_id回填的展示定位，不改变引用真值；页码为物理PDF页，printed_page_label仅显示。"
     },
     "SourceBlock": {
       "type": "object",
@@ -3613,6 +3635,394 @@
         "coverage",
         "questions",
         "snapshot_hash"
+      ],
+      "additionalProperties": false
+    },
+    "ChecklistSourceRef": {
+      "type": "object",
+      "properties": {
+        "block_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parse_job_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "page_index": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "printed_page_label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_method": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceMethod"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requirement_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "block_id",
+        "quote"
+      ],
+      "additionalProperties": false
+    },
+    "ChecklistScoreCandidate": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "ChecklistScore": {
+      "type": "object",
+      "properties": {
+        "points": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChecklistScoreCandidate"
+          }
+        }
+      },
+      "required": [
+        "points",
+        "text",
+        "candidates"
+      ],
+      "additionalProperties": false
+    },
+    "ChecklistItem": {
+      "type": "object",
+      "properties": {
+        "item_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "item_no": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "qualification",
+            "commercial"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "review_content": {
+          "type": "string"
+        },
+        "requirement_text": {
+          "type": "string"
+        },
+        "evidence_required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "score": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChecklistScore"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChecklistSourceRef"
+          }
+        },
+        "requirement_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "needs_review",
+            "missing",
+            "not_applicable"
+          ]
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "item_key",
+        "item_no",
+        "stage",
+        "title",
+        "review_content",
+        "requirement_text",
+        "evidence_required",
+        "source_refs",
+        "requirement_ids",
+        "status",
+        "questions"
+      ],
+      "additionalProperties": false
+    },
+    "ChecklistGroup": {
+      "type": "object",
+      "properties": {
+        "stage": {
+          "type": "string",
+          "enum": [
+            "qualification",
+            "commercial"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChecklistItem"
+          }
+        }
+      },
+      "required": [
+        "stage",
+        "title",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "ChecklistExcluded": {
+      "type": "object",
+      "properties": {
+        "requirement_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "title": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "technical",
+            "procedural",
+            "unprojected",
+            "out_of_scope"
+          ]
+        }
+      },
+      "required": [
+        "requirement_id",
+        "title",
+        "category",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "ChecklistSummary": {
+      "type": "object",
+      "properties": {
+        "requirements_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "included_requirements": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checklist_items": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missing_items": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source_refs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "technical_excluded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "procedural_excluded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unprojected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "not_applicable_items": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "requirements_total",
+        "included_requirements",
+        "checklist_items",
+        "missing_items",
+        "source_refs",
+        "technical_excluded",
+        "procedural_excluded",
+        "unprojected",
+        "not_applicable_items"
+      ],
+      "additionalProperties": false
+    },
+    "ChecklistProjection": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "profile_version": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "object",
+          "properties": {
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "qualification",
+                  "commercial"
+                ]
+              }
+            },
+            "technical_included": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "stages",
+            "technical_included",
+            "note"
+          ],
+          "additionalProperties": false
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "projected",
+            "no_requirements"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChecklistItem"
+          }
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChecklistGroup"
+          }
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChecklistExcluded"
+          }
+        },
+        "summary": {
+          "$ref": "#/$defs/ChecklistSummary"
+        }
+      },
+      "required": [
+        "project_id",
+        "profile_version",
+        "scope",
+        "status",
+        "items",
+        "groups",
+        "excluded",
+        "summary"
       ],
       "additionalProperties": false
     }

@@ -231,7 +231,7 @@ export default function Projects() {
         open={create}
         onCancel={() => setCreate(false)}
         footer={null}
-        destroyOnClose
+        destroyOnHidden
       >
         <ProjectForm close={() => setCreate(false)} refresh={refresh} />
       </Modal>

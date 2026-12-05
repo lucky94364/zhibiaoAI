@@ -8,10 +8,11 @@ import {
   useParams,
 } from "react-router-dom";
 import { Alert, Button, Card, Modal, Space, Spin, Tag, Typography } from "antd";
-import { get } from "../../api/client";
+import { ApiError, get } from "../../api/client";
 import type {
   Activity,
   Capabilities,
+  ChecklistProjection,
   FileRecord,
   Material,
   Matrix,
@@ -70,6 +71,7 @@ export default function Workspace() {
         activity,
         capabilities,
         intake,
+        checklist,
       ] = await Promise.all([
         get<Project>(path, c.signal),
         get<{ items: FileRecord[] }>(path + "/files", c.signal),
@@ -85,6 +87,15 @@ export default function Workspace() {
         get<Activity>(path + "/activity", c.signal),
         get<Capabilities>("/capabilities", c.signal),
         get<Bag>(path + "/tender-intake", c.signal),
+        get<ChecklistProjection>(path + "/checklist", c.signal).catch(
+          (error) => {
+            // A still-running older backend has no checklist route. Keep the
+            // rest of the workbench usable and explain the missing projection
+            // instead of blanking the whole project page.
+            if (error instanceof ApiError && error.status === 404) return null;
+            throw error;
+          },
+        ),
       ]);
       if (!live.current || c.signal.aborted || n !== generation.current) return;
       const result = {
@@ -97,6 +108,7 @@ export default function Workspace() {
         activity,
         capabilities,
         intake: intake.intake,
+        checklist,
       };
       latest.current = result;
       setData(result);
@@ -272,7 +284,7 @@ export default function Workspace() {
         onCancel={() => setEdit(undefined)}
         footer={null}
         width={720}
-        destroyOnClose
+        destroyOnHidden
       >
         {edit && (
           <ProjectForm

@@ -53,7 +53,70 @@ export interface Ref {
   quote: string;
   file_id?: string;
   parse_job_id?: string;
-  page_index?: number;
+  page_index?: number | null;
+  printed_page_label?: string | null;
+  source_method?: string | null;
+}
+export interface ChecklistSourceRef extends Ref {
+  requirement_id?: string | null;
+}
+export interface ChecklistScoreCandidate {
+  value: number;
+  text: string;
+}
+export interface ChecklistScore {
+  points: number | null;
+  text: string | null;
+  candidates: ChecklistScoreCandidate[];
+}
+export interface ChecklistItem {
+  item_key: string;
+  item_no: string;
+  stage: "qualification" | "commercial";
+  title: string;
+  review_content: string;
+  requirement_text: string;
+  evidence_required: string[];
+  score: ChecklistScore | null;
+  source_refs: ChecklistSourceRef[];
+  requirement_ids: string[];
+  status: "needs_review" | "missing" | "not_applicable";
+  questions: string[];
+}
+export interface ChecklistGroup {
+  stage: "qualification" | "commercial";
+  title: string;
+  items: ChecklistItem[];
+}
+export interface ChecklistExcluded {
+  requirement_id: string;
+  title: string;
+  category: string;
+  reason: "technical" | "procedural" | "unprojected" | "out_of_scope";
+}
+export interface ChecklistProjection {
+  project_id: string;
+  profile_version: string;
+  scope: {
+    stages: Array<"qualification" | "commercial">;
+    technical_included: false;
+    note: string;
+  };
+  status: "projected" | "no_requirements";
+  items: ChecklistItem[];
+  groups: ChecklistGroup[];
+  excluded: ChecklistExcluded[];
+  summary: {
+    requirements_total: number;
+    included_requirements: number;
+    checklist_items: number;
+    missing_items: number;
+    source_refs: number;
+    technical_excluded: number;
+    procedural_excluded: number;
+    unprojected: number;
+    not_applicable_items: number;
+  };
 }
 export interface Requirement {
   requirement_id: string;

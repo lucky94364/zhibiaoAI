@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 from time import perf_counter
 from sqlalchemy import select, insert, update
-from app.models import projects, requirements, files, jobs, review_records
+from app.models import projects, requirements, files, jobs, review_records, source_blocks
 from app.services.common import DomainError, digest, new_id, now
 from app.services.projects import get_project
 from app.services.idempotency import perform_once
@@ -33,6 +33,50 @@ def _provider_ids(calls):
 
 def candidate_view(row):
     return {key:deepcopy(row[key+'_json' if key in JSON_FIELDS else key]) for key in FIELDS}
+
+
+def attach_reference_pages(conn, items):
+    """Attach page labels to API/exhibition refs without changing stored JSON.
+
+    Requirements store block_id + verbatim quote as the citation authority.
+    Page index and the printed footer label belong to the parse artifact, so
+    they are joined for display and checklist projection only.  Missing blocks
+    remain page-less instead of being guessed.
+    """
+    refs = []
+    for item in items:
+        refs.extend(item.get('source_refs') or [])
+        for condition in item.get('conditions') or []:
+            refs.extend(condition.get('source_refs') or [])
+    ids = {ref.get('block_id') for ref in refs if isinstance(ref, dict) and ref.get('block_id')}
+    if not ids:
+        return items
+    blocks = {}
+    # Keep each IN (...) below SQLite's host-parameter limit; a large tender can
+    # have more source references than one statement may bind.
+    ordered = sorted(ids)
+    for start in range(0, len(ordered), 500):
+        blocks.update({
+            row['id']: row for row in conn.execute(
+                select(source_blocks).where(source_blocks.c.id.in_(ordered[start:start + 500]))
+            ).mappings()
+        })
+    for item in items:
+        for collection in [item.get('source_refs') or []] + [
+            condition.get('source_refs') or [] for condition in item.get('conditions') or []
+        ]:
+            for ref in collection:
+                if not isinstance(ref, dict):
+                    continue
+                block = blocks.get(ref.get('block_id'))
+                if not block:
+                    continue
+                ref['file_id'] = block['file_id']
+                ref['parse_job_id'] = block['parse_job_id']
+                ref['page_index'] = block['page_index']
+                ref['printed_page_label'] = block['printed_page_label']
+                ref.setdefault('source_method', block['method'])
+    return items
 
 
 def basis(project):
@@ -360,6 +404,7 @@ class RequirementService:
                 for row in rows: current.setdefault(row['requirement_id'],row)
                 rows = list(current.values())
             items = [self._view(conn,project,row) for row in rows]
+            attach_reference_pages(conn, items)
             job = conn.execute(select(jobs).where(jobs.c.id==project['current_requirement_job_id'])).mappings().first()
             output = job['output_json'] if job else None
             info = {key:deepcopy(output[key]) for key in ('extraction_job_id','provider','is_simulated','scope','coverage','questions','snapshot_hash')} if output else None

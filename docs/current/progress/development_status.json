@@ -173,12 +173,12 @@
     "real_negative_controls": "three_passed_real-negatives-20261123-215102"
   },
   "regression": {
-    "verified_on": "2026-11-24",
-    "tests_passed": 210,
+    "verified_on": "2026-12-05",
+    "tests_passed": 233,
     "warnings": 1,
-    "scope": "deterministic_program_boundaries_only",
-    "evidence_file": "S09.md",
-    "elapsed_seconds": 161.89
+    "scope": "deterministic_program_boundaries_only; includes checklist projection v1 read-only",
+    "evidence_file": "S06.md",
+    "elapsed_seconds": 88.66
   },
   "coordination_review": {
     "date": "2026-11-24",
@@ -208,7 +208,15 @@
     "real_runs_file": "S10_real_runs.json",
     "business_accuracy_verified": false,
     "complete_business_loop": false,
-    "next_stage_authorized": false
+    "next_stage_authorized": false,
+    "projects_boot_fix": {
+      "date": "2026-12-05",
+      "status": "verified",
+      "evidence_file": "S06.md",
+      "cause": "TenderStart called useWorkspace outside WorkspaceContext on /projects; React unmounted the page",
+      "fix": "TenderStart reads /capabilities directly; no workspace context required",
+      "verification": "Vite 5173 clean load rendered upload panel and project table without the 工作区未加载 exception"
+    }
   },
   "s10_delivery_review": {
     "status": "ready_for_review",
@@ -256,5 +264,26 @@
       "activation": "local API/worker restarted after zero active/queued tasks",
       "validation": "12 passed,5.44s; observed deterministic peak 1/4, not real-provider throughput acceptance"
     }
+  },
+  "checklist_projection": {
+    "version": "v1",
+    "status": "implemented_read_only_pending_user_acceptance",
+    "evidence_file": "S06.md",
+    "scope": "18项=资格13（9通用+4市政特定）+商务5；技术评审及4项表外资格不建项；只读投影，无新表/迁移，未改提示词，未调用真实模型",
+    "verified_on": "2026-12-05",
+    "http_sample": {
+      "project_id": "PRJ-d21e029d-4f0b-4848-bf64-d42edc2c4f3e",
+      "requirements_total": 170,
+      "included_requirements": 31,
+      "checklist_items": 18,
+      "missing_items": 0,
+      "not_applicable_items": 4,
+      "source_refs": 307,
+      "technical_excluded": 7,
+      "procedural_excluded": 70,
+      "unprojected": 62
+    },
+    "tests": "233 passed, 1 skipped; frontend typecheck/build passed; alembic check clean",
+    "limits": "旧S04.1样本多数来源无page_index，页码待S04.2重解析；分值仅候选不总分；无清单表/冻结/导出；未真实模型重跑"
   }
 }

@@ -5,12 +5,15 @@ import {
   Card,
   Input,
   Modal,
+  Segmented,
   Select,
   Space,
   Table,
+  Tag,
   Typography,
 } from "antd";
 import TenderProgress from "./TenderIntake";
+import Checklist from "./Checklist";
 import type { Requirement } from "../../api/types";
 import {
   Details,
@@ -43,10 +46,16 @@ export default function Requirements() {
     [filter, setFilter] = useState("all"),
     [edit, setEdit] = useState<Requirement>(),
     [text, setText] = useState(""),
+    [view, setView] = useState<"checklist" | "clauses">("checklist"),
     [invalid, setInvalid] = useState(""),
     [review, setReview] = useState<Requirement>(),
     [note, setNote] = useState(""),
     [reviewRevision, setReviewRevision] = useState(w.project.input_revision);
+  const technicalIds = new Set(
+    (w.checklist?.excluded || [])
+      .filter((row) => row.reason === "technical")
+      .map((row) => row.requirement_id),
+  );
   const items = w.requirements.filter(
     (r) =>
       filter === "all" ||
@@ -75,22 +84,28 @@ export default function Requirements() {
       <div className="page-heading">
         <div>
           <Typography.Title level={3}>要求清单</Typography.Title>
-          <p>领域、业务影响与处理方式分开记录。确认仅针对当前要求版本。</p>
+          <p>
+            {view === "checklist"
+              ? "按资格与商务核验项组织；每一项保留来源要求、页码和证明材料，技术评审本次不纳入。"
+              : "领域、业务影响与处理方式分开记录。确认仅针对当前要求版本。"}
+          </p>
         </div>
-        <Button
-          type="primary"
-          disabled={w.busy || !selected.length}
-          onClick={() =>
-            void w.mutate(
-              mutation(`/projects/${w.project.project_id}/verifications`, {
-                requirement_ids: selected,
-                expected_input_revision: w.project.input_revision,
-              }),
-            )
-          }
-        >
-          核验所选范围（{selected.length}）
-        </Button>
+        {view === "clauses" && (
+          <Button
+            type="primary"
+            disabled={w.busy || !selected.length}
+            onClick={() =>
+              void w.mutate(
+                mutation(`/projects/${w.project.project_id}/verifications`, {
+                  requirement_ids: selected,
+                  expected_input_revision: w.project.input_revision,
+                }),
+              )
+            }
+          >
+            核验所选范围（{selected.length}）
+          </Button>
+        )}
       </div>
       <Card title="提取范围与覆盖" className="section-gap">
         {w.extraction ? (
@@ -131,6 +146,26 @@ export default function Requirements() {
           <p>尚无已发布要求提取。请在文件与材料页上传招标文件、解析后提取。</p>
         )}
       </Card>
+      <Segmented
+        className="section-gap"
+        value={view}
+        onChange={(value) => setView(value as "checklist" | "clauses")}
+        options={[
+          { label: "核验清单（项目交付视图）", value: "checklist" },
+          { label: `全部条款（${w.requirements.length}）`, value: "clauses" },
+        ]}
+      />
+      {view === "checklist" ? (
+        <Checklist data={w.checklist} open={w.source} />
+      ) : (
+        <>
+      <Alert
+        className="section-gap"
+        type="info"
+        showIcon
+        message="全部条款包含技术评审原文；核验清单不包含技术评审"
+        description="这里保留已发布要求用于追溯和修订，不代表技术评审已纳入本次清单。需要按资格/商务项验收时请切换到核验清单。"
+      />
       <Space className="section-gap">
         <Select
           aria-label="要求筛选"
@@ -176,10 +211,13 @@ export default function Requirements() {
             render: (_, r) => (
               <>
                 <strong>{r.title}</strong>
+                {technicalIds.has(r.requirement_id) && (
+                  <Tag color="orange">技术评审 · 清单外</Tag>
+                )}
                 <div className="muted">
                   {r.requirement_id} · r{r.revision}
                 </div>
-                <References refs={r.source_refs} open={w.source} />
+                <References refs={r.source_refs} open={w.source} limit={3} />
               </>
             ),
           },
@@ -257,7 +295,7 @@ export default function Requirements() {
                   <b>
                     {c.condition_key} · {c.description}
                   </b>
-                  <References refs={c.source_refs} open={w.source} />
+                  <References refs={c.source_refs} open={w.source} limit={3} />
                 </div>
               ))}
               <Details value={r} />
@@ -265,6 +303,8 @@ export default function Requirements() {
           ),
         }}
       />
+        </>
+      )}
       <Modal
         title={`修订要求 · r${edit?.revision}`}
         open={!!edit}
