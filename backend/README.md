@@ -76,7 +76,7 @@ uv run python scripts/smoke_s04.py
 
 准备脚本只操作 var/tools：下载并校验固定 sha256 的 tessdata_fast 中文模型，复制本机 eng/osd；macOS 用已有 Songti TTC 的第一字体生成本地 TTF（fonttools 为开发依赖）。其他机器需使用自己的合法 CJK 字体和实际 tessdata 路径。字体、模型不进 Git；模型来源 https://github.com/tesseract-ocr/tessdata_fast，中文模型 sha256=a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730。CLI 引擎、语言加载实测成功才把 OCR capability 标 available；默认仍 none。
 
-根配置可用 ZB_TESSDATA_DIR、ZB_OCR_LANGUAGES、ZB_TESSERACT_BIN、ZB_LIBREOFFICE_BIN、ZB_WORD_FONT_DIR、ZB_PARSE_TIMEOUT_SECONDS、ZB_RENDER_SCALE。工具需在 API/worker 相同环境下可访问。本机 soffice 来自 Codex runtime，版本 LibreOfficeDev 26.8.0.0.alpha0。隔离临时目录/profile，受控参数和超时转换，字体目录由独立 Fontconfig 配置提供；保留冻结 PDF 和转换版本。DOCX 原生段落/单元格锚点不冒充物理页；字符缺口使 parse_state=partial，仍需人工抽查冻结版。原生段落/表格采用 python-docx 的段落索引和表格网格行/列索引，合并单元格可能有重复网格视图。
+根配置可用 ZB_TESSDATA_DIR、ZB_OCR_LANGUAGES、ZB_TESSERACT_BIN、ZB_LIBREOFFICE_BIN、ZB_WORD_FONT_DIR、ZB_PARSE_TIMEOUT_SECONDS、ZB_RENDER_SCALE。工具需在 API/worker 相同环境下可访问。`ZB_LAYOUT_CONVERTER=auto` 时只上传 Word 会调用 LibreOffice 自动生成冻结 PDF；上传配套 PDF 始终优先。`ZB_LIBREOFFICE_BIN` 可写绝对路径或相对项目根目录，留空则从 PATH 查 `soffice`；相对路径会在转换前按项目根解析，避免在临时工作目录下误判转换器不可用。本机 2026-12-05 用未跟踪的便携 LibreOffice 26.8.3.1 实测 Word-only：授权样本 34 页/304 块，分页与 36 页人工 PDF 不一一对应但内容一致。未安装转换器时仍只保留 Word 原文，不能按页引用。隔离临时目录/profile，受控参数和超时转换，字体目录由独立 Fontconfig 配置提供；保留冻结 PDF 和转换版本。DOCX 原生段落/单元格锚点不冒充物理页；字符缺口使 parse_state=partial，仍需人工抽查冻结版。原生段落/表格采用 python-docx 的段落索引和表格网格行/列索引，合并单元格可能有重复网格视图。
 
 部分失败的技术 job 标 failed（可明确重试），file 可为 partial；成功页、旧块和旧产物保留。有效发布同时检查 file.current_parse_job_id、文件指纹、running/claim_token；迟到结果只留历史。普通上传文件始终 pending，本阶段不发布材料或替换版本。已生成页面图不代表模型已看图。中断任务需恢复后明确重试，不自动重放。
 

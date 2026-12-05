@@ -9,7 +9,8 @@ import { mutation, useMutation, useWorkspace } from "./shared";
  * request reuses this same body/key; reading or remounting never starts work. */
 export function TenderStart({ refresh }: { refresh: () => Promise<void> }) {
   const navigate = useNavigate(), locked = useRef(false);
-  const action = useMutation(refresh);
+  const action = useMutation(refresh), w = useWorkspace();
+  const canConvert = w.capabilities.word_converter === "available";
   const [selected, setSelected] = useState<File>();
   const [layout, setLayout] = useState<File>();
   const word = /^.*\.docx?$/i.test(selected?.name || "");
@@ -30,8 +31,8 @@ export function TenderStart({ refresh }: { refresh: () => Promise<void> }) {
   function choose(file?: File) {
     if (!file) return;
     setSelected(file); setLayout(undefined);
-    // PDFs and images already carry their own page identity.  Word needs a
-    // companion layout PDF in environments without LibreOffice.
+    // PDFs and images already carry their own page identity.  Word can use a
+    // companion PDF, or the configured LibreOffice converter when available.
     if (!/\.docx?$/i.test(file.name)) { setSelected(undefined); void upload(file); }
   }
   return <Card className="tender-start">
@@ -44,15 +45,15 @@ export function TenderStart({ refresh }: { refresh: () => Promise<void> }) {
     </label>
     {word && <div className="section-gap">
       <p><strong>已选择 Word：{selected?.name}</strong></p>
-      <p className="muted">Word 本身没有稳定物理页码。请上传同一文档导出的 PDF 作为页码基准；没有 PDF 时会保留 Word 原文，但不能用于按页引用。</p>
+      <p className="muted">Word 本身没有稳定物理页码。上传同一文档导出的 PDF 最稳；没有配套 PDF 时，系统会{ canConvert ? "尝试用 LibreOffice 自动转成冻结 PDF，再按页解析" : "保留 Word 原文，当前环境未检测到 LibreOffice，不能按页引用" }。自动转换的字体和分页仍可能与 Word 略有差异。</p>
       <label className="upload-button">
-        {layout ? `已选择配套 PDF：${layout.name}` : "选择配套冻结 PDF（推荐）"}
+        {layout ? `已选择配套 PDF：${layout.name}` : "选择配套冻结 PDF（推荐，页码最稳）"}
         <input aria-label="选择配套冻结 PDF" type="file" accept=".pdf" disabled={action.busy}
           onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; setLayout(file); }} />
       </label>
       <Button type="primary" className="section-gap" loading={action.busy}
         onClick={() => selected && void upload(selected, layout)}>
-        {layout ? "上传 Word 和配套 PDF 并提取" : "仅按 Word 原文解析（无可靠页码）"}
+        {layout ? "上传 Word 和配套 PDF 并提取" : canConvert ? "上传 Word 并自动转 PDF" : "仅按 Word 原文解析（无可靠页码）"}
       </Button>
     </div>}
     <p className="muted">后续核对材料时再补充必要信息；日期可选，不按系统当前时间限制上传或提取；配置后仍用于有效期等条款核对。</p>

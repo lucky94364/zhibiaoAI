@@ -82,6 +82,24 @@ class Settings(BaseSettings):
     def root_storage(cls, value: Path) -> Path:
         return (PROJECT_ROOT / value).resolve()
 
+    @field_validator("libreoffice_bin")
+    @classmethod
+    def root_binary(cls, value: str) -> str:
+        """Resolve relative converter paths before soffice changes its cwd.
+
+        LibreOffice runs the conversion from a temporary directory.  A relative
+        ZB_LIBREOFFICE_BIN would otherwise be looked up below that directory and
+        silently degrade a Word-only parse to page-less native text.
+        """
+        if not value:
+            return value
+        path = Path(value).expanduser()
+        if path.is_absolute():
+            return str(path)
+        candidate = (PROJECT_ROOT / path).resolve()
+        # Leave a bare command name (for example "soffice") for PATH lookup.
+        return str(candidate) if candidate.exists() or "/" in value else value
+
     @field_validator('model_capability_file')
     @classmethod
     def capability_path(cls,value):

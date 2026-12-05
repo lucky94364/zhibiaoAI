@@ -56,7 +56,7 @@ def convert(path, suffix, directory, settings):
     info = converter(settings)
     if info is None:
         raise RuntimeError('CONVERTER_UNAVAILABLE')
-    directory = Path(directory)
+    directory = Path(directory).resolve()
     source = directory / ('source' + suffix)
     shutil.copyfile(path, source)
     out = directory / 'converted'

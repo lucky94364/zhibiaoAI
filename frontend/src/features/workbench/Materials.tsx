@@ -47,7 +47,7 @@ export const materialTypes = [
 ];
 const options = materialTypes.map((value) => ({ value, label: words[value] }));
 export default function Materials() {
-  const w = useWorkspace(),
+  const w = useWorkspace(), canConvert = w.capabilities.word_converter === "available",
     [fileIds, setFileIds] = useState<React.Key[]>([]),
     [mids, setMids] = useState<React.Key[]>([]),
     [kind, setKind] = useState<"tender" | "material">("tender"),
@@ -119,7 +119,7 @@ export default function Materials() {
           />
         </label>
         <label className="upload-button secondary">
-          {layoutFile ? `配套 PDF：${layoutFile.name}` : "配套冻结 PDF（单个 Word 可选）"}
+          {layoutFile ? `配套 PDF：${layoutFile.name}` : canConvert ? "配套冻结 PDF（单个 Word 可选，不选则自动转换）" : "配套冻结 PDF（单个 Word 可选）"}
           <input
             aria-label="配套冻结 PDF（单个 Word 可选）"
             disabled={w.busy}
@@ -167,7 +167,7 @@ export default function Materials() {
       </div>
       <Alert
         type="info"
-        message="上传只保存原件；请先解析，再选择相同用途文件提取。pending材料不会立即成为有效证据。补材所属文件由父操作编排。"
+        message="上传只保存原件；请先解析，再选择相同用途文件提取。Word 未选配套 PDF 时，单个文件会在转换器可用时自动转 PDF；批量上传不会猜测 PDF 归属。pending材料不会立即成为有效证据。"
       />
       <div className="file-browser">
         <aside>

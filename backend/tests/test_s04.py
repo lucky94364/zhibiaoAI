@@ -10,11 +10,19 @@ from app.services.parsing import ParseService
 from app.parsers import word
 from app.tasks.store import JobStore
 from app.tasks.worker import run_once
-from app.settings import PROJECT_ROOT
+from app.settings import PROJECT_ROOT, Settings
 from test_s02 import env, create, validate
 from test_s03 import upload
 
 SAMPLES = PROJECT_ROOT / 'docs/group_platform_materials_v1/samples'
+
+
+def test_relative_converter_binary_path_is_project_rooted():
+    """A relative ZB_LIBREOFFICE_BIN must not depend on soffice's temp cwd."""
+    relative = Settings(_env_file=None, libreoffice_bin='docs/current/README.md')
+    assert Path(relative.libreoffice_bin) == PROJECT_ROOT / 'docs/current/README.md'
+    bare = Settings(_env_file=None, libreoffice_bin='soffice')
+    assert bare.libreoffice_bin == 'soffice'
 
 
 def parse(env, data, name, key='one', settings=None, layout=None):
@@ -170,9 +178,13 @@ def test_real_docx_conversion(env):
         pytest.skip('LibreOffice is not installed; provided-PDF path is tested separately')
     fid, jid, service = parse(env, stream.getvalue(), 'conversion.docx')
     output = JobStore(env[0]).get(jid)['output']
+    assert output['parse_state'] == 'succeeded'
     assert output['converter_name'] == 'libreoffice'
+    assert output['converter_origin'] == 'docx_conversion'
     assert output['converter_version'].startswith('LibreOffice')
     assert output['layout_pdf']['key']
+    assert output['markdown']['pages'] == 1
+    assert '模拟合同' in env[1].get(f'/api/v1/files/{fid}/markdown', params={'page': 1}).content.decode('utf-8')
     assert output['visual_assets']
     assert any(b['page_index'] == 1 and '10%' in b['text'] for b in output['blocks'])
     assert all(b['page_index'] is not None for b in service.detail(fid)['blocks'])
