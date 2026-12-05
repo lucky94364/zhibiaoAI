@@ -53,6 +53,7 @@ Index('ix_jobs_recovery', jobs.c.state, jobs.c.heartbeat_at)
 files = scoped('files', col('logical_file_id'), col('version_no', Integer), col('replaces_file_id', nullable=True),
     col('supplement_operation_id', nullable=True), col('source_kind'), col('original_name'), col('relative_path'), col('sha256'), col('storage_key'),
     col('page_count', Integer, nullable=True), col('active_state'), col('parse_state'), col('current_parse_job_id', nullable=True), col('latest_material_job_id', nullable=True), col('error_json', JSON, nullable=True),
+    col('layout_storage_key', nullable=True), col('layout_sha256', nullable=True), col('layout_original_name', nullable=True),
     constraints=(UniqueConstraint('logical_file_id', 'version_no'), ref('replaces_file_id', 'files'), ref('current_parse_job_id', 'jobs'),
         CheckConstraint('version_no >= 1', name='file_version_positive'),
         state('active_state', 'pending active superseded disabled'), state('parse_state', 'pending processing succeeded partial failed')))

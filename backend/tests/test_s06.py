@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import select, update, insert
 from fastapi.testclient import TestClient
 from app.main import create_app
-from app.models import projects, files, requirements, jobs, review_records
+from app.models import projects, files, requirements, jobs, review_records, source_blocks
 from app.ai.input import EvidenceContext
 from app.ai.port import Workflow
 from app.ai.mock import MockWorkflowAdapter
@@ -326,6 +326,30 @@ def test_cross_batch_q01_q04_reconciliation_keeps_all_any_and_questions(tender):
     assert all('check_state' not in item for item in result['items'])
 
 
+def test_tender_evidence_excludes_page_less_or_fallback_blocks(tender):
+    """Decision B: native Word text without a physical page is view-only and must
+    not become tender AI evidence, even if a historical row still has text."""
+    case,pid,ids=tender; db,_,settings=case
+    first=EvidenceContext(db,settings,pid,ids,'tender')
+    target=next(iter(first.blocks.values()))
+    with db.transaction() as connection:
+        connection.execute(update(source_blocks).where(source_blocks.c.id==target['block_id']).values(page_index=None))
+    filtered=EvidenceContext(db,settings,pid,ids,'tender')
+    assert target['block_id'] not in filtered.blocks
+    # Role is a second guard: even a row with a stale page must not become
+    # evidence when it was produced as view-only fallback text.
+    with db.transaction() as connection:
+        connection.execute(update(source_blocks).where(source_blocks.c.id==target['block_id']).values(
+            page_index=1, quality_json={**target['quality'], 'role':'fallback_view_only'}))
+    role_filtered=EvidenceContext(db,settings,pid,ids,'tender')
+    assert target['block_id'] not in role_filtered.blocks
+    with db.transaction() as connection:
+        connection.execute(update(source_blocks).where(source_blocks.c.file_id.in_(ids)).values(page_index=None))
+    with pytest.raises(DomainError) as error:
+        EvidenceContext(db,settings,pid,ids,'tender')
+    assert error.value.code=='AI_OUTPUT_INVALID'
+
+
 @pytest.mark.parametrize('bad',['condition','any','quote','refs','ambiguity'])
 def test_unsafe_reconciliation_does_not_replace_existing_list(tender,bad):
     env,pid,ids=tender;db,client,settings=env
@@ -475,17 +499,15 @@ def test_unreadable_tender_preserves_previous_list(tender):
     fid=response.json()['file_id'];parser=ParseService(db,settings);parser.request(fid,{},'image-parse','tester')
     run_once(JobStore(db),{'parse':parser.handle})
     body=ExtractionRequest(file_ids=[fid],expected_input_revision=2)
-    accepted=RequirementService(db,settings).request(pid,body,'unread','tester')
-    run(tender)
-    job=JobStore(db).get(accepted['job_id'])
-    assert job['state']=='failed' and job['output']['coverage']['complete'] is False
-    assert job['output']['coverage']['parse_issues']
+    with pytest.raises(DomainError) as error:
+        RequirementService(db,settings).request(pid,body,'unread','tester')
+    assert error.value.code=='AI_OUTPUT_INVALID'
     assert listing(tender)==before
 
 
 def test_overlong_block_rejected_before_enqueue(tender):
     env,pid,ids=tender;db,_,settings=env
-    settings=settings.model_copy(update={'requirement_batch_chars':100})
+    settings=settings.model_copy(update={'requirement_batch_chars':20})
     with pytest.raises(DomainError) as error:
         RequirementService(db,settings).request(pid,ExtractionRequest(file_ids=ids,expected_input_revision=1),'limit-chars','tester')
     assert error.value.code=='AI_INPUT_LIMIT'

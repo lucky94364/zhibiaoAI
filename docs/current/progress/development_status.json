@@ -1,6 +1,6 @@
 {
   "baseline_version": "2.1",
-  "updated_on": "2026-11-24",
+  "updated_on": "2026-12-04",
   "application_implemented": false,
   "document_preparation": "complete",
   "external_workflow_api": "retired_by_decision_2026-11-23",
@@ -33,7 +33,9 @@
       "title": "解析、OCR与来源预览",
       "status": "partial",
       "evidence_file": "S04.md",
-      "scope": "真实PDF/PNG、Tesseract及合成DOCX已验证；授权业务DOCX实际解析36页713块，冻结排版仍需人工对照，公开DOC未验收"
+      "scope": "真实PDF/PNG、Tesseract及合成DOCX已验证；授权业务DOCX配套冻结PDF实际解析36页306个页绑定块，并生成按页Markdown；LibreOffice转换、任意Word版式人工对照和真实模型页码验收仍未完成",
+      "last_verified_on": "2026-12-04",
+      "verification": "227 passed,1 skipped(本机无LibreOffice); 授权DOCX+配套PDF 36页/306块/36页Markdown，第19页跨页表行偏移修复; frontend build通过; 未重跑真实模型"
     },
     {
       "id": "S05",
@@ -85,9 +87,9 @@
       "title": "前端工作台",
       "status": "integrated",
       "evidence_file": "S10.md",
-      "scope": "真实API工作台限定集成；真实模拟材料上传/提取/核验/替换与失败恢复；全部needs_review，非完整覆盖或业务准确率",
-      "last_verified_on": "2026-11-24",
-      "verification": "212 passed,143.42s,1 existing warning; TypeScript/build and browser real API acceptance; WF01 17/19 incomplete; see S10_real_runs.json"
+      "scope": "真实API工作台限定集成；新增来源抽屉页图/冻结PDF/本页Markdown三视图及Word配套PDF上传；真实模拟材料上传/提取/核验/替换与失败恢复；全部needs_review，非完整覆盖或业务准确率",
+      "last_verified_on": "2026-12-04",
+      "verification": "227 passed,1 skipped; frontend typecheck/build通过; 既有212项真实浏览器验收保留; 本轮隔离样本浏览器目视核对页图/冻结PDF/第19页Markdown三视图通过，未重复完整业务E2E"
     },
     {
       "id": "S11",

@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     parse_timeout_seconds: int = 120
     render_scale: float = 2.0
     libreoffice_bin: str = ""
+    # auto: supplied PDF first, else LibreOffice; provided_pdf: uploaded PDF only;
+    # none: keep native Word text view-only with no page identity.
+    layout_converter: Literal["auto", "libreoffice", "provided_pdf", "none"] = "auto"
     demo_actor_id: str = "demo-user"
 
     @field_validator("task_concurrency", mode="before")

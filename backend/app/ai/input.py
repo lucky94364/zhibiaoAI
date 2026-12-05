@@ -43,6 +43,19 @@ class EvidenceContext:
                 for b in connection.execute(select(source_blocks).where(source_blocks.c.file_id == file_id, source_blocks.c.parse_job_id == job['id'], source_blocks.c.method.in_(['native_text','ocr']))).mappings():
                     block = block_view(b)
                     schema_validate('SourceBlock', block)
+                    quality = block.get('quality') or {}
+                    # Fallback text is view-only for every source: it has no
+                    # page identity and must not become evidence by changing the
+                    # source kind.  This does not delete historical rows.
+                    if quality.get('role') == 'fallback_view_only':
+                        continue
+                    if source_kind == 'tender':
+                        # Page identity is the tender citation key.  OCR
+                        # supplements are not primary tender text; historical
+                        # page-less blocks remain visible in the UI but are
+                        # excluded from new AI input.
+                        if block.get('page_index') is None or quality.get('role') == 'ocr_supplement':
+                            continue
                     self._blocks[block['block_id']] = block
                 for asset in output.get('visual_assets', []):
                     schema_validate('VisualAsset', asset)
@@ -51,6 +64,8 @@ class EvidenceContext:
                     self._assets[asset['asset_id']] = deepcopy(asset)
                     self._objects[asset['asset_id']] = output['asset_objects'][asset['asset_id']]
                 self._manifest.extend(deepcopy(output.get('page_manifest', [])))
+        if source_kind == 'tender' and not self._blocks:
+            invalid('当前解析没有可定位到物理页的招标原文，请重新解析或补充冻结 PDF')
 
     @property
     def blocks(self):

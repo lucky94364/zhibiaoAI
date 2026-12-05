@@ -18,6 +18,9 @@ class FileRecord(StrictModel):
     supplement_operation_id: str | None = None
     page_count: int | None
     error: dict | None
+    layout_available: bool = False
+    layout_original_name: str | None = None
+    layout_sha256: str | None = None
 
 class FileDetail(StrictModel):
     file: FileRecord
@@ -25,6 +28,7 @@ class FileDetail(StrictModel):
     issues: list[str]
     visual_assets: list[dict] = []
     page_manifest: list[dict] = []
+    artifacts: dict = {}
 
 class FileRecordList(StrictModel):
     items: list[FileRecord]

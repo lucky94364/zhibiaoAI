@@ -22,6 +22,8 @@ def refs(references, context, allowed=None, path=()):
             invalid('原文引用不存在、超范围或摘录不匹配', {'path':[*path,index]})
         if ref.get('source_method', block['method']) != block['method']:
             invalid('来源方法伪装')
+        if getattr(context, 'source_kind', None) == 'tender' and block.get('page_index') is None:
+            invalid('招标引用没有可靠物理页码')
         ref['source_method'] = block['method']
 
 

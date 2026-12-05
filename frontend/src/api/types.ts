@@ -44,6 +44,9 @@ export interface FileRecord {
   current_parse_job_id: string | null;
   latest_material_job_id: string | null;
   supplement_operation_id: string | null;
+  layout_available?: boolean;
+  layout_original_name?: string | null;
+  layout_sha256?: string | null;
 }
 export interface Ref {
   block_id: string;
@@ -132,6 +135,12 @@ export interface FileDetail {
   issues: string[];
   visual_assets: Bag[];
   page_manifest: Bag[];
+  artifacts?: {
+    markdown?: { available?: boolean; sha256?: string | null; chars?: number | null; pages?: number | null };
+    layout_pdf?: { available?: boolean; sha256?: string | null; origin?: string | null; name?: string | null };
+    markdown_pages?: { page_index: number; printed_page_label?: string | null; sha256: string; chars: number; tables: number }[];
+    converter?: { name?: string; version?: string; available?: boolean };
+  };
 }
 export interface Capabilities {
   ai_provider: string;

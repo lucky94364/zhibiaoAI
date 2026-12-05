@@ -12,8 +12,8 @@ def router(database,settings):
     api=APIRouter();service=TenderIntakeService(database,settings)
 
     @api.post('/tender-intakes',status_code=202,operation_id='start_tender_intake')
-    def start(key:Key,file:Annotated[UploadFile,File()],actor:Actor=settings.demo_actor_id):
-        return service.start(file,key,actor)
+    def start(key:Key,file:Annotated[UploadFile,File()],layout_file:Annotated[UploadFile|None,File()]=None,actor:Actor=settings.demo_actor_id):
+        return service.start(file,key,actor,layout_file)
 
     @api.get('/projects/{project_id}/tender-intake',operation_id='get_tender_intake')
     def get(project_id:str):

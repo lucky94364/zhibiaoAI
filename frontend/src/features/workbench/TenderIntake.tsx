@@ -10,10 +10,14 @@ import { mutation, useMutation, useWorkspace } from "./shared";
 export function TenderStart({ refresh }: { refresh: () => Promise<void> }) {
   const navigate = useNavigate(), locked = useRef(false);
   const action = useMutation(refresh);
-  async function upload(file?: File) {
-    if (!file || locked.current) return;
+  const [selected, setSelected] = useState<File>();
+  const [layout, setLayout] = useState<File>();
+  const word = /^.*\.docx?$/i.test(selected?.name || "");
+  async function upload(file: File, companion?: File) {
+    if (locked.current) return;
     locked.current = true;
     const body = new FormData(); body.set("file", file);
+    if (companion) body.set("layout_file", companion);
     const key = intentKey();
     try {
       await action.mutate(async () => {
@@ -23,14 +27,34 @@ export function TenderStart({ refresh }: { refresh: () => Promise<void> }) {
       });
     } finally { locked.current = false; }
   }
+  function choose(file?: File) {
+    if (!file) return;
+    setSelected(file); setLayout(undefined);
+    // PDFs and images already carry their own page identity.  Word needs a
+    // companion layout PDF in environments without LibreOffice.
+    if (!/\.docx?$/i.test(file.name)) { setSelected(undefined); void upload(file); }
+  }
   return <Card className="tender-start">
     <Typography.Title level={2}>上传招标文件，直接提取要求</Typography.Title>
     <p>选择 PDF、Word 或图片，自动保存原件、解析并提取要求。无需先填写投标主体、负责人或截止时间。</p>
     <label className="upload-button">
-      {action.busy ? "正在保存原件…" : "选择招标文件并提取"}
+      {action.busy ? "正在保存原件…" : selected ? "重新选择文件" : "选择招标文件并提取"}
       <input aria-label="选择招标文件并提取" type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" disabled={action.busy}
-        onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; void upload(file); }} />
+        onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; choose(file); }} />
     </label>
+    {word && <div className="section-gap">
+      <p><strong>已选择 Word：{selected?.name}</strong></p>
+      <p className="muted">Word 本身没有稳定物理页码。请上传同一文档导出的 PDF 作为页码基准；没有 PDF 时会保留 Word 原文，但不能用于按页引用。</p>
+      <label className="upload-button">
+        {layout ? `已选择配套 PDF：${layout.name}` : "选择配套冻结 PDF（推荐）"}
+        <input aria-label="选择配套冻结 PDF" type="file" accept=".pdf" disabled={action.busy}
+          onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; setLayout(file); }} />
+      </label>
+      <Button type="primary" className="section-gap" loading={action.busy}
+        onClick={() => selected && void upload(selected, layout)}>
+        {layout ? "上传 Word 和配套 PDF 并提取" : "仅按 Word 原文解析（无可靠页码）"}
+      </Button>
+    </div>}
     <p className="muted">后续核对材料时再补充必要信息；日期可选，不按系统当前时间限制上传或提取；配置后仍用于有效期等条款核对。</p>
     {action.notice}
   </Card>;

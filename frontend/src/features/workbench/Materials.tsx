@@ -58,7 +58,8 @@ export default function Materials() {
     [history, setHistory] = useState(false),
     [tag, setTag] = useState("all"),
     [relation, setRelation] = useState("same_document"),
-    [editRevision, setEditRevision] = useState(w.project.input_revision);
+    [editRevision, setEditRevision] = useState(w.project.input_revision),
+    [layoutFile, setLayoutFile] = useState<File>();
   const [form] = Form.useForm(),
     [groupForm] = Form.useForm();
   const catalog = w.materials.filter(
@@ -68,11 +69,17 @@ export default function Materials() {
   );
   async function upload(list: FileList | null) {
     if (!list) return;
-    const requests = Array.from(list).map((file) => {
+    const files = Array.from(list);
+    // A companion PDF is only unambiguous for a single Word upload.  Batch
+    // uploads keep the fallback text instead of guessing which PDF belongs to
+    // which Word file.
+    const companion = files.length === 1 && /\.docx?$/i.test(files[0].name) ? layoutFile : undefined;
+    const requests = files.map((file) => {
       const body = new FormData();
       body.set("file", file);
       body.set("source_kind", kind);
       body.set("relative_path", file.webkitRelativePath || "");
+      if (companion) body.set("layout_file", companion);
       const key = intentKey();
       return () => write(`/projects/${w.project.project_id}/files`, body, key);
     });
@@ -80,6 +87,7 @@ export default function Materials() {
       for (const request of requests) await request();
       return true;
     });
+    setLayoutFile(undefined);
   }
   const files = (
     <>
@@ -107,6 +115,20 @@ export default function Materials() {
             onChange={(e) => {
               void upload(e.target.files);
               e.target.value = "";
+            }}
+          />
+        </label>
+        <label className="upload-button secondary">
+          {layoutFile ? `配套 PDF：${layoutFile.name}` : "配套冻结 PDF（单个 Word 可选）"}
+          <input
+            aria-label="配套冻结 PDF（单个 Word 可选）"
+            disabled={w.busy}
+            type="file"
+            accept=".pdf"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              setLayoutFile(file);
             }}
           />
         </label>

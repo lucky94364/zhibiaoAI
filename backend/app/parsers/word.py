@@ -1,3 +1,4 @@
+import hashlib
 import shutil
 import os
 import subprocess
@@ -14,6 +15,27 @@ def converter(settings):
         return {'binary': binary, 'version': result.stdout.strip()}
     except (OSError, subprocess.SubprocessError):
         return None
+
+
+def font_fingerprint(settings):
+    """Hash configured font files because pagination depends on their metrics.
+
+    LibreOffice version alone is not a sufficient cache key: replacing a font
+    can move a page break without changing the converter version.
+    """
+    directory = Path(settings.word_font_dir)
+    if not directory.is_dir():
+        return {}
+    result = {}
+    for path in sorted(directory.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in (".ttf", ".otf", ".ttc"):
+            continue
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        result[str(path.relative_to(directory))] = digest.hexdigest()
+    return result
 
 
 def native_docx(path):

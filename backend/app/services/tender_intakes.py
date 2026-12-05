@@ -25,7 +25,7 @@ class TenderIntakeService:
         self.db,self.settings=database,settings
         self.project=ProjectService(database);self.store=JobStore(database)
 
-    def start(self, upload, key, actor):
+    def start(self, upload, key, actor, layout_upload=None):
         """Persist an honest draft and original, then queue parsing exactly once.
 
         Retrying any interrupted HTTP step replays its stage's original key. No
@@ -35,7 +35,7 @@ class TenderIntakeService:
         name=safe_path(upload.filename or '',filename=True)
         p=self.project.create(ProjectCreate(name=PurePosixPath(name).stem), 'intake-project:'+key,actor)
         pid=p['project_id']
-        f=FileService(self.db,self.settings).upload(pid,upload,'tender','', 'intake-file:'+key,actor)
+        f=FileService(self.db,self.settings).upload(pid,upload,'tender','', 'intake-file:'+key,actor,layout_upload)
         accepted=ParseService(self.db,self.settings).request(f['file_id'],{},'intake-parse:'+key,actor)
         with self.db.transaction() as c:
             p=get_project(c,pid);ledger=deepcopy(p['operation_records_json'])
