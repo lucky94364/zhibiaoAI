@@ -1,6 +1,6 @@
 {
   "baseline_version": "2.1",
-  "updated_on": "2026-12-05",
+  "updated_on": "2026-12-06",
   "application_implemented": false,
   "document_preparation": "complete",
   "external_workflow_api": "retired_by_decision_2026-11-23",
@@ -60,9 +60,9 @@
       "title": "材料分类与字段",
       "status": "integrated",
       "evidence_file": "S07.md",
-      "scope": "真实WF02三份模拟材料固定配置连续3轮完整覆盖，全部needs_review；真实空白/主体缺失/图文冲突反例通过；非业务准确率",
-      "last_verified_on": "2026-12-05",
-      "verification": "真实WF02固定配置连续3轮和反例证据保留；本轮新增材料包/逐字段确认/信用字段/只读页级画像/清单核验聚合，249 passed, 1 skipped, 1 warning 全量程序边界回归通过；2026-12-05 真实项目 26.jpg/1.png/10.png 单文件通过（10.png 采用 OCR 辅助策略），47张批量仍因模型漏来源/漏块失败，未做全量准确率验收"
+      "scope": "真实WF02三份模拟材料固定配置连续3轮完整覆盖，全部needs_review；真实空白/主体缺失/图文冲突反例通过；真实项目人工三组23份材料提取并归组；非业务准确率",
+      "last_verified_on": "2026-12-06",
+      "verification": "257 passed, 1 skipped, 1 warning 全量回归；真实 WF02 人工三组 23 份成员材料成功（8/5/10），创建三个 evidence_set 业绩包（20/13/28 条事实），均 needs_review；成员原页保留 current；47 张全量未重跑，非业务准确率验收"
     },
     {
       "id": "S08",
@@ -318,10 +318,10 @@
     "limits": "旧S04.1样本多数来源无page_index，页码待S04.2重解析；分值仅候选不总分；无清单表/冻结/导出；未真实模型重跑"
   },
   "wf02_optimization": {
-    "date": "2026-12-05",
+    "date": "2026-12-06",
     "status": "implemented_integrated_subset",
     "evidence_file": "S07_wf02_optimization.md",
-    "scope": "材料包一次完整WF02、逐字段看图确认、文件级说明（description）与来源事实分层、信用查询结构化与WF03守卫、只读页级画像（页码/水印/质量/跨文件分组提示）、确定性重复检测、award/id_card类别、成员角色、清单核验聚合、重复事实字段保留为冲突、无害重复来源 ID 归一",
+    "scope": "材料包一次完整WF02、逐字段看图确认、文件级说明（description）与来源事实分层、信用查询结构化与WF03守卫、只读页级画像（页码/水印/质量/跨文件分组提示）、确定性重复检测、award/id_card类别、成员角色、清单核验聚合、重复事实字段保留为冲突、无害重复来源 ID 归一；人工三组业绩包（18–25/26–30/31–40）、evidence_set 多主体兼容、额外不可核验引用/页面边缘与单字符质量碎片保守处理",
     "real_model_accuracy_verified": false,
     "data1_deterministic_profile": "47 files/47 pages parsed with Tesseract; watermarks not reliably read; hints only",
     "limits": [
@@ -329,7 +329,8 @@
       "near-duplicate hints are conservative and never auto-delete/auto-group",
       "no full 47-file WF02 semantic acceptance; batch JOB-9f9a4dc9-f871-4c96-ab69-86b31f0f6705 failed at 34.png after 8/47 with duplicate-key output and published nothing; single-file successes do not imply full batch success",
       "description is a file narrative, not pass/fail evidence; facts with empty source_refs are only accepted as unclear/conflicting and remain needs_review",
-      "OCR-auxiliary policy is limited to low-confidence OCR (<65) and validated visual observations; it is not a general OCR cleanup and does not fabricate missing evidence"
+      "manual evidence_set grouping is a human-declared relationship overlay, not automatic clustering or deletion; member atomic materials remain current and all group/member artifacts remain needs_review",
+      "OCR-auxiliary policy is not a general OCR cleanup: low-confidence (<65) unclassified OCR remains auxiliary context, and narrow edge/single-character quality fragments are preserved without facts; readable high-confidence/native omissions still block and missing evidence is never fabricated."
     ],
     "real_project_retest": {
       "date": "2026-12-05",
@@ -348,12 +349,24 @@
     },
     "ocr_auxiliary_policy": {
       "date": "2026-12-05",
-      "visual_fallback": "If a fact has validated visual_refs and a real but non-exact OCR block ref, drop only the untraceable ref, keep the visual source, add a review question; fake block ids/no visual source still fail.",
+      "visual_fallback": "If a fact has validated visual_refs and a real but non-exact OCR block ref, drop only the untraceable ref, keep the visual source, add a review question; fake block ids/no visual source still fail. If no visual ref exists but at least one of several OCR refs passes the strict substring check, keep the valid refs and drop only the extra invalid ones; if none survives, fail closed.",
       "low_confidence_ocr_context": "OCR blocks with confidence <65 on a delivered page may remain unclassified as auxiliary context; they are never facts; coverage.complete may be true but all_blocks_classified=false and material is needs_review. High-confidence/native unclassified blocks still block.",
       "threshold": "LOW_QUALITY_OCR_CONFIDENCE=65.0",
       "evidence_jobs": [
         "JOB-316cde1e-dd42-4803-8fa8-0e8f9c748c06"
-      ]
+      ],
+      "quality_fragments": {
+        "date": "2026-12-06",
+        "rule": "OCR-only unclassified blocks on delivered pages: short non-CJK edge fragment (<=16 chars, confidence<80, punctuation required above 8 chars) or isolated single character (confidence<98) are preserved as quality_fragment_block_ids in unclassified, never facts; complete may be true while all_blocks_classified=false and material is needs_review. Readable high-confidence/native blocks still block.",
+        "evidence": [
+          "18.png seal/table single-character fragments",
+          "20.png/22.png scan-edge fragments"
+        ],
+        "tests": [
+          "test_edge_ocr_noise_is_preserved_without_blocking_publication",
+          "test_one_untraceable_extra_ref_keeps_traceable_fact"
+        ]
+      }
     },
     "description_layer": {
       "date": "2026-12-05",
@@ -380,6 +393,51 @@
       "real_job": "JOB-09856aaa-618b-47e0-922c-176fb37bc8ef",
       "published_material": "MAT-08d051d3-2800-47b1-84a4-ae773d99c288",
       "batch_result": "Earlier 47-file batch JOB-9f9a4dc9-f871-4c96-ab69-86b31f0f6705 still failed at 34.png; full 47-file batch not rerun after this fix."
+    },
+    "evidence_set_policy": {
+      "date": "2026-12-06",
+      "behavior": "For relation_kind=evidence_set only, differing entity_name/person_name/product_model are allowed because buyer/supplier/signers naturally coexist. The conflicting group-level field is set to null and a review question is appended; member values stay unchanged. same_document/duplicate_views still reject subject conflicts.",
+      "tests": [
+        "test_evidence_set_keeps_expected_multiple_parties"
+      ]
+    },
+    "manual_group_runs": {
+      "date": "2026-12-06",
+      "project_id": "PRJ-98462dfb-8c5f-4508-abc5-73022bc6c002",
+      "boundary_source": "human-declared page ranges, not filename clustering",
+      "groups": [
+        {
+          "material_id": "MAT-212cf05a-dc17-43d6-9c50-533fcc1044ce",
+          "title": "南昌理工学院智能教学与实验室项目业绩材料",
+          "files": 8,
+          "facts": 20,
+          "extraction_job": "JOB-3363b1db-8d0b-498a-8b1f-d46b401bf3bd",
+          "coverage_complete": true,
+          "all_blocks_classified": false
+        },
+        {
+          "material_id": "MAT-3ff2841a-5379-4f06-bfd6-03da5a37f4b8",
+          "title": "南昌工学院三期A1#综合楼智能化系统工程项目业绩材料",
+          "files": 5,
+          "facts": 13,
+          "extraction_job": "JOB-ee23eec1-9bec-4e1b-9c93-58246f1a129a",
+          "coverage_complete": true,
+          "all_blocks_classified": true
+        },
+        {
+          "material_id": "MAT-bb40e901-fedd-43c7-be00-564818202767",
+          "title": "江西司法警官职业学院2025年20间智慧教室建设项目业绩材料",
+          "files": 10,
+          "facts": 28,
+          "extraction_job": "JOB-95815989-54b2-4878-ae3b-3e816e83297a",
+          "coverage_complete": true,
+          "all_blocks_classified": false
+        }
+      ],
+      "all_needs_review": true,
+      "wf03_run": false,
+      "full_47_files_passed": false,
+      "limitation": "Only the 23 grouped files were re-extracted; member atomics remain current and are not deleted by grouping."
     }
   }
 }

@@ -150,25 +150,48 @@ def materials(data, context, request, delivered):
                 # Drop only the untraceable refs, keep the visual evidence and
                 # record the degradation for human review. No visual evidence
                 # means the original strict error still fails closed.
-                if not fact.get('visual_refs'):
-                    raise
-                valid_refs, dropped = [], 0
-                for ref_index, ref in enumerate(fact['source_refs']):
-                    # A fabricated block id is not an OCR-quality issue; it must
-                    # keep failing closed even when a visual observation exists.
-                    if ref.get('block_id') not in context.blocks:
+                if fact.get('visual_refs'):
+                    valid_refs, dropped = [], 0
+                    for ref_index, ref in enumerate(fact['source_refs']):
+                        # A fabricated block id is not an OCR-quality issue; it must
+                        # keep failing closed even when a visual observation exists.
+                        if ref.get('block_id') not in context.blocks:
+                            raise
+                        try:
+                            refs([ref], context, bids, path=[*ref_path,ref_index])
+                        except DomainError:
+                            dropped += 1
+                        else:
+                            valid_refs.append(ref)
+                    if not dropped:
                         raise
-                    try:
-                        refs([ref], context, bids, path=[*ref_path,ref_index])
-                    except DomainError:
-                        dropped += 1
-                    else:
-                        valid_refs.append(ref)
-                if not dropped:
+                    fact['source_refs'] = valid_refs
+                    question = ('原文引用无法逐字核验，已改用页面视觉观察作为该字段来源；'
+                                f'未把 OCR 文字当作证明，保留待复核（丢弃 {dropped} 条不可核验引用）。')
+                elif len(fact['source_refs']) > 1:
+                    # A dense page can produce one good citation plus an extra
+                    # paraphrased/duplicated one. The extra ref must not force
+                    # the reviewer to lose an otherwise traceable fact. Keep
+                    # only refs that pass the same strict substring check; if
+                    # none survives, fail closed exactly as before. Unknown
+                    # block ids still fail closed rather than being hidden.
+                    valid_refs, dropped = [], 0
+                    for ref_index, ref in enumerate(fact['source_refs']):
+                        if ref.get('block_id') not in context.blocks:
+                            raise
+                        try:
+                            refs([ref], context, bids, path=[*ref_path,ref_index])
+                        except DomainError:
+                            dropped += 1
+                        else:
+                            valid_refs.append(ref)
+                    if not valid_refs or not dropped:
+                        raise
+                    fact['source_refs'] = valid_refs
+                    question = ('模型返回了多条原文引用，其中部分无法逐字核验，已丢弃不可核验项并保留可核验来源；'
+                                f'该字段仍需人工复核（保留 {len(valid_refs)} 条，丢弃 {dropped} 条）。')
+                else:
                     raise
-                fact['source_refs'] = valid_refs
-                question = ('原文引用无法逐字核验，已改用页面视觉观察作为该字段来源；'
-                            f'未把 OCR 文字当作证明，保留待复核（丢弃 {dropped} 条不可核验引用）。')
                 candidate.setdefault('questions', [])
                 if question not in candidate['questions']:
                     candidate['questions'].append(question)

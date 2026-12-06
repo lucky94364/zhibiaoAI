@@ -267,3 +267,39 @@ material_candidates[0].facts.field_key
 - `backend/.venv/bin/python -m pytest tests/test_s07.py -q`：**60 passed**（新增重复事实保留为冲突、重复来源 ID 去重两项）；
 - 全量：**254 passed, 1 skipped, 1 warning**（92.93s）；
 - 前端未改，无需重新构建；本地改动未提交、未推送、未部署。
+
+## 2026-12-06 追加：人工三组业绩材料跑通
+
+用户要求先提交此前改动，再推进“A. 先人工三组跑通”。本轮没有做自动聚类：三组边界由人工按原页码给出（18–25、26–30、31–40），系统只在人工指定的成员上创建 `evidence_set`。组产物是追加的关系材料，不删除、不覆盖成员原页；成员 atomic 仍为 current，组通过 `group_members`、`leaf_material_ids` 和成员并集表达关系，因此当前列表会同时看到成员和组，不能把“出现一个组”理解成原始材料已被删除。
+
+### 为真实材料跑通修正的三处边界
+
+1. **同一事实的多条引用中只丢弃不可核验的额外项。** 45 页真实页面的一个事实可能同时给出可逐字命中的引用和一条改写/重复引用。现在只在至少一条 `source_ref` 仍通过原有严格校验（block 属于本候选、quote 在原文中逐字存在）时，丢弃其余不可核验项并追加“多条原文引用部分不可核验”的复核问题；不存在的 block_id 仍失败，若没有任何可核验引用仍按原样失败关闭。不是把“有值无来源”放宽成通过。
+2. **页面边缘短碎片和孤立单字符 OCR 不再无限阻塞发布。** `18.png` 的印章/表格碎片曾产生 6 个高置信单字符未归属块，`20/22.png` 的扫描边缘产生短英文/符号碎片，模型拒绝把它们编成业务事实是合理的，但旧策略会让整批停在 `MATERIAL_EXTRACTION_INCOMPLETE`。现在仅对 OCR-only、已交付页面、位于外 8% 边缘的短非中文碎片（≤16 字符，置信度 <80，超过 8 字符须含标点）或孤立单字符（置信度 <98）保留为 `quality_fragment_block_ids`；它们仍在 `unclassified_block_ids` 中可见，不删除、不归组、不生成事实，材料继续 `needs_review`。可读的高置信业务词/原生文字未归属仍阻止发布。
+3. **`evidence_set` 允许真实项目的多主体。** 同一业绩包天然可能同时出现采购方、供应商、发票购买方/销售方和签字人；旧逻辑把任一不同的 `entity_name/person_name/product_model` 都判 422，导致第一组无法创建。现在仅 `evidence_set` 允许字段差异，冲突的组级字段置空并追加“成员主体/人员字段不一致，证据集保留各成员原值”的复核问题；`same_document`/`duplicate_views` 的主体冲突仍拒绝。组级字段仍不是证明，成员原值不被改写。
+
+### 真实运行结果
+
+| 组 | 文件 | 提取任务 | 组产物 | 文件/事实 | 成员角色 | 覆盖 |
+|---|---|---|---|---|---|---|
+| 南昌理工学院智能教学与实验室项目业绩材料 | 18–25（8） | `JOB-3363b1db-8d0b-498a-8b1f-d46b401bf3bd` succeeded | `MAT-212cf05a-dc17-43d6-9c50-533fcc1044ce` | 8 / 20 | 6 contract、1 invoice、1 acceptance | complete=true，all_blocks_classified=false；28 个未归属块中，20 个被质量碎片规则覆盖、21 个被低置信规则覆盖（两类可重叠），均不阻塞 |
+| 南昌工学院三期A1#综合楼智能化系统工程项目业绩材料 | 26–30（5） | `JOB-ee23eec1-9bec-4e1b-9c93-58246f1a129a` succeeded | `MAT-3ff2841a-5379-4f06-bfd6-03da5a37f4b8` | 5 / 13 | 2 contract、1 supporting、1 invoice、1 acceptance | complete=true，all_blocks_classified=true |
+| 江西司法警官职业学院2025年20间智慧教室建设项目业绩材料 | 31–40（10） | `JOB-95815989-54b2-4878-ae3b-3e816e83297a` succeeded | `MAT-bb40e901-fedd-43c7-be00-564818202767` | 10 / 28 | 9 contract、1 announcement | complete=true，all_blocks_classified=false；11 个未归属块中 9 个质量碎片、10 个低置信上下文 |
+
+三组的 `file_ids` 均等于成员文件并集，组事实数均等于成员事实数之和（20/13/28），所有组事实的 `source_refs.block_id` 都在组 `source_block_ids` 中（缺失 0）；三组均为 `relation_kind=evidence_set`、`material_type=performance_package`、`extraction_state=needs_review`。第一组创建时先因多主体返回 422（`INPUT_INVALID`），修正 `evidence_set` 规则后创建成功；这不是放宽 `same_document`。
+
+第一组的提取并非一次成功：最早 `JOB-368973e6-852f-460f-92cb-a44a8c9ecc57` 在 25.png 的第 3 条事实第 2 个引用处报 `AI_OUTPUT_INVALID`；修额外引用后，`JOB-d6f00b24-2456-47d8-bfd3-229407e8d824` 与 `JOB-f47db1f9-3c38-459b-b628-9f60243b6e4d` 又因未归属碎片报 `MATERIAL_EXTRACTION_INCOMPLETE`，均未发布部分结果；最终 `JOB-3363b1db-8d0b-498a-8b1f-d46b401bf3bd` 才完整发布 8 份材料。保留这些失败记录，避免把“最后成功”写成“首次即成功”。
+
+### 边界与未完成
+
+- 三组只证明人工边界下的提取、归组和成员定位可跑通，不是材料语义准确率、资格结论或完整投标闭环验收；所有材料仍 `needs_review`，`image_semantics_verified=false`。
+- 未运行 WF03 核验；组和成员仍不能作为正式可用证据。
+- 47 张全量没有在本次重跑；本轮只覆盖 23 张分组材料，其余材料仍按原状态保留，不能据此宣称 47 张全量通过。
+- 组不自动删除/替换成员，避免丢失原页和历史；若后续产品要求“组视图隐藏成员”，应作为独立的展示/版本决策，而不是在归组事务里静默删除来源。
+
+### 验证
+
+- `backend/.venv/bin/python -m pytest tests/test_s07.py -q`：**63 passed**；
+- 全量：**257 passed, 1 skipped, 1 warning**（93.94s）；
+- 新增用例覆盖：一条有效引用加一条不可核验引用仍保留事实、无有效引用仍失败、页面边缘/单字符质量碎片保留、`evidence_set` 多主体允许而 `same_document` 仍拒绝；
+- 未改前端；未推送、未部署。

@@ -213,6 +213,29 @@ def test_untraceable_ocr_reference_degrades_to_visual_source(material_inputs):
     assert job['output']['coverage']['complete'] is True
 
 
+def test_one_untraceable_extra_ref_keeps_traceable_fact(material_inputs):
+    """An extra bad citation is dropped only when another strict ref survives."""
+    case=material_inputs
+    def add_bad_extra(data,payload):
+        for candidate in data['material_candidates']:
+            source=next(b for b in payload['blocks'] if b['text'])
+            bid=source['block_id'];text=source['text']
+            if bid not in candidate['source_block_ids']:
+                candidate['source_block_ids'].append(bid)
+            for fact in candidate['facts']:
+                fact['source_refs']=[{'block_id':bid,'quote':text},
+                    {'block_id':bid,'quote':'OCR-NOT-PRESENT'}]
+                fact['visual_refs']=[]
+    accepted,_=accept(case);run(case,Adapter(add_bad_extra))
+    job=JobStore(case[0][0]).get(accepted['job_id'])
+    assert job['state']=='succeeded',job
+    items=listing(case)['items'];assert len(items)==3
+    for item in items:
+        assert len(item['facts'][0]['source_refs'])==1
+        assert item['facts'][0]['source_refs'][0]['quote']
+        assert any('多条原文引用' in q for q in item['questions'])
+
+
 def test_untraceable_ocr_reference_without_visual_still_fails(material_inputs):
     """Removing OCR strictness must not permit a fact with no traceable evidence at all."""
     case=material_inputs
@@ -368,6 +391,26 @@ def group(case,items,relation='same_document',canonical=None,key='group',**extra
         'member_material_ids':[i['material_id'] for i in items],'relation_kind':relation,'reason':'人工查看两页来源',**extra}
     if canonical:body['canonical_member_id']=canonical
     return case[0][1].post(f'/api/v1/projects/{case[1]}/material-groups',json=body,headers={'Idempotency-Key':key})
+
+
+@pytest.mark.parametrize('relation,allowed',[('evidence_set',True),('same_document',False)])
+def test_evidence_set_keeps_expected_multiple_parties(material_inputs,relation,allowed):
+    """A project package may contain buyer and supplier; one document may not."""
+    case=material_inputs
+    def parties(data,payload):
+        for index,candidate in enumerate(data['material_candidates']):
+            candidate['entity_name']='主体甲方' if index==0 else '主体乙方'
+    items,_,_=published(case,Adapter(parties))
+    r=group(case,items,relation,key=f'parties-{relation}')
+    if not allowed:
+        assert r.status_code==422 and '主体/人员/产品冲突' in r.text
+        assert listing(case)['total']==3
+        return
+    assert r.status_code==200,r.text
+    merged=r.json()
+    assert merged['entity_name'] is None
+    assert any('成员主体字段不一致' in q for q in merged['questions'])
+    assert {m['material_id'] for m in merged['group_members']}=={i['material_id'] for i in items}
 
 
 def test_human_groups_duplicate_canonical_dependencies_and_history(material_inputs):
@@ -782,7 +825,7 @@ def test_file_batches_preserve_atomic_sources_and_no_cross_file_suggestions(mate
 
 
 def test_edge_ocr_noise_is_preserved_without_blocking_publication():
-    """Narrow low-confidence page-edge Latin fragments stay visible as quality noise."""
+    """Narrow page-edge OCR fragments stay visible as quality noise, never facts."""
     blocks={
         'BLK-noise':{'method':'ocr','text':'ac. at','quality':{'confidence':43.06},'bbox':{'xyxy':[1360,1454,1384,1531],'page_width':1473,'page_height':1906}},
         'BLK-center':{'method':'ocr','text':'ac. at','quality':{'confidence':43.06},'bbox':{'xyxy':[600,800,624,877],'page_width':1473,'page_height':1906}},
@@ -790,8 +833,12 @@ def test_edge_ocr_noise_is_preserved_without_blocking_publication():
         'BLK-chinese':{'method':'ocr','text':'第1页','quality':{'confidence':43.06},'bbox':{'xyxy':[1360,1454,1384,1531],'page_width':1473,'page_height':1906}},
         'BLK-long':{'method':'ocr','text':'扫描全能王 创建','quality':{'confidence':43.06},'bbox':{'xyxy':[1360,1454,1384,1531],'page_width':1473,'page_height':1906}},
         'BLK-native':{'method':'native_text','text':'ac. at','quality':{'confidence':43.06},'bbox':{'xyxy':[1360,1454,1384,1531],'page_width':1473,'page_height':1906}},
+        'BLK-stamp':{'method':'ocr','text':'[= yer =)','quality':{'confidence':74.5},'bbox':{'xyxy':[1109,748,1159,970],'page_width':1224,'page_height':1584}},
+        'BLK-high-long':{'method':'ocr','text':'Business Stamp','quality':{'confidence':91.0},'bbox':{'xyxy':[1360,1454,1384,1531],'page_width':1473,'page_height':1906}},
+        'BLK-single-center':{'method':'ocr','text':'一','quality':{'confidence':95.0},'bbox':{'xyxy':[931,502,953,525],'page_width':1224,'page_height':1584}},
+        'BLK-single-very-high':{'method':'ocr','text':'一','quality':{'confidence':98.1},'bbox':{'xyxy':[931,502,953,525],'page_width':1224,'page_height':1584}},
     }
-    assert _edge_noise_block_ids(list(blocks),blocks)==['BLK-noise']
+    assert _edge_noise_block_ids(list(blocks),blocks)==['BLK-noise','BLK-stamp','BLK-single-center']
 
 
 def test_low_confidence_ocr_context_is_auxiliary_not_a_blocker(material_inputs):

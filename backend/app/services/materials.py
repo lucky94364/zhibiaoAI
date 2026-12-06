@@ -33,12 +33,15 @@ def _edge_noise_block_ids(unclassified: list[str], blocks: dict) -> list[str]:
     """Find OCR edge noise that may be explicitly unclassified without blocking publish.
 
     A scanner stamp residue is often a one/two-word Latin fragment at the page
-    border with low OCR confidence.  The model correctly refuses to invent a
-    business source for it, but an explicit unclassified bucket would otherwise
-    block the whole initial material publication forever.  This rule is narrow:
-    OCR only, very short Latin/punctuation text, confidence below 50, and a box
-    touching the outer 8% of the page.  The block is never deleted or assigned
-    to a candidate; it stays in unclassified and is surfaced for human review.
+    border, and a seal/table can yield an isolated single OCR character in the
+    middle of a page.  The model correctly refuses to invent a business source
+    for these, but an explicit unclassified bucket would otherwise block the
+    whole initial material publication forever.  This rule is narrow and never
+    turns the text into a fact: OCR only, short non-CJK text, confidence below
+    80, and a box touching the outer 8% of the page; an isolated single character
+    is allowed only below 98 confidence.  A longer fragment (up to 16 characters)
+    must also contain punctuation, so a readable high-confidence business word
+    is not hidden.  The block stays in unclassified and is surfaced for review.
     """
     found = []
     for block_id in unclassified:
@@ -46,13 +49,22 @@ def _edge_noise_block_ids(unclassified: list[str], blocks: dict) -> list[str]:
         if block.get('method') != 'ocr':
             continue
         text = str(block.get('text') or '').strip()
-        if not text or len(text) > 8 or not re.fullmatch(r"[A-Za-z0-9\s.,;:'\"()\[\]{}<>/\\|!?*+=_-]+", text):
+        if not text:
             continue
         try:
             confidence = float((block.get('quality') or {}).get('confidence'))
         except (TypeError, ValueError):
             continue
-        if confidence >= 50:
+        if len(text) == 1 and confidence < 98:
+            found.append(block_id)
+            continue
+        if len(text) > 16 or re.search(r'[\u4e00-\u9fff]', text):
+            continue
+        if not re.fullmatch(r"[A-Za-z0-9\s.,;:'\"()\[\]{}<>/\\|!?*+=_-]+", text):
+            continue
+        if confidence >= 80:
+            continue
+        if len(text) > 8 and not re.search(r"[^A-Za-z0-9\s]", text):
             continue
         bbox = block.get('bbox') or {}
         box = bbox.get('xyxy')
@@ -583,9 +595,21 @@ class MaterialService:
                 units=[set(r['provenance_json']['leaf_material_ids']) for r in rows]
                 if any(units[i]&units[j] for i in range(len(units)) for j in range(i)):
                     raise DomainError('INPUT_INVALID','成员包含重叠证据或循环归组',422)
-                for field in ('entity_name','person_name','product_model'):
+                # A same-document/duplicate group must describe one subject.
+                # An evidence set is different: a real project package naturally
+                # contains the buyer, supplier, invoice recipient and signers.
+                # Keep those values on each member, never invent one shared
+                # subject; a conflicting group-level field stays empty and a
+                # review question explains why.
+                group_fields={};field_conflicts=[]
+                for field,label in (('entity_name','主体'),('person_name','人员'),('product_model','产品')):
                     names={r[field] for r in rows if r[field]}
-                    if len(names)>1:raise DomainError('INPUT_INVALID','成员主体/人员/产品冲突，需先核对字段',422)
+                    group_fields[field]=next((r[field] for r in rows if r[field]),None)
+                    if len(names)>1:
+                        if body.relation_kind!='evidence_set':
+                            raise DomainError('INPUT_INVALID','成员主体/人员/产品冲突，需先核对字段',422)
+                        group_fields[field]=None
+                        field_conflicts.append(f'成员{label}字段不一致，证据集保留各成员原值，组级{label}不合并，需人工核对关系。')
                 chosen=next((r for r in rows if r['id']==body.canonical_member_id),None)
                 evidence_rows=[chosen] if chosen else rows
                 pins={fid:pin for r in rows for fid,pin in r['provenance_json']['pins'].items()}
@@ -595,9 +619,9 @@ class MaterialService:
                     'source_block_ids':list(dict.fromkeys(b for r in rows for b in r['source_block_ids_json'])),
                     'visual_asset_ids':list(dict.fromkeys(a for r in rows for a in r['visual_asset_ids_json'])),
                     'facts':[dict(deepcopy(f),fact_id=new_id('FCT')) for r in evidence_rows for f in r['facts_json']],
-                    **{field:next((r[field] for r in rows if r[field]),None) for field in ('entity_name','person_name','product_model')},
+                    **group_fields,
                     'extraction_job_id':None,'supersedes_material_id':prior['id'] if prior else None,'extraction_state':'needs_review','artifact_state':'current',
-                    'questions':list(dict.fromkeys(q for r in rows for q in r['questions_json'])),
+                    'questions':list(dict.fromkeys([q for r in rows for q in r['questions_json']]+field_conflicts)),
                     'relation_kind':body.relation_kind,'canonical_member_id':body.canonical_member_id,
                     'group_members':[{'material_id':r['id'],'role':roles.get(r['id']) or ('canonical' if r['id']==body.canonical_member_id else 'duplicate_view' if chosen else 'supporting')} for r in rows],
                     'provenance':{'origin_kind':'manual_group','pins':pins,'actor':actor,'reason':body.reason,'created_at':now(),
