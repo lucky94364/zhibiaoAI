@@ -1,7 +1,9 @@
 {
   "schema_version": "evidence_manifest_v1",
   "checklist_item_key": "c02",
-  "requirement_ids": ["REQ-EXAMPLE-C02"],
+  "requirement_ids": [
+    "REQ-EXAMPLE-C02"
+  ],
   "purpose": "commercial",
   "quantity": {
     "min": 2,
@@ -17,23 +19,33 @@
         {
           "role": "contract",
           "required": true,
-          "material_ids": ["MAT-EXAMPLE-CONTRACT-P1", "MAT-EXAMPLE-CONTRACT-P2"],
+          "material_ids": [
+            "MAT-EXAMPLE-CONTRACT-P1",
+            "MAT-EXAMPLE-CONTRACT-P2"
+          ],
           "note": "多页合同按同一文档节点归并"
         },
         {
           "role": "invoice",
           "required": false,
-          "material_ids": ["MAT-EXAMPLE-INVOICE-P1"]
+          "material_ids": [
+            "MAT-EXAMPLE-INVOICE-P1"
+          ]
         },
         {
           "role": "acceptance",
-          "required": true,
-          "material_ids": ["MAT-EXAMPLE-ACCEPTANCE-P1"]
+          "required": false,
+          "material_ids": [
+            "MAT-EXAMPLE-ACCEPTANCE-P1"
+          ],
+          "note": "只影响该项满分；缺失不否定合同业绩，也不是资格门槛"
         },
         {
           "role": "announcement",
           "required": false,
-          "material_ids": ["MAT-EXAMPLE-ANNOUNCEMENT-P1"]
+          "material_ids": [
+            "MAT-EXAMPLE-ANNOUNCEMENT-P1"
+          ]
         }
       ]
     },
@@ -44,18 +56,23 @@
         {
           "role": "contract",
           "required": true,
-          "material_ids": ["MAT-EXAMPLE-CONTRACT-P3"]
+          "material_ids": [
+            "MAT-EXAMPLE-CONTRACT-P3"
+          ]
         },
         {
           "role": "acceptance",
-          "required": true,
-          "material_ids": ["MAT-EXAMPLE-ACCEPTANCE-P2"]
+          "required": false,
+          "material_ids": [
+            "MAT-EXAMPLE-ACCEPTANCE-P2"
+          ],
+          "note": "只影响该项满分；缺失不否定合同业绩，也不是资格门槛"
         }
       ]
     }
   ],
   "notes": [
     "示例 ID，不是真实项目数据；真实预览由只读接口生成。",
-    "c02 是商务评分项，数量下限只作提示，合同+验收齐全才具备完整材料。"
+    "c02 是商务评分项，数量下限只作提示；合同+验收报告齐全拿满分，只有合同按原文每项得 1 分，合同业绩仍成立，验收报告不是资格门槛。"
   ]
 }

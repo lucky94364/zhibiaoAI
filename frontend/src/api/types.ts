@@ -203,6 +203,9 @@ export interface ResolvedManifestInstance {
   materials: ResolvedManifestMaterial[];
   missing_required_roles: string[];
   leaf_material_ids: string[];
+  score_state: "full" | "partial" | "none";
+  score_points: number | null;
+  score_note: string;
 }
 export interface ManifestSummary {
   instances: number;
@@ -210,6 +213,8 @@ export interface ManifestSummary {
   files: number;
   facts: number;
   missing_required_roles: number;
+  score_points: number | null;
+  score_max: number | null;
 }
 export interface EvidenceManifestPreview {
   project_id: string;
@@ -221,6 +226,52 @@ export interface EvidenceManifestPreview {
   instances: ResolvedManifestInstance[];
   summary: ManifestSummary;
   unreferenced_current_material_ids: string[];
+}
+export type CoverageState = "linked" | "missing" | "not_applicable";
+export interface ClassifiedMaterialNode {
+  material_id: string;
+  title: string;
+  material_type: string;
+  relation_kind: string;
+  member_count: number;
+  file_count: number;
+  fact_count: number;
+}
+export interface ChecklistItemCoverage {
+  checklist_item_key: string;
+  item_no: string;
+  stage: "qualification" | "commercial";
+  title: string;
+  status: string;
+  evidence_required: string[];
+  coverage_state: CoverageState;
+  materials: ClassifiedMaterialNode[];
+  note: string;
+}
+export interface MaterialBucket {
+  bucket_key: string;
+  title: string;
+  note: string;
+  materials: ClassifiedMaterialNode[];
+}
+export interface ClassificationSummary {
+  items: number;
+  linked_items: number;
+  missing_items: number;
+  not_applicable_items: number;
+  current_materials: number;
+  represented_nodes: number;
+  linked_nodes: number;
+  other_nodes: number;
+  unclassified_nodes: number;
+}
+export interface MaterialClassificationPreview {
+  project_id: string;
+  schema_version: string;
+  items: ChecklistItemCoverage[];
+  other_buckets: MaterialBucket[];
+  unclassified_material_ids: string[];
+  summary: ClassificationSummary;
 }
 export interface Requirement {
   requirement_id: string;

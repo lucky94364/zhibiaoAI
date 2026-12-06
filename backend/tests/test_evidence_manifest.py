@@ -18,7 +18,7 @@ def _manifest(items, material_ids=None, two=False):
     first = ManifestInstance(instance_key='c02-p1', title='测试业绩项目一', materials=[
         ManifestEvidence(role='contract', material_ids=[ids[0]]),
         ManifestEvidence(role='invoice', material_ids=[ids[1]], required=False),
-        ManifestEvidence(role='acceptance', material_ids=[ids[2]]),
+        ManifestEvidence(role='acceptance', material_ids=[ids[2]], required=False),
     ])
     instances = [first]
     if two:
@@ -78,7 +78,39 @@ def test_manifest_builds_from_current_package_roles(material_inputs, monkeypatch
     result = service.validate(pid, manifest)
     assert result.valid, result.issues
     assert result.summary.materials == 3
+    assert manifest.instances[0].materials[-1].required is False
+    assert result.instances[0].score_state == 'full'
+    assert result.summary.score_points == 2
     assert package_id not in result.unreferenced_current_material_ids
+
+
+def test_contract_only_is_countable_performance_with_partial_score(material_inputs, monkeypatch):
+    """A contract alone proves the project; acceptance only affects the score.
+
+    c02 says contract+acceptance earns 2 points and contract-only earns 1, but
+    it never says a contract-only project is not a performance or that the bid
+    is disqualified.  The old prototype incorrectly marked acceptance required.
+    """
+    (db, client, settings), pid, _ = material_inputs
+    items, _, _ = published(material_inputs)
+    service = EvidenceManifestService(db, settings)
+    _item(service, monkeypatch)
+    manifest = EvidenceManifest(
+        checklist_item_key='c02', requirement_ids=['REQ-TEST-C02'],
+        purpose='commercial', quantity=ManifestQuantity(min=1, max=3, score_each=2, score_max=6),
+        instances=[ManifestInstance(instance_key='c02-p1', title='只有合同的业绩', materials=[
+            ManifestEvidence(role='contract', material_ids=[items[0]['material_id']]),
+        ])],
+    )
+    result = service.validate(pid, manifest)
+    assert result.valid, result.issues
+    assert result.instances[0].missing_required_roles == []
+    assert not any(i.code == 'MISSING_REQUIRED_ROLE' for i in result.issues)
+    assert result.instances[0].score_state == 'partial'
+    assert result.instances[0].score_points == 1
+    assert result.summary.missing_required_roles == 0
+    assert result.summary.score_points == 1
+    assert result.summary.score_max == 6
 
 
 def test_manifest_endpoint_is_read_only(material_inputs):

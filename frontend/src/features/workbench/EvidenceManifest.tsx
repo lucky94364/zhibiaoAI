@@ -24,7 +24,7 @@ import { Details, label, Status, useWorkspace } from "./shared";
 const roleText: Record<string, string> = {
   contract: "合同文档",
   invoice: "发票",
-  acceptance: "验收单",
+  acceptance: "验收报告",
   announcement: "中标/成交公告",
   certificate: "证书",
   query: "查询结果",
@@ -203,8 +203,9 @@ export default function EvidenceManifest() {
           <div>
             由当前材料实时生成，只读、不写库、不递增输入版本、不运行 WF03。
             输入版本 {w.project.input_revision}；合同多页在本页合并为一个合同文档节点，
-            发票/验收/公告各自独立。数量提示 {quantity.min}–{quantity.max} 个，
-            {scoreText}；数量不足只提示，不直接判资格失败。
+            发票/验收报告/公告各自独立。数量提示 {quantity.min}–{quantity.max} 个，
+            {scoreText}；验收报告只影响每项满分（1→2 分），不影响合同业绩成立，
+            也不是资格门槛。
           </div>
         }
       />
@@ -222,13 +223,32 @@ export default function EvidenceManifest() {
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
-            <Statistic title="文件" value={data.summary.files} />
+            <Statistic
+              title="按原文预计得分"
+              value={
+                data.summary.score_points == null
+                  ? "-"
+                  : `${data.summary.score_points}`
+              }
+              suffix={
+                data.summary.score_max == null
+                  ? ""
+                  : `/ ${data.summary.score_max}`
+              }
+              valueStyle={
+                data.summary.score_points != null &&
+                data.summary.score_max != null &&
+                data.summary.score_points < data.summary.score_max
+                  ? { color: "#ad6800" }
+                  : undefined
+              }
+            />
           </Card>
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
             <Statistic
-              title="待补角色"
+              title="缺合同实例"
               value={data.summary.missing_required_roles}
               valueStyle={
                 data.summary.missing_required_roles > 0
@@ -279,24 +299,36 @@ export default function EvidenceManifest() {
               </Space>
             }
             extra={
-              missing.length > 0 ? (
-                <Tag color="gold">
-                  待补：{missing.map(roleLabel).join("、")}
-                </Tag>
-              ) : (
-                <Tag color="green">材料角色齐全</Tag>
-              )
+              <Space wrap>
+                {instance.score_state === "full" ? (
+                  <Tag color="green">按原文每项 2 分</Tag>
+                ) : instance.score_state === "partial" ? (
+                  <Tag color="gold">按原文每项 1 分</Tag>
+                ) : (
+                  <Tag>未计分</Tag>
+                )}
+                {missing.length > 0 && (
+                  <Tag color="red">缺合同</Tag>
+                )}
+              </Space>
             }
           >
+            {instance.score_state === "partial" && (
+              <Alert
+                className="section-gap"
+                type="info"
+                showIcon
+                message="评分说明：只有合同，按原文每项得 1 分"
+                description="合同业绩已经成立；验收报告只影响每项从 1 分提高到 2 分，不影响这项业绩是否存在，也不是资格门槛。"
+              />
+            )}
             {missing.length > 0 && (
               <Alert
                 className="section-gap"
                 type="warning"
                 showIcon
-                message={`待补材料：${missing.map(roleLabel).join("、")}`}
-                description={`当前项目实例只识别到 ${instance.materials
-                  .map((material) => roleLabel(material.role))
-                  .join("、")}；补齐后才满足 c02 的完整证明材料。该提示不会自动判定资格失败。`}
+                message={`缺合同：${missing.map(roleLabel).join("、")}`}
+                description="当前项目实例没有可识别的合同材料，无法证明该项目业绩；需人工核对，不等于资格失败。"
               />
             )}
             <Table

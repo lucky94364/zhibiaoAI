@@ -27,7 +27,8 @@ from app.schemas.manifests import (
 from app.services.checklist import ChecklistService
 from app.services.materials import MaterialService
 
-C02_REQUIRED_ROLES = ('contract', 'acceptance')
+C02_REQUIRED_ROLES = ('contract',)
+C02_FULL_SCORE_ROLES = ('contract', 'acceptance')
 EXPECTED_TYPES = {
     'contract': {'performance_contract', 'performance_package'},
     'invoice': {'invoice'},
@@ -66,7 +67,8 @@ class EvidenceManifestService:
         instances = []
         notes = [
             'c02 是商务评分项，不是资格门槛；数量下限只作提示，不直接判不通过。',
-            '合同多页在本清单中合并为一个合同文档节点，发票/验收/中标公告各自独立。',
+            '合同多页在本清单中合并为一个合同文档节点，发票/验收报告/中标公告各自独立。',
+            '评审依据写明“合同+验收报告”才能拿满分；只提供合同时该项按原文得 1 分，合同业绩仍然成立，验收报告不是资格门槛。',
         ]
         for index, group in enumerate(groups, start=1):
             by_role = defaultdict(list)
@@ -81,8 +83,11 @@ class EvidenceManifestService:
                 materials.append(ManifestEvidence(role='invoice', required=False,
                     material_ids=by_role['invoice']))
             if by_role['acceptance']:
-                materials.append(ManifestEvidence(role='acceptance', required=True,
-                    material_ids=by_role['acceptance']))
+                # Optional for full score: a contract-only project is still a
+                # countable performance, but earns 1 point instead of 2.
+                materials.append(ManifestEvidence(role='acceptance', required=False,
+                    material_ids=by_role['acceptance'],
+                    note='仅影响该项满分；缺失不否定合同业绩'))
             if by_role['announcement']:
                 materials.append(ManifestEvidence(role='announcement', required=False,
                     material_ids=by_role['announcement']))
@@ -187,15 +192,28 @@ class EvidenceManifestService:
             missing_roles = [role for role in C02_REQUIRED_ROLES if role not in roles_present]
             for role in missing_roles:
                 issues.append(ManifestIssue(code='MISSING_REQUIRED_ROLE', severity='warning',
-                    message=f'项目实例 {instance.instance_key} 缺少 {role}；合同+验收齐全才满足 c02 的完整证明材料',
+                    message=f'项目实例 {instance.instance_key} 缺少 {role}；无法证明该项目业绩，需人工核对',
                     path=base))
             for material in resolved_materials:
                 referenced_file_ids.update(material.file_ids)
                 referenced_fact_count += material.fact_count
+            has_full = all(role in roles_present for role in C02_FULL_SCORE_ROLES)
+            has_contract = 'contract' in roles_present
+            if has_full:
+                score_state, score_points = 'full', 2.0
+                score_note = '合同+验收报告齐全，按原文每项 2 分'
+            elif has_contract:
+                score_state, score_points = 'partial', 1.0
+                score_note = '只有合同，按原文每项 1 分；验收报告只影响满分，合同业绩仍然成立'
+            else:
+                score_state, score_points = 'none', 0.0
+                score_note = '未识别到合同，按原文该项不计分'
             resolved.append(ResolvedManifestInstance(
                 instance_key=instance.instance_key, title=instance.title,
                 materials=resolved_materials, missing_required_roles=missing_roles,
                 leaf_material_ids=sorted(set(leaf_ids)),
+                score_state=score_state, score_points=score_points,
+                score_note=score_note,
             ))
         # A package group is a container, not an extra evidence leaf.  If a
         # contract page inside it is cited, do not report the container itself
@@ -221,6 +239,11 @@ class EvidenceManifestService:
                 instances=len(resolved), materials=len(referenced_material_ids),
                 files=len(referenced_file_ids), facts=referenced_fact_count,
                 missing_required_roles=sum(len(x.missing_required_roles) for x in resolved),
+                score_points=min(
+                    sum(x.score_points or 0 for x in resolved),
+                    manifest.quantity.score_max or sum(x.score_points or 0 for x in resolved),
+                ) if manifest.quantity.score_max is not None else None,
+                score_max=manifest.quantity.score_max,
             ),
             unreferenced_current_material_ids=unreferenced,
         )

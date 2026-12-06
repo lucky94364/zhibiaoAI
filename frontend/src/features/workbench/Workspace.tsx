@@ -31,6 +31,7 @@ import { ProjectForm } from "./Projects";
 import Requirements from "./Requirements";
 import Materials from "./Materials";
 import EvidenceManifest from "./EvidenceManifest";
+import MaterialClassification from "./MaterialClassification";
 import Checks from "./Checks";
 import Tasks from "./Tasks";
 import Source from "./Source";
@@ -247,6 +248,7 @@ export default function Workspace() {
           ["requirements", "要求清单"],
           ["materials", "文件与材料"],
           ["evidence", "证据清单"],
+          ["classification", "材料归类"],
           ["checks", "核验与待办"],
           ["tasks", "任务记录"],
         ].map(([path, title]) => (
@@ -263,6 +265,7 @@ export default function Workspace() {
         <Route path="requirements" element={<Requirements />} />
         <Route path="materials" element={<Materials />} />
         <Route path="evidence" element={<EvidenceManifest />} />
+        <Route path="classification" element={<MaterialClassification />} />
         <Route path="checks" element={<Checks />} />
         <Route path="tasks" element={<Tasks />} />
         <Route path="*" element={<Navigate to="requirements" replace />} />

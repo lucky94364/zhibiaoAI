@@ -82,6 +82,12 @@ class ResolvedManifestInstance(StrictModel):
     materials: list[ResolvedManifestMaterial]
     missing_required_roles: list[str]
     leaf_material_ids: list[str]
+    # Scoring is shown separately from evidence existence.  A contract alone
+    # proves the project happened; a missing acceptance only loses the full
+    # per-project score, it is not a missing proof/eligibility failure.
+    score_state: Literal['full', 'partial', 'none']
+    score_points: float | None
+    score_note: str
 
 
 class ManifestSummary(StrictModel):
@@ -90,6 +96,8 @@ class ManifestSummary(StrictModel):
     files: int
     facts: int
     missing_required_roles: int
+    score_points: float | None = None
+    score_max: float | None = None
 
 
 class EvidenceManifestPreview(StrictModel):
