@@ -758,9 +758,9 @@
   },
   "evidence_manifest_prototype": {
     "date": "2026-12-06",
-    "status": "implemented_read_only_prototype",
+    "status": "implemented_read_only_prototype_with_frontend",
     "evidence_file": "S07_wf02_optimization.md",
-    "scope": "仅 c02（近三年同类业绩）：清单项→项目实例→合同/发票/验收节点→文件/事实；只读 API/JSON，无新表/迁移，未改 WF03，未改前端",
+    "scope": "仅 c02（近三年同类业绩）：清单项→项目实例→合同/发票/验收节点→文件/事实；只读 API/JSON + 工作台只读页，无新表/迁移，未改 WF03",
     "endpoint": "GET /api/v1/projects/{project_id}/evidence-manifest/c02",
     "schema_file": "backend/app/schemas/manifests.py",
     "service_file": "backend/app/services/evidence_manifest.py",
@@ -784,15 +784,25 @@
       "targeted": "4 passed (test_evidence_manifest.py)",
       "full": "262 passed, 1 skipped, 1 warning (96.77s)",
       "live_endpoint_http": 200,
-      "response_deterministic": true
+      "response_deterministic": true,
+      "frontend": "npm run typecheck passed; npm run build passed; /evidence HTTP 200; Vite proxy c02 HTTP 200"
     },
     "limits": [
       "只支持 c02；其他清单项未接入",
       "manifest 不持久化、不冻结、不绑定输入版本；当前响应只是预览",
       "合同页仍引用已有业绩包中的 atomic 材料，manifest 不新建合同文档组，也不改变归组事实",
       "未按项目实例运行 WF03，不能据此给资格通过/评分结论",
-      "没有前端树、编辑器、自动按文件夹归组或自动评分汇总",
+      "前端只读展示，不可编辑、确认、归组或触发核验；没有自动按文件夹归组或自动评分汇总",
       "c02 的 min=2 是提示下限，不是资格门槛；缺失验收只产生 warning"
-    ]
+    ],
+    "frontend": {
+      "route": "/projects/:id/evidence",
+      "file": "frontend/src/features/workbench/EvidenceManifest.tsx",
+      "typecheck": "passed",
+      "build": "passed; Vite 1489 modules; existing chunk-size warning only",
+      "vite_route_http": 200,
+      "vite_proxy_http": 200,
+      "editable": false
+    }
   }
 }

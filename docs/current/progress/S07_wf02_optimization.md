@@ -425,3 +425,17 @@ JSON 样例见 [evidence_manifest_c02.example.json](../prototypes/evidence_manif
 - 文档校验：通过（39 个 Markdown、101 个本地链接、82 个 schema 定义；`documentation_validation_passed=true`）。
 - 这是 **c02 单清单项、只读 API/JSON 原型**；没有前端树、没有 manifest 持久化、没有按项目实例运行 WF03、没有评分汇总，也没有自动按文件夹归组。
 - 当前合同节点引用的是已有业绩包里的 atomic 页，不新建“合同文档组”；后续若要让 WF03 使用，需要补 manifest 版本/冻结、合同多主体规则和 instance-aware 核验，不能直接把本预览当正式结论。
+
+### 2026-12-06 前端只读页
+
+新增工作台页签 `/projects/{id}/evidence`（“证据清单”），页面 `frontend/src/features/workbench/EvidenceManifest.tsx` 调用只读接口：
+
+- 顶部说明这是 c02 的只读原型，明确“结构校验通过 ≠ 资格或评分结论”；
+- 汇总项目实例、引用材料、文件、待补角色；
+- 每个项目实例一张卡，列出合同文档/发票/验收/公告的材料数、文件数、事实数、类型与状态；
+- `c02-p3` 缺 `acceptance` 时显示“待补：验收单”，并说明补齐后才满足完整合同+验收材料，不自动判资格失败；
+- 合同多页节点可展开查看 material IDs、file IDs 和标题；
+- 底部列出未被 c02 直接引用的当前材料数量，并提供原始 JSON 展开；
+- 没有编辑、确认、归组或运行 WF03 的按钮。
+
+验证：`npm run typecheck` 通过；`npm run build` 通过（Vite 1489 modules，仅有既存 chunk 体积提示）；开发服务器 `:5173` 的 `/evidence` 路由返回 200，Vite 代理上的 c02 接口返回 `valid=true`、3 个实例、22 个材料。该页面仍是只读原型，不改变材料事实，也不能作为资格或评分依据。

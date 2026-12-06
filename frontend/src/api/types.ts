@@ -146,6 +146,82 @@ export interface ChecklistProjection {
     verification_not_verified?: number;
   };
 }
+export type ManifestRole =
+  | "contract"
+  | "invoice"
+  | "acceptance"
+  | "announcement"
+  | "certificate"
+  | "query"
+  | "supporting"
+  | "other";
+export interface ManifestQuantity {
+  min: number;
+  max: number;
+  score_each: number | null;
+  score_max: number | null;
+}
+export interface ManifestEvidence {
+  role: ManifestRole;
+  required: boolean;
+  material_ids: string[];
+  note: string | null;
+}
+export interface ManifestInstance {
+  instance_key: string;
+  title: string;
+  materials: ManifestEvidence[];
+}
+export interface EvidenceManifest {
+  schema_version: "evidence_manifest_v1";
+  checklist_item_key: string;
+  requirement_ids: string[];
+  purpose: "qualification" | "commercial";
+  quantity: ManifestQuantity;
+  instances: ManifestInstance[];
+  notes: string[];
+}
+export interface ManifestIssue {
+  code: string;
+  severity: "error" | "warning";
+  message: string;
+  path: string | null;
+}
+export interface ResolvedManifestMaterial {
+  role: string;
+  required: boolean;
+  material_ids: string[];
+  titles: string[];
+  material_types: string[];
+  file_ids: string[];
+  fact_count: number;
+  extraction_state: string;
+}
+export interface ResolvedManifestInstance {
+  instance_key: string;
+  title: string;
+  materials: ResolvedManifestMaterial[];
+  missing_required_roles: string[];
+  leaf_material_ids: string[];
+}
+export interface ManifestSummary {
+  instances: number;
+  materials: number;
+  files: number;
+  facts: number;
+  missing_required_roles: number;
+}
+export interface EvidenceManifestPreview {
+  project_id: string;
+  schema_version: string;
+  checklist_item_key: string;
+  valid: boolean;
+  issues: ManifestIssue[];
+  manifest: EvidenceManifest;
+  instances: ResolvedManifestInstance[];
+  summary: ManifestSummary;
+  unreferenced_current_material_ids: string[];
+}
 export interface Requirement {
   requirement_id: string;
   revision: number;
