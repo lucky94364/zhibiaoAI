@@ -62,7 +62,7 @@
       "evidence_file": "S07.md",
       "scope": "真实WF02三份模拟材料固定配置连续3轮完整覆盖，全部needs_review；真实空白/主体缺失/图文冲突反例通过；真实项目人工三组23份材料提取并归组；非业务准确率",
       "last_verified_on": "2026-12-06",
-      "verification": "257 passed, 1 skipped, 1 warning 全量回归；真实 WF02 人工三组 23 份成员材料成功（8/5/10），创建三个 evidence_set 业绩包（20/13/28 条事实），均 needs_review；成员原页保留 current；47 张全量未重跑，非业务准确率验收"
+      "verification": "258 passed, 1 skipped, 1 warning 全量回归；22 张剩余材料逐张提取 22/22 succeeded，全部 needs_review；新增 7 组后 47 张材料图覆盖缺失 0（47 atomic + 10 组）；修复 evidence_set 单成员字段提升；47 张单批次仍未验收"
     },
     {
       "id": "S08",
@@ -321,7 +321,7 @@
     "date": "2026-12-06",
     "status": "implemented_integrated_subset",
     "evidence_file": "S07_wf02_optimization.md",
-    "scope": "材料包一次完整WF02、逐字段看图确认、文件级说明（description）与来源事实分层、信用查询结构化与WF03守卫、只读页级画像（页码/水印/质量/跨文件分组提示）、确定性重复检测、award/id_card类别、成员角色、清单核验聚合、重复事实字段保留为冲突、无害重复来源 ID 归一；人工三组业绩包（18–25/26–30/31–40）、evidence_set 多主体兼容、额外不可核验引用/页面边缘与单字符质量碎片保守处理",
+    "scope": "材料包一次完整WF02、逐字段看图确认、文件级说明（description）与来源事实分层、信用查询结构化与WF03守卫、只读页级画像（页码/水印/质量/跨文件分组提示）、确定性重复检测、award/id_card类别、成员角色、清单核验聚合、重复事实字段保留为冲突、无害重复来源 ID 归一；人工三组业绩包（18–25/26–30/31–40）、evidence_set 多主体兼容、额外不可核验引用/页面边缘与单字符质量碎片保守处理；剩余22份材料逐张提取（2–17、41–47）并按业务用途归组（重复视图/纳税社保/信用查询/人员资格/信用荣誉）",
     "real_model_accuracy_verified": false,
     "data1_deterministic_profile": "47 files/47 pages parsed with Tesseract; watermarks not reliably read; hints only",
     "limits": [
@@ -330,7 +330,9 @@
       "no full 47-file WF02 semantic acceptance; batch JOB-9f9a4dc9-f871-4c96-ab69-86b31f0f6705 failed at 34.png after 8/47 with duplicate-key output and published nothing; single-file successes do not imply full batch success",
       "description is a file narrative, not pass/fail evidence; facts with empty source_refs are only accepted as unclear/conflicting and remain needs_review",
       "manual evidence_set grouping is a human-declared relationship overlay, not automatic clustering or deletion; member atomic materials remain current and all group/member artifacts remain needs_review",
-      "OCR-auxiliary policy is not a general OCR cleanup: low-confidence (<65) unclassified OCR remains auxiliary context, and narrow edge/single-character quality fragments are preserved without facts; readable high-confidence/native omissions still block and missing evidence is never fabricated."
+      "OCR-auxiliary policy is not a general OCR cleanup: low-confidence (<65) unclassified OCR remains auxiliary context, and narrow edge/single-character quality fragments are preserved without facts; readable high-confidence/native omissions still block and missing evidence is never fabricated.",
+      "All 47 material images now have current atomic/group artifacts, but they were extracted in multiple single/group runs, not one 47-file batch; full-batch acceptance is still not claimed.",
+      "OCR/model name and entity typos (e.g. 江西枫旺/航旺/黄顺) are preserved as review questions and group-field conflicts; they are not silently rewritten."
     ],
     "real_project_retest": {
       "date": "2026-12-05",
@@ -396,9 +398,10 @@
     },
     "evidence_set_policy": {
       "date": "2026-12-06",
-      "behavior": "For relation_kind=evidence_set only, differing entity_name/person_name/product_model are allowed because buyer/supplier/signers naturally coexist. The conflicting group-level field is set to null and a review question is appended; member values stay unchanged. same_document/duplicate_views still reject subject conflicts.",
+      "behavior": "For relation_kind=evidence_set only, differing entity_name/person_name/product_model are allowed because buyer/supplier/signers naturally coexist. A group-level field is kept only when at least two members carry the same value; a single-member value is nulled with a review question instead of being promoted to the whole set. Conflicting values are also nulled; member values stay unchanged. same_document/duplicate_views still reject subject conflicts.",
       "tests": [
-        "test_evidence_set_keeps_expected_multiple_parties"
+        "test_evidence_set_keeps_expected_multiple_parties",
+        "test_evidence_set_does_not_promote_single_member_person"
       ]
     },
     "manual_group_runs": {
@@ -438,6 +441,319 @@
       "wf03_run": false,
       "full_47_files_passed": false,
       "limitation": "Only the 23 grouped files were re-extracted; member atomics remain current and are not deleted by grouping."
+    },
+    "remaining_material_runs": {
+      "date": "2026-12-06",
+      "project_id": "PRJ-98462dfb-8c5f-4508-abc5-73022bc6c002",
+      "files": 22,
+      "succeeded": 22,
+      "failed": 0,
+      "single_file_runs": true,
+      "all_needs_review": true,
+      "all_files_covered": true,
+      "material_files": 47,
+      "current_materials": 57,
+      "atomic_materials": 47,
+      "groups_total": 10,
+      "new_groups": [
+        {
+          "title": "黄顺丛-智能化系统集成项目经理证书（重复视图）",
+          "material_id": "MAT-5eb0b10c-36a5-4d15-bfc8-b186219fa11d",
+          "relation_kind": "duplicate_views",
+          "files": 2
+        },
+        {
+          "title": "周名良-弱电系统工程师证书（重复视图）",
+          "material_id": "MAT-d43e368c-9e09-4bcc-9711-8dffd9007f1c",
+          "relation_kind": "duplicate_views",
+          "files": 2
+        },
+        {
+          "title": "企业纳税与社保缴纳证明",
+          "material_id": "MAT-f6ae8416-36d0-490c-ba66-1b75fc1f2916",
+          "relation_kind": "evidence_set",
+          "files": 2
+        },
+        {
+          "title": "企业信用查询材料（含查询入口与无结果页面）",
+          "material_id": "MAT-beb52207-2bc9-4149-bfbe-59f11c99276d",
+          "relation_kind": "evidence_set",
+          "files": 5
+        },
+        {
+          "title": "刘正优-项目人员资格材料",
+          "material_id": "MAT-d49a7793-086f-479d-b764-b5d7637e0397",
+          "relation_kind": "evidence_set",
+          "files": 3
+        },
+        {
+          "title": "黄顺丛-项目人员资格材料（姓名待核对）",
+          "material_id": "MAT-2cd1b22a-5bf6-42d4-8276-062f3a1bd8fc",
+          "relation_kind": "evidence_set",
+          "files": 3
+        },
+        {
+          "title": "企业信用等级与荣誉证书（AAA级）",
+          "material_id": "MAT-e245f0af-b5d7-4b90-a953-6dfe7b31fb2e",
+          "relation_kind": "evidence_set",
+          "files": 7
+        }
+      ],
+      "jobs": [
+        {
+          "file": "2.png",
+          "job_id": "JOB-11b13d0a-d419-41d6-9d0e-54acdb8039a0",
+          "material_id": "MAT-c2174d7c-2663-433d-bc9a-325eb2942129",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "3.png",
+          "job_id": "JOB-fdf7ba6b-b88d-4b2a-b3d0-d5dbc5bf2a2d",
+          "material_id": "MAT-dd6163f3-5a10-4ee1-900a-c42c301036cb",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "4.png",
+          "job_id": "JOB-0f5c25fa-a50c-4000-b0f2-653c0a044d7a",
+          "material_id": "MAT-64512d64-ada6-437c-ac56-0490b92428a5",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "5.png",
+          "job_id": "JOB-99c24640-c81a-4712-9616-73196158640d",
+          "material_id": "MAT-946caaab-13e3-4ac2-999f-3307d61e3f72",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "6.png",
+          "job_id": "JOB-0a8b68f2-cd86-4ec0-819d-15782188a19a",
+          "material_id": "MAT-f21e28cb-24c0-409b-9f37-7e6331452746",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "7.png",
+          "job_id": "JOB-b157702d-a811-45e4-8b72-31c71d791450",
+          "material_id": "MAT-46dc5f52-cd15-4f3a-a480-3dce7ef03589",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "8.png",
+          "job_id": "JOB-6e790887-a7b5-4d33-a8b0-3ddee5d7e114",
+          "material_id": "MAT-76e96b70-a4b3-40bd-ab15-00ef3fbb5730",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": false,
+          "unclassified_blocks": 3,
+          "quality_fragments": 1,
+          "low_quality_context": 3
+        },
+        {
+          "file": "9.png",
+          "job_id": "JOB-e5ce6826-702a-491e-951c-e691053cc329",
+          "material_id": "MAT-6b69427f-d7c6-48d2-96dc-6914afa9987a",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "11.png",
+          "job_id": "JOB-80da2f54-dac9-487f-9f09-62860716f97b",
+          "material_id": "MAT-56a63e70-99d3-4739-a05e-abf31291472f",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "12.png",
+          "job_id": "JOB-979810ec-91f4-4142-98f2-0dedd2431d6f",
+          "material_id": "MAT-61d94569-b46d-4513-8539-e6d26d0a6e0b",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "13.png",
+          "job_id": "JOB-42dfa9c5-ac3c-42bc-95a3-19a51a8352fd",
+          "material_id": "MAT-376c004c-70a1-411e-91e0-d5ae9a0ef809",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "14.jpg",
+          "job_id": "JOB-6076ef10-9068-489b-8934-0603626f02e7",
+          "material_id": "MAT-31328c01-5e2e-4e9f-90b6-66f64983dcfb",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "15.jpg",
+          "job_id": "JOB-49a2928d-b697-402c-8e25-ebef8fd0f6e4",
+          "material_id": "MAT-15f1bc76-6716-42f7-89f6-3a67c63f01e0",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "16.png",
+          "job_id": "JOB-35923e9c-f947-448b-987a-284f28f27b17",
+          "material_id": "MAT-2cde15a4-3241-4b08-9a69-3bee33411202",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "17.png",
+          "job_id": "JOB-838334e3-7b4b-4597-a7eb-df9adccb8e17",
+          "material_id": "MAT-6fad84ab-8f46-4a1f-9c7a-dc04613b3469",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "41.jpg",
+          "job_id": "JOB-79abb6e5-3ae0-46c9-aa65-f3401f996ad5",
+          "material_id": "MAT-7ca0926a-01fe-4d98-91e8-47399bdec759",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "42.jpg",
+          "job_id": "JOB-5a77278d-f1f5-4d17-82c0-532abc9fc4fa",
+          "material_id": "MAT-a7c4ea4f-1341-4d13-9d8e-a10c28aae1df",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "43.jpg",
+          "job_id": "JOB-b46867d2-e54b-4368-bb91-b00b35dcca66",
+          "material_id": "MAT-01f19e39-c6cf-4928-a576-eb13321978a8",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": false,
+          "unclassified_blocks": 6,
+          "quality_fragments": 0,
+          "low_quality_context": 6
+        },
+        {
+          "file": "44.jpg",
+          "job_id": "JOB-346d810d-623c-43ff-a560-fabdec6e57b9",
+          "material_id": "MAT-8918c870-4180-413e-842f-7f5c563ba3ba",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "45.jpg",
+          "job_id": "JOB-75776461-643d-432a-9e7b-0480f0094cbf",
+          "material_id": "MAT-a72cea1e-ba6d-40fc-ba10-ccdaa080679f",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "46.jpg",
+          "job_id": "JOB-6d3fc45b-019e-422d-81d1-9e18d9d021a8",
+          "material_id": "MAT-4676b343-964d-4220-b162-5e8b1ec6c011",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        },
+        {
+          "file": "47.jpg",
+          "job_id": "JOB-f2016d4e-c947-4a70-9768-bfb793c5b528",
+          "material_id": "MAT-8a787d3f-f1a8-402b-8b70-c1fee8d7a88d",
+          "state": "succeeded",
+          "coverage_complete": true,
+          "all_blocks_classified": true,
+          "unclassified_blocks": 0,
+          "quality_fragments": 0,
+          "low_quality_context": 0
+        }
+      ],
+      "data_quality_review_items": [
+        "7.png entity OCR 江西枫旺 vs 8.png 江西帆旺: group entity nulled, review question kept",
+        "15.jpg ID 黄顺丛 vs 5/16 certificate OCR 黄顺从: group person nulled, review question kept",
+        "11.png/13.png query subject OCR variants (航旺/只于): review questions kept, not treated as confirmed 江西帆旺",
+        "9.png is only the Credit China landing page, included as supporting, not a no-record result",
+        "8.png/43.jpg keep low-confidence unclassified OCR blocks as auxiliary context; needs_review",
+        "3/4/6 certificate dates/numbers/level and 41-47 third-party certificates remain unverified"
+      ],
+      "wf03_run": false,
+      "full_47_single_batch_run": false,
+      "limitations": "All 47 images have current artifacts through several runs; this is not a single 47-file batch pass or business accuracy acceptance."
     }
   }
 }

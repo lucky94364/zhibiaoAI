@@ -413,6 +413,20 @@ def test_evidence_set_keeps_expected_multiple_parties(material_inputs,relation,a
     assert {m['material_id'] for m in merged['group_members']}=={i['material_id'] for i in items}
 
 
+def test_evidence_set_does_not_promote_single_member_person(material_inputs):
+    """A person on one honorary certificate must not become the group's person."""
+    case=material_inputs
+    def one_person(data,payload):
+        for index,candidate in enumerate(data['material_candidates']):
+            candidate['person_name']='张三' if index==0 else None
+    items,_,_=published(case,Adapter(one_person))
+    r=group(case,items,'evidence_set',key='single-person')
+    assert r.status_code==200,r.text
+    merged=r.json()
+    assert merged['person_name'] is None
+    assert any('组级人员字段仅来自部分成员' in q for q in merged['questions'])
+
+
 def test_human_groups_duplicate_canonical_dependencies_and_history(material_inputs):
     case=material_inputs;items,_,_=published(case)
     r=group(case,items[:2]);assert r.status_code==200,r.text

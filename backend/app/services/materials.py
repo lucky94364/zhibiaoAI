@@ -603,13 +603,22 @@ class MaterialService:
                 # review question explains why.
                 group_fields={};field_conflicts=[]
                 for field,label in (('entity_name','主体'),('person_name','人员'),('product_model','产品')):
-                    names={r[field] for r in rows if r[field]}
-                    group_fields[field]=next((r[field] for r in rows if r[field]),None)
+                    values=[r[field] for r in rows if r[field]]
+                    names=set(values)
                     if len(names)>1:
                         if body.relation_kind!='evidence_set':
                             raise DomainError('INPUT_INVALID','成员主体/人员/产品冲突，需先核对字段',422)
                         group_fields[field]=None
                         field_conflicts.append(f'成员{label}字段不一致，证据集保留各成员原值，组级{label}不合并，需人工核对关系。')
+                    elif body.relation_kind=='evidence_set' and len(values)==1:
+                        # 证据集不是同一份文件：只有一个成员写了某个字段时，
+                        # 不能把它提升为整组字段（例如仅一张发票写了产品型号，
+                        # 或仅一张荣誉证书写了个人姓名）。保留成员原值，组级
+                        # 字段留空并提示人工核对，避免把局部信息当成整组结论。
+                        group_fields[field]=None
+                        field_conflicts.append(f'组级{label}字段仅来自部分成员，证据集不将其提升为组字段，需人工核对关系。')
+                    else:
+                        group_fields[field]=values[0] if values else None
                 chosen=next((r for r in rows if r['id']==body.canonical_member_id),None)
                 evidence_rows=[chosen] if chosen else rows
                 pins={fid:pin for r in rows for fid,pin in r['provenance_json']['pins'].items()}
