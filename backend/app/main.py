@@ -18,6 +18,7 @@ from app.api.verifications import router as verification_router
 from app.api.supplements import router as supplement_router
 from app.api.activity import router as activity_router
 from app.api.tender_intakes import router as tender_intake_router
+from app.api.manifests import router as manifest_router
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import create_engine, text
@@ -96,6 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(supplement_router(database, settings), prefix=settings.api_prefix)
     app.include_router(activity_router(database, settings), prefix=settings.api_prefix)
     app.include_router(tender_intake_router(database, settings), prefix=settings.api_prefix)
+    app.include_router(manifest_router(database, settings), prefix=settings.api_prefix)
 
     @app.middleware("http")
     async def request_id(request: Request, call_next):

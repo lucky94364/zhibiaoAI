@@ -377,3 +377,51 @@ material_candidates[0].facts.field_key
 - 所有 22 份新材料及 7 个新组仍 `needs_review`，未运行 WF03，不能据此给出资格通过/不通过。
 - `backend/.venv/bin/python -m pytest tests/test_s07.py -q`：**64 passed**；全量：**258 passed, 1 skipped, 1 warning**（95.77s）。
 - 文档校验通过；未改前端；未推送、未部署。
+
+## 2026-12-06 原型：c02 证据清单 manifest（只读）
+
+用户提出用 JSON“说明书”按层级引用：清单要求 → 项目数量实例 → 材料组/文档 → 文件/页。先做最小原型，只验证 c02（近三年同类业绩）的层级、引用与数量，不写库、不改 WF03、不做前端。
+
+### 原型结构
+
+| 层级 | 原型字段 | 例子 |
+|---|---|---|
+| L1 清单项 | `checklist_item_key` | `c02` |
+| L2 项目实例 | `instances[].instance_key/title` | `c02-p1` 南昌理工学院项目 |
+| L3 材料节点 | `materials[].role/material_ids` | 合同节点 6 页、发票、验收单 |
+| L4 文件/事实 | 服务端解析 `material_ids → file_ids/facts` | 合同第 1–6 页 |
+
+合同多页仍以多个 atomic 材料存在，manifest 用**一个 contract 节点 + 多个 `material_ids`** 表示同一合同文档；发票、验收单、中标公告各自独立。当前不把 manifest 当第二个归组来源，因此没有 `group_id` 字段，也没有新表/迁移。
+
+JSON 样例见 [evidence_manifest_c02.example.json](../prototypes/evidence_manifest_c02.example.json)（示例 ID，不是真实项目数据）。服务端 schema 在 `backend/app/schemas/manifests.py`，生成/校验逻辑在 `backend/app/services/evidence_manifest.py`。
+
+### 只读接口
+
+`GET /api/v1/projects/{project_id}/evidence-manifest/c02`
+
+- 从当前 `performance_package` 组的成员角色生成 c02 的三个项目实例；
+- 校验引用材料是否为当前项目有效、叶子是否重叠、合同/验收角色是否缺失、数量是否在提示区间；
+- 返回 `valid`、`issues`、`manifest`、解析后的 `instances` 和 summary；
+- **不**创建 manifest 行、不递增 `input_revision`、不调用 WF03。
+
+### 真实项目结果
+
+项目 `PRJ-98462dfb-8c5f-4508-abc5-73022bc6c002`，输入版本 43：
+
+| 实例 | 材料节点 | 解析结果 |
+|---|---|---|
+| c02-p1 南昌理工学院智能教学与实验室项目 | 6 页合同 + 发票 + 验收单 | 8 材料 / 8 文件 |
+| c02-p2 南昌工学院三期A1#综合楼智能化系统工程项目 | 2 页合同 + 发票 + 验收单 | 4 材料 / 4 文件 |
+| c02-p3 江西司法警官职业学院2025年20间智慧教室建设项目 | 9 页合同 + 中标公告 | 10 材料 / 10 文件；缺验收单 |
+
+汇总：3 个项目实例、22 个材料、22 个文件、60 条事实；`valid=true`，仅 1 条 warning：`c02-p3` 缺 `acceptance`。这是“材料不完整”的提示，不是资格失败；按 c02 评分规则，只有合同无法获得完整合同+验收的 2 分。
+
+另有 32 个当前材料未被 c02 直接引用（属于其他资格/人员/信用要求）；已排除“容器组本身未被引用、但其中合同页已被引用”的业绩包，接口按 `unreferenced_current_material_ids` 原样列出，不把它们藏进 c02。接口重复请求返回相同内容，项目 `input_revision` 前后均为 43。
+
+### 测试与边界
+
+- 新增 `backend/tests/test_evidence_manifest.py`：4 passed，覆盖层级解析、过期/重叠引用拒绝、从当前业绩包角色生成、接口只读。
+- 全量后端：**262 passed, 1 skipped, 1 warning**（96.77s）。
+- 文档校验：通过（39 个 Markdown、101 个本地链接、82 个 schema 定义；`documentation_validation_passed=true`）。
+- 这是 **c02 单清单项、只读 API/JSON 原型**；没有前端树、没有 manifest 持久化、没有按项目实例运行 WF03、没有评分汇总，也没有自动按文件夹归组。
+- 当前合同节点引用的是已有业绩包里的 atomic 页，不新建“合同文档组”；后续若要让 WF03 使用，需要补 manifest 版本/冻结、合同多主体规则和 instance-aware 核验，不能直接把本预览当正式结论。

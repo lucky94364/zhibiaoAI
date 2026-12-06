@@ -1,0 +1,61 @@
+{
+  "schema_version": "evidence_manifest_v1",
+  "checklist_item_key": "c02",
+  "requirement_ids": ["REQ-EXAMPLE-C02"],
+  "purpose": "commercial",
+  "quantity": {
+    "min": 2,
+    "max": 3,
+    "score_each": 2,
+    "score_max": 6
+  },
+  "instances": [
+    {
+      "instance_key": "c02-p1",
+      "title": "示例业绩项目一",
+      "materials": [
+        {
+          "role": "contract",
+          "required": true,
+          "material_ids": ["MAT-EXAMPLE-CONTRACT-P1", "MAT-EXAMPLE-CONTRACT-P2"],
+          "note": "多页合同按同一文档节点归并"
+        },
+        {
+          "role": "invoice",
+          "required": false,
+          "material_ids": ["MAT-EXAMPLE-INVOICE-P1"]
+        },
+        {
+          "role": "acceptance",
+          "required": true,
+          "material_ids": ["MAT-EXAMPLE-ACCEPTANCE-P1"]
+        },
+        {
+          "role": "announcement",
+          "required": false,
+          "material_ids": ["MAT-EXAMPLE-ANNOUNCEMENT-P1"]
+        }
+      ]
+    },
+    {
+      "instance_key": "c02-p2",
+      "title": "示例业绩项目二",
+      "materials": [
+        {
+          "role": "contract",
+          "required": true,
+          "material_ids": ["MAT-EXAMPLE-CONTRACT-P3"]
+        },
+        {
+          "role": "acceptance",
+          "required": true,
+          "material_ids": ["MAT-EXAMPLE-ACCEPTANCE-P2"]
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "示例 ID，不是真实项目数据；真实预览由只读接口生成。",
+    "c02 是商务评分项，数量下限只作提示，合同+验收齐全才具备完整材料。"
+  ]
+}
