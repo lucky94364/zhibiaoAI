@@ -6,7 +6,7 @@ from sqlalchemy import select, update, insert
 from fastapi.testclient import TestClient
 from app.models import materials, files, jobs, projects, source_blocks
 from app.main import create_app
-from app.services.materials import MaterialService
+from app.services.materials import MaterialService,_edge_noise_block_ids,_low_quality_ocr_context_block_ids
 from app.services.parsing import ParseService
 from app.services.common import DomainError, now
 from app.schemas.requirements import ExtractionRequest
@@ -111,6 +111,126 @@ def test_visual_mapping_three_materials_restart_and_evidence_guard(material_inpu
         assert restarted.get(f'/api/v1/projects/{pid}/materials').json()==listing(case)
 
 
+def test_file_description_is_stored_without_requiring_fact_sources(material_inputs):
+    """The file-level narrative is useful context, not a citable evidence row."""
+    case=material_inputs
+    def add_description(data,payload):
+        for candidate in data['material_candidates']:
+            candidate['description']='这是一份由页面图像和OCR共同理解得到的文件说明，用于人工快速阅读。'
+    accepted,_=accept(case);run(case,Adapter(add_description))
+    job=JobStore(case[0][0]).get(accepted['job_id'])
+    assert job['state']=='succeeded',job
+    items=listing(case)['items'];assert items
+    assert all(item['provenance']['description']=='这是一份由页面图像和OCR共同理解得到的文件说明，用于人工快速阅读。' for item in items)
+
+
+def test_unclear_fact_may_be_description_only_and_stays_unusable(material_inputs):
+    """No hard source requirement for an explicitly unclear fact; it cannot support pass."""
+    case=material_inputs
+    def strip_sources(data,payload):
+        for candidate in data['material_candidates']:
+            for fact in candidate['facts']:
+                fact['source_refs']=[]
+                fact['visual_refs']=[]
+                fact['extraction_state']='unclear'
+    accepted,_=accept(case);run(case,Adapter(strip_sources))
+    job=JobStore(case[0][0]).get(accepted['job_id'])
+    assert job['state']=='succeeded',job
+    items=listing(case)['items'];assert items
+    for item in items:
+        assert item['extraction_state']=='needs_review'
+        assert item['facts'] and item['facts'][0]['source_refs']==[]
+        assert item['facts'][0]['extraction_state']=='unclear'
+
+
+def test_clear_fact_without_any_source_still_fails(material_inputs):
+    """A clear claim must stay traceable even when its prose description exists."""
+    case=material_inputs
+    def clear_without_source(data,payload):
+        for candidate in data['material_candidates']:
+            candidate['description']='说明存在，但字段没有可核验来源。'
+            for fact in candidate['facts']:
+                fact['source_refs']=[];fact['visual_refs']=[];fact['extraction_state']='clear'
+    accepted,_=accept(case);run(case,Adapter(clear_without_source))
+    job=JobStore(case[0][0]).get(accepted['job_id'])
+    assert job['state']=='failed',job
+    assert job['error']['code']=='AI_OUTPUT_INVALID'
+    assert not listing(case)['items']
+
+
+def test_duplicate_fact_field_is_conflicting_not_a_batch_failure(material_inputs):
+    """A dense contract page may repeat a field; keep both rows but block clear use."""
+    case=material_inputs
+    def duplicate_first_fact(data,payload):
+        for candidate in data['material_candidates']:
+            candidate['facts'].append(deepcopy(candidate['facts'][0]))
+    accepted,_=accept(case);run(case,Adapter(duplicate_first_fact))
+    job=JobStore(case[0][0]).get(accepted['job_id'])
+    assert job['state']=='succeeded',job
+    items=listing(case)['items'];assert len(items)==3
+    for item in items:
+        assert len(item['facts'])==2 and len({f['field_key'] for f in item['facts']})==1
+        assert all(f['extraction_state']=='conflicting' for f in item['facts'])
+        assert item['extraction_state']=='needs_review'
+        assert any('重复输出' in question for question in item['questions'])
+
+
+def test_duplicate_source_ids_are_deduped_without_failing(material_inputs):
+    """Repeated harmless ids are formatting noise, not a reason to lose the material."""
+    case=material_inputs
+    def duplicate_ids(data,payload):
+        for candidate in data['material_candidates']:
+            if candidate['source_block_ids']:
+                candidate['source_block_ids'].append(candidate['source_block_ids'][0])
+            candidate['labels'].append(candidate['labels'][0])
+    accepted,_=accept(case);run(case,Adapter(duplicate_ids))
+    job=JobStore(case[0][0]).get(accepted['job_id'])
+    assert job['state']=='succeeded',job
+    items=listing(case)['items'];assert len(items)==3
+    for item in items:
+        assert len(item['source_block_ids'])==len(set(item['source_block_ids']))
+        assert len(item['labels'])==len(set(item['labels']))
+
+
+def test_untraceable_ocr_reference_degrades_to_visual_source(material_inputs):
+    """Low-quality OCR is auxiliary: a valid visual observation keeps the fact auditable."""
+    case=material_inputs
+    def add_untraceable_ref(data,payload):
+        assert payload['blocks']
+        fallback=payload['blocks'][0]['block_id']
+        for candidate in data['material_candidates']:
+            if not candidate['source_block_ids']: candidate['source_block_ids']=[fallback]
+            for fact in candidate['facts']:
+                fact['source_refs']=[{'block_id':candidate['source_block_ids'][0],'quote':'OCR-NOT-PRESENT'}]
+    accepted,_=accept(case);run(case,Adapter(add_untraceable_ref))
+    job=JobStore(case[0][0]).get(accepted['job_id'])
+    assert job['state']=='succeeded',job
+    items=listing(case)['items'];assert len(items)==3
+    for item in items:
+        assert item['extraction_state']=='needs_review'
+        assert item['facts'] and all(ref['source_method']=='visual_observation' for ref in item['facts'][0]['source_refs'])
+        assert any('原文引用无法逐字核验' in q for q in item['questions'])
+    assert job['output']['coverage']['complete'] is True
+
+
+def test_untraceable_ocr_reference_without_visual_still_fails(material_inputs):
+    """Removing OCR strictness must not permit a fact with no traceable evidence at all."""
+    case=material_inputs
+    def add_untraceable_ref_no_visual(data,payload):
+        assert payload['blocks']
+        fallback=payload['blocks'][0]['block_id']
+        for candidate in data['material_candidates']:
+            if not candidate['source_block_ids']: candidate['source_block_ids']=[fallback]
+            for fact in candidate['facts']:
+                fact['source_refs']=[{'block_id':candidate['source_block_ids'][0],'quote':'OCR-NOT-PRESENT'}]
+                fact['visual_refs']=[]
+    accepted,_=accept(case);run(case,Adapter(add_untraceable_ref_no_visual))
+    job=JobStore(case[0][0]).get(accepted['job_id'])
+    assert job['state']=='failed',job
+    assert job['error']['code']=='AI_OUTPUT_INVALID'
+    assert not listing(case)['items']
+
+
 def test_default_unseen_mock_keeps_unknown_not_current(material_inputs):
     case=material_inputs;accepted,_=accept(case);run(case)
     job=JobStore(case[0][0]).get(accepted['job_id'])
@@ -144,6 +264,103 @@ def test_classification_correction_history_invalidation_and_idempotency(material
     assert corrected['provenance']['invalidation']['recheck_state']=='awaiting_verification'
     assert client.post(url,json=correction,headers={'Idempotency-Key':'correct'}).json()==corrected
     assert listing(case,True)['total']==5
+
+
+def test_field_confirmation_appends_human_source_and_promotes_only_when_gate_passes(material_inputs):
+    """Human visual confirmation is auditable and cannot bypass simulated/coverage gates."""
+    case=material_inputs;(db,client,settings),pid,_=case
+    items,_,_=published(case);item=items[0]
+    # This fixture is honestly simulated; confirmation must keep it non-usable.
+    body={'expected_input_revision':revision(case),'reason':'对照原页逐字段确认',
+        'confirmations':[{'fact_id':f['fact_id'],'source_block_id':f['source_refs'][0]['block_id']} for f in item['facts']],
+        'accept_questions':True}
+    url=f"/api/v1/materials/{item['material_id']}/confirmations"
+    r=client.post(url,json=body,headers={'Idempotency-Key':'confirm'});assert r.status_code==200,r.text
+    changed=r.json();validate('Material',changed)
+    assert changed['extraction_state']=='needs_review' and changed['supersedes_material_id']==item['material_id']
+    assert changed['provenance']['call']['is_simulated'] is True
+    for fact in changed['facts']:
+        ref=fact['source_refs'][0];assert ref['source_method']=='manual_correction'
+        with db.engine.connect() as c:
+            block=c.execute(select(source_blocks).where(source_blocks.c.id==ref['block_id'])).mappings().one()
+            assert block['quality_json']['human_verified'] is True
+            assert block['quality_json']['confirmation_kind']=='field_visual_confirmation'
+    assert client.post(url,json=body,headers={'Idempotency-Key':'confirm'}).json()==changed
+    # Controlled promotion test: make the stored call non-simulated, then confirm
+    # all facts.  This tests the gate, not a real model success.
+    with db.transaction() as c:
+        provenance=changed['provenance'];provenance['call']['is_simulated']=False
+        c.execute(update(materials).where(materials.c.id==changed['material_id']).values(provenance_json=provenance))
+    body={'expected_input_revision':revision(case),'reason':'真实调用来源已具备，逐字段确认',
+        'confirmations':[{'fact_id':f['fact_id'],'source_block_id':f['source_refs'][0]['block_id']} for f in changed['facts']],
+        'accept_questions':True}
+    r=client.post(f"/api/v1/materials/{changed['material_id']}/confirmations",json=body,headers={'Idempotency-Key':'confirm-real'})
+    assert r.status_code==200,r.text
+    usable=r.json();assert usable['extraction_state']=='usable',usable['provenance']['coverage']
+    assert usable['provenance']['origin_kind']=='manual_confirmation'
+    assert usable['material_id'] in {m['material_id'] for m in client.get(f'/api/v1/projects/{pid}/materials').json()['items']}
+    assert service(case).evidence_units(pid,[usable['material_id']])
+
+
+def test_material_page_profile_is_read_only_and_reports_quality_hints(material_inputs):
+    case=material_inputs;(db,client,settings),pid,ids=case
+    items,job,_=published(case)
+    before=listing(case,True);rev=revision(case)
+    r=client.get(f'/api/v1/projects/{pid}/material-profile')
+    assert r.status_code==200,r.text
+    profile=r.json();assert profile['protocol']=='material_page_profile_v1'
+    assert {f['file_id'] for f in profile['files']}==set(ids)
+    assert all(f['page_count'] is not None for f in profile['files'])
+    assert profile['duplicate_candidates']==[]
+    assert profile['group_candidates']==[] and profile['group_candidate_count']==0
+    assert profile['quality_summary']['pages']==sum(len(f['pages']) for f in profile['files'])
+    assert profile['watermark_page_count']==profile['quality_summary']['watermark_suspected_pages']
+    assert listing(case,True)==before and revision(case)==rev
+    assert job['output']['page_profile']['protocol']=='material_page_profile_v1'
+
+
+def test_page_label_parser_avoids_amounts_and_dates():
+    from app.services.material_profile import _page_label
+    assert _page_label('合同\n第 2 页 共 11 页')==('2/11',11)
+    assert _page_label('金额 610000 元\n2026-04-14')==(None,None)
+    assert _page_label('3/9')==('3/9',9)
+
+
+def test_page_profile_group_hints_are_file_level_and_never_automatic():
+    from app.services.material_profile import _group_candidates
+    def page(file_id, page_index, label, total, doc_type, key=None, value=None):
+        return {"file_id": file_id, "original_name": file_id + ".png", "page_index": page_index,
+                "printed_page_no": label, "printed_page_total": total,
+                "likely_doc_type": doc_type, "doc_key_kind": key, "doc_key": value}
+    first = {"file_id": "F1", "original_name": "1.png", "pages": [page("F1", 1, "1/2", 2, "performance_contract", "合同编号", "HT-1")]}
+    second = {"file_id": "F2", "original_name": "2.png", "pages": [page("F2", 2, "2/2", 2, "performance_contract", "合同编号", "HT-1")]}
+    # A third file sharing only the template/page 1 is not silently merged.
+    third = {"file_id": "F3", "original_name": "3.png", "pages": [page("F3", 1, "1/2", 2, "performance_contract")]}
+    duplicate = [{"left": first["pages"][0], "right": second["pages"][0], "reason": "版式与文字高度接近"}]
+    groups = _group_candidates([first, second, third], duplicate)
+    assert all(group["confirmed"] is False for group in groups)
+    same = [group for group in groups if group["relation_hint"] == "same_document"]
+    assert any(group["file_ids"] == ["F1", "F2"] for group in same)
+    assert not any(group["file_ids"] == ["F1", "F2", "F3"] for group in same)
+    assert any(group["relation_hint"] == "duplicate_views" and group["file_ids"] == ["F1", "F2"] for group in groups)
+
+
+def test_package_request_forces_one_complete_wf02_call(material_inputs):
+    """A human-declared package boundary overrides per-file batching, never auto-groups."""
+    case=material_inputs;(db,client,settings),pid,ids=case
+    settings.material_file_batches=True
+    adapter=Adapter();body={'file_ids':ids,'expected_input_revision':revision(case),
+        'package':{'title':'同一份业绩合同与验收资料','relation_hint':'evidence_set','instructions':'按页序核对合同、发票、验收关系'}}
+    r=client.post(f'/api/v1/projects/{pid}/material-extractions',json=body,headers={'Idempotency-Key':'pkg'})
+    assert r.status_code==202,r.text
+    accepted=r.json();run(case,adapter)
+    job=JobStore(db).get(accepted['job_id']);assert job['state']=='succeeded',job
+    assert adapter.calls==1 and len(adapter.received)==3
+    assert 'subcalls' not in job['output']['call']
+    items=listing(case)['items'];assert len(items)==3
+    assert job['output']['coverage']['complete']
+    assert all(i['provenance']['package']['title']=='同一份业绩合同与验收资料' for i in items)
+    assert all(i['relation_kind']=='atomic' for i in items)
 
 
 def group(case,items,relation='same_document',canonical=None,key='group',**extra):
@@ -233,6 +450,31 @@ def test_partial_failed_reextract_preserves_current_and_retry_no_duplicates(mate
     retry=JobStore(case[0][0]).retry(accepted['job_id'],'retry','tester');run(case)
     replay=JobStore(case[0][0]).get(retry['job_id']);assert replay['output']['replayed_publication']
     assert listing(case,True)['total']==total
+
+
+def test_failed_initial_material_retry_reruns_with_new_publication_key(material_inputs):
+    """No current material exists yet, so a failed first publish must not replay as final."""
+    case=material_inputs
+    def no_candidate_output(data,payload):
+        data['unclassified_block_ids']=[b['block_id'] for b in payload['blocks']]
+        for candidate in data['material_candidates']:
+            candidate['source_block_ids']=[]
+    accepted,_=accept(case)
+    run(case,Adapter(no_candidate_output))
+    parent=JobStore(case[0][0]).get(accepted['job_id'])
+    assert parent['state']=='failed' and parent['output']['published_current'] is False
+    assert not listing(case)['items']
+    child=JobStore(case[0][0]).retry(accepted['job_id'],'retry-initial','tester')
+    assert child['job_id']!=accepted['job_id']
+    with case[0][0].engine.connect() as c:
+        parent_key=c.execute(select(jobs.c.input_json).where(jobs.c.id==accepted['job_id'])).scalar()['publication_key']
+        child_key=c.execute(select(jobs.c.input_json).where(jobs.c.id==child['job_id'])).scalar()['publication_key']
+    assert parent_key!=child_key
+    run(case,Adapter())
+    result=JobStore(case[0][0]).get(child['job_id'])
+    assert result['state']=='succeeded',result
+    assert result['output']['published_current'] is True
+    assert len(listing(case)['items'])==3
 
 
 def test_publish_commit_then_worker_failure_retry_once(material_inputs):
@@ -411,6 +653,29 @@ def test_group_revision_preserves_old_relation(material_inputs):
         assert row['content_hash']==old['content_hash']
 
 
+def test_new_material_types_and_group_roles_are_in_contract_views():
+    import json
+    from app.settings import PROJECT_ROOT
+    domain=json.loads((PROJECT_ROOT/'docs/current/contracts/domain.schema.json').read_text())
+    openapi=json.loads((PROJECT_ROOT/'docs/current/contracts/openapi.json').read_text())
+    for view in (domain['$defs'], openapi['components']['schemas']):
+        for name in ('MaterialClassificationRequest','MaterialGroupRequest'):
+            enum=view[name]['properties']['material_type']['enum']
+            assert 'award_notice' in enum and 'id_card' in enum, name
+        roles=view['MaterialGroupRequest']['properties']['member_roles']['anyOf'][0]['additionalProperties']['enum']
+        assert {'contract','acceptance','invoice','announcement','certificate','query','other'} <= set(roles)
+
+
+def test_group_member_roles_are_controlled_hints_not_proof(material_inputs):
+    case=material_inputs;items,_,_=published(case)
+    roles={items[0]['material_id']:'contract',items[1]['material_id']:'acceptance'}
+    r=group(case,items[:2],member_roles=roles);assert r.status_code==200,r.text
+    assert {m['material_id']:m['role'] for m in r.json()['group_members']}==roles
+    assert r.json()['extraction_state']=='needs_review'
+    bad=group(case,items[:2],member_roles={items[0]['material_id']:'invented'},key='bad-role')
+    assert bad.status_code==422
+
+
 def test_lost_lease_cannot_write_sources_or_materials(material_inputs):
     case=material_inputs;accepted,_=accept(case)
     def callback():
@@ -514,6 +779,80 @@ def test_file_batches_preserve_atomic_sources_and_no_cross_file_suggestions(mate
     failed=JobStore(db).get(accepted['job_id'])
     assert failed['state']=='failed' and revision(case)==2
     assert listing(case)==before
+
+
+def test_edge_ocr_noise_is_preserved_without_blocking_publication():
+    """Narrow low-confidence page-edge Latin fragments stay visible as quality noise."""
+    blocks={
+        'BLK-noise':{'method':'ocr','text':'ac. at','quality':{'confidence':43.06},'bbox':{'xyxy':[1360,1454,1384,1531],'page_width':1473,'page_height':1906}},
+        'BLK-center':{'method':'ocr','text':'ac. at','quality':{'confidence':43.06},'bbox':{'xyxy':[600,800,624,877],'page_width':1473,'page_height':1906}},
+        'BLK-high':{'method':'ocr','text':'ac. at','quality':{'confidence':91.0},'bbox':{'xyxy':[1360,1454,1384,1531],'page_width':1473,'page_height':1906}},
+        'BLK-chinese':{'method':'ocr','text':'第1页','quality':{'confidence':43.06},'bbox':{'xyxy':[1360,1454,1384,1531],'page_width':1473,'page_height':1906}},
+        'BLK-long':{'method':'ocr','text':'扫描全能王 创建','quality':{'confidence':43.06},'bbox':{'xyxy':[1360,1454,1384,1531],'page_width':1473,'page_height':1906}},
+        'BLK-native':{'method':'native_text','text':'ac. at','quality':{'confidence':43.06},'bbox':{'xyxy':[1360,1454,1384,1531],'page_width':1473,'page_height':1906}},
+    }
+    assert _edge_noise_block_ids(list(blocks),blocks)==['BLK-noise']
+
+
+def test_low_confidence_ocr_context_is_auxiliary_not_a_blocker(material_inputs):
+    """A low-confidence OCR block on a delivered page is context, never a fact."""
+    case=material_inputs;(db,_,_),_,ids=case
+    with db.engine.begin() as c:
+        target=c.execute(select(source_blocks).where(source_blocks.c.file_id.in_(ids)).limit(1)).mappings().one()
+        c.execute(update(source_blocks).where(source_blocks.c.id==target['id']).values(
+            method='ocr',text='其他页面表格中的低置信辅助文字',
+            bbox_json={'xyxy':[300,300,500,360],'page_width':800,'page_height':1000},
+            quality_json={'engine':'tesseract','confidence':41.2,'role':'primary_ocr'}))
+        target_id=target['id']
+    def low_confidence_only(data,payload):
+        data['unclassified_block_ids']=[target_id]
+        for candidate in data['material_candidates']:
+            candidate['source_block_ids']=[bid for bid in candidate['source_block_ids'] if bid!=target_id]
+    accepted,_=accept(case);run(case,Adapter(low_confidence_only))
+    job=JobStore(db).get(accepted['job_id'])
+    assert job['state']=='succeeded',job
+    coverage=job['output']['coverage']
+    assert coverage['quality_fragment_block_ids']==[]
+    assert coverage['low_quality_ocr_context_block_ids']==[target_id]
+    assert coverage['complete'] is True and coverage['all_blocks_classified'] is False
+    assert any('低置信 OCR' in q for q in job['output']['questions'])
+    assert listing(case)['items'] and all(i['extraction_state']=='needs_review' for i in listing(case)['items'])
+
+
+def test_low_quality_ocr_helper_requires_delivered_page():
+    blocks={
+        'B-low':{'method':'ocr','file_id':'F','page_index':1,'quality':{'confidence':40},'text':'低置信文字','bbox':{'xyxy':[300,300,500,360],'page_width':800,'page_height':1000}},
+        'B-high':{'method':'ocr','file_id':'F','page_index':1,'quality':{'confidence':80},'text':'高置信文字','bbox':{'xyxy':[300,300,500,360],'page_width':800,'page_height':1000}},
+        'B-native':{'method':'native_text','file_id':'F','page_index':1,'quality':{'confidence':40},'text':'原生文字','bbox':{'xyxy':[300,300,500,360],'page_width':800,'page_height':1000}},
+    }
+    pages=[{'file_id':'F','page_index':1,'asset_id':'A','image_state':'ready'}]
+    assert _low_quality_ocr_context_block_ids(list(blocks),blocks,pages,{'A'})==['B-low']
+    assert _low_quality_ocr_context_block_ids(list(blocks),blocks,pages,set())==[]
+
+
+def test_one_edge_noise_fragment_publishes_but_keeps_review_question(material_inputs):
+    """A preserved edge fragment must not deadlock initial publishing, but never becomes usable."""
+    case=material_inputs;(db,_,_),_,ids=case
+    with db.engine.begin() as c:
+        target=c.execute(select(source_blocks).where(source_blocks.c.file_id.in_(ids)).limit(1)).mappings().one()
+        c.execute(update(source_blocks).where(source_blocks.c.id==target['id']).values(
+            method='ocr',text='ac. at',
+            bbox_json={'xyxy':[1360,1454,1384,1531],'page_width':1473,'page_height':1906},
+            quality_json={'engine':'tesseract','confidence':43.06,'role':'primary_ocr'}))
+        target_id=target['id']
+    def edge_only(data,payload):
+        data['unclassified_block_ids']=[target_id]
+        for candidate in data['material_candidates']:
+            candidate['source_block_ids']=[bid for bid in candidate['source_block_ids'] if bid!=target_id]
+    accepted,_=accept(case);run(case,Adapter(edge_only))
+    job=JobStore(db).get(accepted['job_id'])
+    assert job['state']=='succeeded',job
+    assert job['output']['coverage']['quality_fragment_block_ids']==[target_id]
+    assert target_id in job['output']['coverage']['unclassified_block_ids']
+    assert job['output']['coverage']['complete'] is True
+    assert job['output']['coverage']['all_blocks_classified'] is False
+    assert any('质量噪声' in q for q in job['output']['questions'])
+    assert listing(case)['items'] and all(i['extraction_state']=='needs_review' for i in listing(case)['items'])
 
 
 @pytest.mark.parametrize('review_invalid',[False,True])

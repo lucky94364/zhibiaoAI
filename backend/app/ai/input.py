@@ -120,13 +120,14 @@ class MultimodalMaterialInput:
     blocks: tuple[dict, ...]
     visual_assets: tuple[dict, ...]
     page_manifest: tuple[dict, ...]
+    package: dict | None = None
 
     @classmethod
-    def from_context(cls, context, field_definitions, material_types):
-        return cls('s05.1', tuple(material_types), deepcopy(field_definitions), tuple(context.blocks.values()), tuple(context.assets.values()), tuple(deepcopy(context._manifest)))
+    def from_context(cls, context, field_definitions, material_types, package=None):
+        return cls('s05.1', tuple(material_types), deepcopy(field_definitions), tuple(context.blocks.values()), tuple(context.assets.values()), tuple(deepcopy(context._manifest)), deepcopy(package) if package else None)
 
     def payload(self):
-        return deepcopy({'prompt_version': self.prompt_version, 'material_types': list(self.material_types), 'field_definitions': self.field_definitions, 'blocks': list(self.blocks), 'visual_assets': list(self.visual_assets), 'page_manifest': list(self.page_manifest)})
+        return deepcopy({'prompt_version': self.prompt_version, 'material_types': list(self.material_types), 'field_definitions': self.field_definitions, 'blocks': list(self.blocks), 'visual_assets': list(self.visual_assets), 'page_manifest': list(self.page_manifest), 'package': self.package})
 
     def validate(self, context):
         data = schema_validate('MultimodalMaterialInput', self.payload())

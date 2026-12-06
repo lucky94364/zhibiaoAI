@@ -1,5 +1,6 @@
 """S07 durable WF02 artifacts; human amendments append evidence, never rewrite it."""
 from copy import deepcopy
+import re
 from dataclasses import replace
 from pathlib import Path
 from sqlalchemy import select, insert, update
@@ -9,6 +10,7 @@ from app.services.projects import get_project
 from app.services.idempotency import perform_once
 from app.services.parsing import block_view
 from app.services.material_fields import FIELD_DEFINITIONS, MATERIAL_TYPES
+from app.services.material_profile import build_page_profile
 from app.ai.input import EvidenceContext, MultimodalMaterialInput
 from app.ai.port import Workflow
 from app.ai.mapping import prepare_visual_sources
@@ -25,6 +27,74 @@ CALL_FIELDS = ('provider','is_simulated','prompt_version','schema_hash','model_i
 
 def view(row):
     return {'material_id':row['id'],**{k:deepcopy(row[k+'_json']) for k in JSON_FIELDS},**{k:row[k] for k in SCALARS}}
+
+
+def _edge_noise_block_ids(unclassified: list[str], blocks: dict) -> list[str]:
+    """Find OCR edge noise that may be explicitly unclassified without blocking publish.
+
+    A scanner stamp residue is often a one/two-word Latin fragment at the page
+    border with low OCR confidence.  The model correctly refuses to invent a
+    business source for it, but an explicit unclassified bucket would otherwise
+    block the whole initial material publication forever.  This rule is narrow:
+    OCR only, very short Latin/punctuation text, confidence below 50, and a box
+    touching the outer 8% of the page.  The block is never deleted or assigned
+    to a candidate; it stays in unclassified and is surfaced for human review.
+    """
+    found = []
+    for block_id in unclassified:
+        block = blocks.get(block_id) or {}
+        if block.get('method') != 'ocr':
+            continue
+        text = str(block.get('text') or '').strip()
+        if not text or len(text) > 8 or not re.fullmatch(r"[A-Za-z0-9\s.,;:'\"()\[\]{}<>/\\|!?*+=_-]+", text):
+            continue
+        try:
+            confidence = float((block.get('quality') or {}).get('confidence'))
+        except (TypeError, ValueError):
+            continue
+        if confidence >= 50:
+            continue
+        bbox = block.get('bbox') or {}
+        box = bbox.get('xyxy')
+        width, height = bbox.get('page_width'), bbox.get('page_height')
+        if not box or not width or not height:
+            continue
+        x1, y1, x2, y2 = box
+        margin = 0.08
+        if x1 <= width * margin or x2 >= width * (1 - margin) or y1 <= height * margin or y2 >= height * (1 - margin):
+            found.append(block_id)
+    return found
+
+
+LOW_QUALITY_OCR_CONFIDENCE = 65.0
+
+
+def _low_quality_ocr_context_block_ids(unclassified: list[str], blocks: dict, page_manifest: list[dict], delivered: set[str]) -> list[str]:
+    """Return unclassified OCR blocks that are auxiliary context on a delivered low-quality page.
+
+    OCR is a locator, not the only readable source.  When a page image was
+    actually delivered and the OCR block is below the low-confidence threshold,
+    leaving that block unclassified is honest: it is retained in the coverage
+    report and questions, never turned into a fact.  High-confidence/native
+    text still blocks publication so a readable business clause cannot be lost.
+    """
+    pages = {(p['file_id'], p['page_index']): p for p in page_manifest}
+    found = []
+    for block_id in unclassified:
+        block = blocks.get(block_id) or {}
+        if block.get('method') != 'ocr':
+            continue
+        try:
+            confidence = float((block.get('quality') or {}).get('confidence'))
+        except (TypeError, ValueError):
+            continue
+        if confidence >= LOW_QUALITY_OCR_CONFIDENCE:
+            continue
+        page = pages.get((block.get('file_id'), block.get('page_index')))
+        if not page or page.get('image_state') != 'ready' or page.get('asset_id') not in delivered:
+            continue
+        found.append(block_id)
+    return found
 
 
 class MaterialService:
@@ -55,13 +125,14 @@ class MaterialService:
                     if f['supplement_operation_id'] and f['active_state']=='pending' and not stage:raise DomainError('INPUT_NOT_READY','补材材料由操作编排，不可直接发布')
                     if f['replaces_file_id'] and f['active_state']=='pending' and not stage:
                         raise DomainError('FEATURE_NOT_AVAILABLE','替换材料切换属于S09，本阶段不提交替换',409)
-                request=MultimodalMaterialInput.from_context(context,FIELD_DEFINITIONS,MATERIAL_TYPES)
+                package=body.package.model_dump(mode='json') if getattr(body,'package',None) else None
+                request=MultimodalMaterialInput.from_context(context,FIELD_DEFINITIONS,MATERIAL_TYPES,package)
                 from app.ai.capabilities import image_evidence
                 snapshot={'image_capability_evidence':image_evidence(self.settings,self.settings.wf02_model_id or self.settings.model_name),
                     'project_id':pid,'input_revision':p['input_revision'],'pins':context._pins,
                     'context':p['context_json'],'project_scope':p['scope_json'],
                     'scope':body.scope.model_dump(mode='json') if body.scope else p['scope_json'],
-                    'multimodal':request.payload()}
+                    'package':package,'multimodal':request.payload()}
                 task={'snapshot':snapshot,'snapshot_hash':digest(snapshot),'config_hash':self.config_hash(),'publication_key':new_id('MEX'),'actor':actor}
                 if stage:task['stage']=stage
                 assert_stage(c,{'project_id':pid,'input_json':task},body.file_ids)
@@ -118,12 +189,18 @@ class MaterialService:
                 return result
             self._snapshot(c,snapshot,job)
         context=EvidenceContext(self.db,self.settings,job['project_id'],list(snapshot['pins']),'material')
-        request=MultimodalMaterialInput.from_context(context,FIELD_DEFINITIONS,MATERIAL_TYPES)
+        request=MultimodalMaterialInput.from_context(context,FIELD_DEFINITIONS,MATERIAL_TYPES,snapshot.get('package'))
         if request.payload()!=snapshot['multimodal'] or context.revision!=snapshot['input_revision']:
             raise DomainError('VERSION_CONFLICT','图像/原文/页面清单不是冻结快照')
+        try:
+            page_profile=build_page_profile(self.db,self.settings,job['project_id'],list(snapshot['pins']))
+        except Exception as error:
+            # The profile is an auxiliary quality view.  A storage/parse issue
+            # must not be mistaken for missing material or block publication.
+            page_profile={'protocol':'material_page_profile_v1','error':str(error),'files':[],'questions':['页级画像未生成']}
         progress({'stage':'multimodal_extraction','images':len(request.visual_assets),'blocks':len(request.blocks)})
         subcalls=[]
-        if self.settings.material_file_batches:
+        if self.settings.material_file_batches and not snapshot.get('package'):
             # Each complete file stays a semantic unit (including multi-page
             # contracts). No page/block is discarded and no source is reassigned.
             # Child outputs are validated against only their own pins; no partial
@@ -144,7 +221,8 @@ class MaterialService:
                 ('processed_asset_ids','unresolved_asset_ids','unclassified_block_ids','questions')}
             validators.partition(combined['processed_asset_ids'],combined['unresolved_asset_ids'],context.assets)
             # Reconcile block coverage, including valid explicit unclassified
-            # output. It stays incomplete and is never relabelled as processed.
+            # output. Explicit unclassified stays visible; only narrow edge OCR
+            # noise may be excluded from the publish gate below.
             result=replace(results[0],payload=combined,delivered_assets=tuple(pair for r in results for pair in r.delivered_assets))
         else:
             result=self.workflow_factory(self.settings,context).extract_material_fields(request)
@@ -152,12 +230,28 @@ class MaterialService:
         coverage={'page_manifest':list(request.page_manifest),'delivered_assets':[list(x) for x in result.delivered_assets],
             'processed_asset_ids':result.payload['processed_asset_ids'],'unresolved_asset_ids':result.payload['unresolved_asset_ids'],
             'unclassified_block_ids':result.payload['unclassified_block_ids']}
-        coverage['complete']=bool(request.visual_assets) and not coverage['unresolved_asset_ids'] and not coverage['unclassified_block_ids'] and all(p['image_state']=='ready' for p in request.page_manifest)
+        # A model may correctly leave a scanner/stamp edge fragment unclassified.
+        # Keep it visible, but do not let that one non-business fragment block an
+        # otherwise complete initial publish.  The block ids remain in
+        # unclassified_block_ids; this only records the deterministic noise view.
+        delivered = {asset_id for asset_id, _ in result.delivered_assets}
+        coverage['quality_fragment_block_ids']=_edge_noise_block_ids(coverage['unclassified_block_ids'],context.blocks)
+        coverage['low_quality_ocr_context_block_ids']=_low_quality_ocr_context_block_ids(
+            coverage['unclassified_block_ids'], context.blocks, request.page_manifest, delivered)
+        blocking_unclassified=set(coverage['unclassified_block_ids'])-set(coverage['quality_fragment_block_ids'])-set(coverage['low_quality_ocr_context_block_ids'])
+        coverage['complete']=bool(request.visual_assets) and not coverage['unresolved_asset_ids'] and not blocking_unclassified and all(p['image_state']=='ready' for p in request.page_manifest)
+        coverage['all_blocks_classified']=not coverage['unclassified_block_ids']
         coverage['pages']=[{**page,'model_state':'processed' if page['asset_id'] in coverage['processed_asset_ids'] else 'unresolved' if page['asset_id'] in coverage['unresolved_asset_ids'] else 'image_unavailable'} for page in request.page_manifest]
         call={k:getattr(result,k) for k in CALL_FIELDS}
         if subcalls:call['subcalls']=subcalls
-        output={'published_current':False,'snapshot_hash':payload['snapshot_hash'],'coverage':coverage,
-            'questions':result.payload['questions'],'call':call,'group_suggestions':prepared['group_suggestions'],
+        coverage_questions=[]
+        if coverage['quality_fragment_block_ids']:
+            coverage_questions.append(f'{len(coverage["quality_fragment_block_ids"])} 个页面边缘短 OCR 碎片已保留为质量噪声，未作业务事实，需人工复核')
+        if coverage['low_quality_ocr_context_block_ids']:
+            coverage_questions.append(f'{len(coverage["low_quality_ocr_context_block_ids"])} 个低置信 OCR 块未归属，保留为辅助上下文，未作业务事实，需人工复核')
+        output={'published_current':False,'snapshot_hash':payload['snapshot_hash'],'coverage':coverage,'page_profile':page_profile,
+            'questions':result.payload['questions']+coverage_questions,
+            'call':call,'group_suggestions':prepared['group_suggestions'],
             'material_ids':[],'candidate_count':len(prepared['material_candidates'])}
         with self.db.transaction() as c:
             self._lease(c,job)
@@ -175,6 +269,9 @@ class MaterialService:
                 planned=[]
                 for candidate in prepared['material_candidates']:
                     item=deepcopy(candidate)
+                    if snapshot.get('package') and len(prepared['material_candidates'])==1:
+                        # A human-selected package has a known boundary; keep its title instead of an invented one.
+                        item['title']=snapshot['package']['title']
                     fact_refs=[r['block_id'] for f in item['facts'] for r in f['source_refs']]
                     bids=list(dict.fromkeys(item['source_block_ids']+fact_refs))
                     aids=list(dict.fromkeys(item.get('visual_asset_ids',[])+[aid for aid,a in context.assets.items() if any(mapped_blocks[bid]['file_id']==a['file_id'] and mapped_blocks[bid]['page_index']==a['page_index'] for bid in bids)]))
@@ -183,13 +280,18 @@ class MaterialService:
                     state='needs_review' if result.is_simulated or not result.image_semantics_verified or item['questions'] or not item['facts'] or any(f['extraction_state']!='clear' for f in item['facts']) else 'usable'
                     if any(mapped_blocks[r['block_id']]['method']=='visual_observation' for f in item['facts'] for r in f['source_refs']) or not any(item.get(k) for k in ('entity_name','person_name','product_model')):state='needs_review'
                     if not coverage['complete'] and state=='usable':state='partial'
+                    if (coverage['quality_fragment_block_ids'] or coverage['low_quality_ocr_context_block_ids']) and state=='usable':state='needs_review'
                     for fact in item['facts']:fact['fact_id']=new_id('FCT')
+                    # Description is a file-level narrative, not a citable fact.
+                    # Keep it in provenance so the material API/UI can show it
+                    # without adding a DB column or treating it as evidence.
+                    description=item.pop('description',None)
                     item.update(file_ids=fids,source_block_ids=bids,visual_asset_ids=aids,extraction_job_id=job['id'],supersedes_material_id=None,
                         extraction_state=state,artifact_state='current' if eligible else 'superseded',relation_kind='atomic',group_members=[],canonical_member_id=None,
-                        provenance={'image_capability_evidence':snapshot.get('image_capability_evidence'),
+                        provenance={'description':description,'image_capability_evidence':snapshot.get('image_capability_evidence'),
                             'origin_kind':'ai_extraction','pins':snapshot['pins'],'snapshot_hash':payload['snapshot_hash'],
                             'call':next((entry for entry in subcalls if fids==[entry['file_id']]),call),
-                            'coverage':coverage,'scope':snapshot['scope'],'evidence_unit_ids':[],'created_at':now()})
+                            'coverage':coverage,'scope':snapshot['scope'],'package':snapshot.get('package'),'evidence_unit_ids':[],'created_at':now()})
                     planned.append(item)
                 switch=bool(planned) and all(x['artifact_state']=='current' for x in planned) and coverage['complete']
                 # A partial/unknown retry cannot evict a prior complete current set.
@@ -311,17 +413,102 @@ class MaterialService:
                 if kind=='classification':
                     if len(set(body.labels))!=len(body.labels):raise DomainError('INPUT_INVALID','标签重复',422)
                     item.update(material_type=body.material_type,labels=body.labels)
+                elif kind=='confirmation':self._confirm(conn,row,item,body,actor)
                 else:self._correct(conn,row,item,body,actor)
                 item.update(supersedes_material_id=mid,artifact_state='current')
                 provenance=item['provenance'];provenance.update(origin_kind='manual_'+kind,actor=actor,reason=body.reason,created_at=now())
-                # Classification/grouping cannot certify original image semantics or resolve unseen fields.
-                if kind=='classification' or provenance.get('call',{}).get('is_simulated') or any(f['extraction_state']!='clear' for f in item['facts']):item['extraction_state']='needs_review'
+                # Classification cannot certify original image semantics or resolve unseen fields.
+                # Confirmation computes its own state after all selected fields have human-verified blocks.
+                if kind=='classification':item['extraction_state']='needs_review'
+                elif kind=='correction' and (provenance.get('call',{}).get('is_simulated') or any(f['extraction_state']!='clear' for f in item['facts'])):item['extraction_state']='needs_review'
                 new_id_=new_id('MAT')
                 if item['relation_kind']=='atomic':
                     provenance['evidence_unit_ids']=[new_id_];provenance['leaf_material_ids']=[new_id_]
                 retired=self._retire(conn,pid,[mid]);provenance['invalidation']=self._invalidate(conn,p,retired,kind)
                 return self._insert(conn,pid,item,new_id_)
             return perform_once(c,pid,'material-'+kind,key,{'mid':mid,'body':body.model_dump(mode='json'),'actor':actor},change)
+
+    def _confirm(self,c,row,item,body,actor):
+        """Append human visual confirmation for selected fields, never rewrite AI blocks.
+
+        The reviewer sees the actual image and the current fact.  Each chosen
+        field gets a new manual_correction source block whose quote is exactly
+        the confirmed text, plus a new fact ID.  Existing AI observations stay
+        immutable and remain visible in provenance.  A material becomes usable
+        only when every fact has a human-verified source, coverage is complete,
+        the call is real (not simulated), and no unresolved question remains.
+        """
+        if len({x.fact_id for x in body.confirmations})!=len(body.confirmations):
+            raise DomainError('INPUT_INVALID','同字段不能重复确认',422)
+        facts={f['fact_id']:f for f in item['facts']}
+        bindings=[]
+        for confirmation in body.confirmations:
+            fact=facts.get(confirmation.fact_id)
+            if not fact or confirmation.source_block_id not in {r['block_id'] for r in fact['source_refs']}:
+                raise DomainError('INPUT_INVALID','字段和来源不属于当前材料',422)
+            old=c.execute(select(source_blocks).where(source_blocks.c.id==confirmation.source_block_id,source_blocks.c.project_id==row['project_id'])).mappings().first()
+            if not old or old['file_id'] not in row['file_ids_json']:
+                raise DomainError('INPUT_INVALID','来源归属不符',422)
+            raw=confirmation.transcription_text
+            if raw is None:
+                raw=fact.get('raw_value')
+            text=raw if isinstance(raw,str) else '' if raw is None else str(raw)
+            if not text.strip():
+                raise DomainError('INPUT_INVALID','确认文本不能为空，请对照原页填写',422)
+            explicit_normalized='normalized_value' in confirmation.model_fields_set
+            normalized=confirmation.normalized_value if explicit_normalized else fact.get('normalized_value')
+            if normalized is None and confirmation.transcription_text is not None:
+                normalized=text
+            if normalized is None or (isinstance(normalized,str) and not normalized.strip()):
+                raise DomainError('INPUT_INVALID','确认后的规范值不能为空',422)
+            source_asset=None
+            parse=c.execute(select(jobs).where(jobs.c.id==old['parse_job_id'],jobs.c.project_id==row['project_id'])).mappings().one()
+            for asset in parse['output_json'].get('visual_assets',[]):
+                if asset['file_id']==old['file_id'] and asset['page_index']==old['page_index']:
+                    source_asset=asset;break
+            new=dict(old);bid=new_id('BLK');new.update(id=bid,text=text,method='manual_correction',bbox_json=None,
+                quality_json={'origin_block_id':old['id'],'actor':actor,'reason':body.reason,'created_at':now(),'human_verified':True,
+                    'confirmation_kind':'field_visual_confirmation','visual_asset_id':source_asset['asset_id'] if source_asset else old['visual_asset_id'],
+                    'region':old['quality_json'].get('region'),'asset_sha256':source_asset['sha256'] if source_asset else old['quality_json'].get('asset_sha256'),
+                    'source_transform':source_asset['source_transform'] if source_asset else None,
+                    'is_simulated':row['provenance_json'].get('call',{}).get('is_simulated',False)})
+            if source_asset:new['visual_asset_id']=source_asset['asset_id']
+            c.execute(insert(source_blocks).values(**new))
+            old_refs=[r for r in fact['source_refs'] if r['block_id']!=confirmation.source_block_id]
+            fact.update(raw_value=text,normalized_value=normalized,unit=fact.get('unit'),extraction_state='clear',
+                source_refs=[{'block_id':bid,'quote':text,'source_method':'manual_correction'}]+old_refs)
+            item['source_block_ids'].append(bid)
+            if fact['field_key'] in ('entity_name','person_name','product_model') and isinstance(normalized,str):
+                item[fact['field_key']]=normalized
+            bindings.append({'old_fact_id':confirmation.fact_id,'new_fact_id':fact['fact_id'],'origin_block_id':confirmation.source_block_id,'new_block_id':bid})
+        fact_by_old_id={f['fact_id']:f for f in item['facts']}
+        for fact in item['facts']:fact['fact_id']=new_id('FCT')
+        for binding in bindings:binding['new_fact_id']=fact_by_old_id[binding['old_fact_id']]['fact_id']
+        # Bindings refer to pre-renumber IDs; keep both sides explicit for audit.
+        item['provenance']['confirmation_bindings']=bindings
+        item['provenance']['human_confirmation']={'actor':actor,'reason':body.reason,'confirmed_at':now(),
+            'field_count':len(body.confirmations),'accepted_questions':bool(body.accept_questions)}
+        if body.accept_questions:
+            item['provenance']['resolved_questions']=deepcopy(item.get('questions',[]))
+            item['questions']=[]
+        item['source_block_ids']=list(dict.fromkeys(item['source_block_ids']))
+        item['extraction_state']='usable' if self._confirmed_usable(c,row,item) else 'needs_review'
+
+    def _confirmed_usable(self,c,row,item):
+        """Conservative promotion gate after human field confirmation."""
+        call=row['provenance_json'].get('call') or {}
+        coverage=row['provenance_json'].get('coverage') or {}
+        if call.get('is_simulated',True) or not coverage.get('complete'):
+            return False
+        if not item['facts'] or item['questions'] or item['material_type']=='unknown':
+            return False
+        if any(f.get('extraction_state')!='clear' for f in item['facts']):
+            return False
+        blocks={b['id']:b for b in c.execute(select(source_blocks).where(source_blocks.c.project_id==row['project_id'])).mappings()}
+        for fact in item['facts']:
+            if not any((blocks.get(ref['block_id'],{}).get('quality_json') or {}).get('human_verified') is True for ref in fact.get('source_refs',[])):
+                return False
+        return True
 
     def _correct(self,c,row,item,body,actor):
         """核对 fact/source 归属后追加 manual_correction 来源和新事实 ID。
@@ -369,6 +556,10 @@ class MaterialService:
                 p=get_project(conn,pid);self._revision(p,body.expected_input_revision)
                 ids=body.member_material_ids
                 if len(set(ids))!=len(ids):raise DomainError('INPUT_INVALID','成员不能重复',422)
+                allowed_roles={'canonical','supporting','duplicate_view','contract','acceptance','invoice','announcement','certificate','query','other'}
+                roles=body.member_roles or {}
+                if set(roles)-set(ids):raise DomainError('INPUT_INVALID','成员角色指向了组外材料',422)
+                if any(role not in allowed_roles for role in roles.values()):raise DomainError('INPUT_INVALID','成员角色不在受控词表',422)
                 rows=[self._current(conn,mid,pid) for mid in ids]
                 prior=None
                 if body.supersedes_material_id:
@@ -384,6 +575,10 @@ class MaterialService:
                 if body.relation_kind=='duplicate_views':
                     if body.canonical_member_id not in ids:raise DomainError('INPUT_INVALID','重复视图必须选择组内canonical',422)
                 elif body.canonical_member_id is not None:raise DomainError('INPUT_INVALID','只有重复视图指定canonical',422)
+                if body.canonical_member_id and roles.get(body.canonical_member_id) not in (None,'canonical'):
+                    raise DomainError('INPUT_INVALID','canonical成员角色必须为canonical',422)
+                if body.relation_kind=='duplicate_views' and any(role not in ('canonical','duplicate_view','supporting') for role in roles.values()):
+                    raise DomainError('INPUT_INVALID','重复视图成员只能标记canonical/supporting/duplicate_view',422)
                 # Disjoint leaf dependencies prevent nested cycles and double counting through overlapping groups.
                 units=[set(r['provenance_json']['leaf_material_ids']) for r in rows]
                 if any(units[i]&units[j] for i in range(len(units)) for j in range(i)):
@@ -404,7 +599,7 @@ class MaterialService:
                     'extraction_job_id':None,'supersedes_material_id':prior['id'] if prior else None,'extraction_state':'needs_review','artifact_state':'current',
                     'questions':list(dict.fromkeys(q for r in rows for q in r['questions_json'])),
                     'relation_kind':body.relation_kind,'canonical_member_id':body.canonical_member_id,
-                    'group_members':[{'material_id':r['id'],'role':'canonical' if r['id']==body.canonical_member_id else 'duplicate_view' if chosen else 'supporting'} for r in rows],
+                    'group_members':[{'material_id':r['id'],'role':roles.get(r['id']) or ('canonical' if r['id']==body.canonical_member_id else 'duplicate_view' if chosen else 'supporting')} for r in rows],
                     'provenance':{'origin_kind':'manual_group','pins':pins,'actor':actor,'reason':body.reason,'created_at':now(),
                         'member_bindings':[{'material_id':r['id'],'content_hash':r['content_hash']} for r in rows],
                         'evidence_unit_ids':deepcopy(chosen['provenance_json']['evidence_unit_ids']) if chosen else [group_id],

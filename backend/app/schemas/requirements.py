@@ -97,6 +97,22 @@ class ChecklistScore(StrictModel):
     candidates: list[ChecklistScoreCandidate] = Field(default_factory=list)
 
 
+class ChecklistVerificationResult(StrictModel):
+    requirement_id: str
+    check_state: str | None = None
+    validity: str
+    action_state: str
+    review_state: str
+    check_id: str | None = None
+
+
+class ChecklistVerification(StrictModel):
+    status: Literal['supported','partial','missing','contradicted','needs_review','not_verified','not_applicable']
+    requirement_results: list[ChecklistVerificationResult]
+    counts: dict[str, int]
+    note: str
+
+
 class ChecklistItem(StrictModel):
     item_key: str
     item_no: str
@@ -110,6 +126,7 @@ class ChecklistItem(StrictModel):
     requirement_ids: list[str]
     status: Literal['needs_review','missing','not_applicable']
     questions: list[str]
+    verification: ChecklistVerification | None = None
 
 
 class ChecklistGroup(StrictModel):
@@ -135,6 +152,12 @@ class ChecklistSummary(StrictModel):
     procedural_excluded: int
     unprojected: int
     not_applicable_items: int
+    verification_supported: int = 0
+    verification_partial: int = 0
+    verification_missing: int = 0
+    verification_needs_review: int = 0
+    verification_contradicted: int = 0
+    verification_not_verified: int = 0
 
 
 class ChecklistScope(StrictModel):

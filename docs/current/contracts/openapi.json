@@ -1202,7 +1202,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ExtractionRequest"
+                "$ref": "#/components/schemas/MaterialExtractionRequest"
               }
             }
           }
@@ -2088,6 +2088,121 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChecklistProjection"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "类型化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/materials/{material_id}/confirmations": {
+      "post": {
+        "operationId": "confirm_material_fields",
+        "summary": "confirm_material_fields",
+        "parameters": [
+          {
+            "name": "material_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-Actor-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "demo-user"
+            },
+            "description": "本机试验操作标签，不是认证"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "设计成功响应；技术成功不等于条件满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Material"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "类型化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/material-profile": {
+      "get": {
+        "operationId": "material_page_profile",
+        "summary": "material_page_profile",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "file_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "只读页级画像；水印/缺页/重复均为提示",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialPageProfile"
                 }
               }
             }
@@ -3194,7 +3309,7 @@
           "source_refs"
         ],
         "additionalProperties": false,
-        "description": "非空事实至少有有效source_refs或visual_refs；后者只关联本响应观察键，后端校验并生成正式源块后改成Fact.source_refs。"
+        "description": "clear且非空事实必须有有效source_refs或visual_refs；unclear/conflicting可保留空来源但只作说明和待复核，不得作为pass/fail证据。visual_refs只关联本响应观察键，后端校验并生成正式源块后改成Fact.source_refs。"
       },
       "Condition": {
         "type": "object",
@@ -3548,12 +3663,24 @@
               "commitment",
               "commercial_response",
               "performance_package",
+              "award_notice",
+              "id_card",
               "unknown"
             ]
           },
           "title": {
             "type": "string",
             "minLength": 1
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "entity_name": {
             "anyOf": [
@@ -3623,6 +3750,8 @@
                 "commitment",
                 "commercial_response",
                 "performance_package",
+                "award_notice",
+                "id_card",
                 "unknown"
               ]
             }
@@ -3668,6 +3797,8 @@
               "commitment",
               "commercial_response",
               "performance_package",
+              "award_notice",
+              "id_card",
               "unknown"
             ]
           },
@@ -3743,6 +3874,8 @@
                 "commitment",
                 "commercial_response",
                 "performance_package",
+                "award_notice",
+                "id_card",
                 "unknown"
               ]
             }
@@ -3860,7 +3993,14 @@
             "enum": [
               "canonical",
               "supporting",
-              "duplicate_view"
+              "duplicate_view",
+              "contract",
+              "acceptance",
+              "invoice",
+              "announcement",
+              "certificate",
+              "query",
+              "other"
             ]
           }
         },
@@ -3895,6 +4035,8 @@
               "commitment",
               "commercial_response",
               "performance_package",
+              "award_notice",
+              "id_card",
               "unknown"
             ]
           },
@@ -3918,6 +4060,8 @@
                 "commitment",
                 "commercial_response",
                 "performance_package",
+                "award_notice",
+                "id_card",
                 "unknown"
               ]
             }
@@ -3964,6 +4108,8 @@
               "commitment",
               "commercial_response",
               "performance_package",
+              "award_notice",
+              "id_card",
               "unknown"
             ]
           },
@@ -4000,6 +4146,31 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "member_roles": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "enum": [
+                    "canonical",
+                    "supporting",
+                    "duplicate_view",
+                    "contract",
+                    "acceptance",
+                    "invoice",
+                    "announcement",
+                    "certificate",
+                    "query",
+                    "other"
+                  ]
+                }
               },
               {
                 "type": "null"
@@ -5879,6 +6050,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChecklistVerification"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -5991,6 +6172,30 @@
           "not_applicable_items": {
             "type": "integer",
             "minimum": 0
+          },
+          "verification_supported": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verification_partial": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verification_missing": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verification_needs_review": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verification_contradicted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verification_not_verified": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -6080,6 +6285,267 @@
           "groups",
           "excluded",
           "summary"
+        ],
+        "additionalProperties": false
+      },
+      "MaterialPackage": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "relation_hint": {
+            "type": "string",
+            "enum": [
+              "same_document",
+              "evidence_set",
+              "duplicate_views"
+            ]
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "MaterialExtractionRequest": {
+        "type": "object",
+        "properties": {
+          "file_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "minItems": 1
+          },
+          "expected_input_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MaterialPackage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "file_ids",
+          "expected_input_revision"
+        ],
+        "additionalProperties": false
+      },
+      "ConfirmationRequest": {
+        "type": "object",
+        "properties": {
+          "expected_input_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confirmations": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "fact_id": {
+                  "$ref": "#/components/schemas/Id"
+                },
+                "source_block_id": {
+                  "$ref": "#/components/schemas/Id"
+                },
+                "transcription_text": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "normalized_value": {}
+              },
+              "required": [
+                "fact_id",
+                "source_block_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "accept_questions": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expected_input_revision",
+          "reason",
+          "confirmations"
+        ],
+        "additionalProperties": false
+      },
+      "MaterialPageProfile": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "protocol": {
+            "type": "string"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "continuity": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "duplicate_candidates": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "exact_duplicate_count": {
+            "type": "integer"
+          },
+          "near_duplicate_count": {
+            "type": "integer"
+          },
+          "group_candidates": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "group_candidate_count": {
+            "type": "integer"
+          },
+          "quality_summary": {
+            "type": "object"
+          },
+          "watermark_page_count": {
+            "type": "integer"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "ChecklistVerificationResult": {
+        "type": "object",
+        "properties": {
+          "requirement_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "check_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "validity": {
+            "type": "string"
+          },
+          "action_state": {
+            "type": "string"
+          },
+          "review_state": {
+            "type": "string"
+          },
+          "check_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "requirement_id",
+          "check_state",
+          "validity",
+          "action_state",
+          "review_state",
+          "check_id"
+        ],
+        "additionalProperties": false
+      },
+      "ChecklistVerification": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "supported",
+              "partial",
+              "missing",
+              "contradicted",
+              "needs_review",
+              "not_verified",
+              "not_applicable"
+            ]
+          },
+          "requirement_results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistVerificationResult"
+            }
+          },
+          "counts": {
+            "type": "object"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "requirement_results",
+          "counts",
+          "note"
         ],
         "additionalProperties": false
       }

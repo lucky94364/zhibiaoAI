@@ -1,0 +1,269 @@
+# S07 增补：WF02 材料工作流优化（2026-12-05）
+
+状态：**implemented / integrated 限定子集**。本增补在既有 S07 材料提取上增加人工材料包边界、逐字段看图确认、信用查询结构化字段、只读页级画像、材料成员角色和清单核验聚合。没有把模拟提取提升为真实业务准确率，也没有把水印/缺页/重复提示当作事实或自动删除依据。
+
+## 目标与边界
+
+用户要求先把第二条工作流（材料理解）优化好：材料可能是一份完整文档、同一文档的多个文件/页、证据集或重复视图，图片和 PDF 混放，还可能有水印。处理顺序应为“准备完整上下文 → AI 联合看图与文字 → 结构化事实 → 第三条工作流核验”。本次实现遵守以下边界：
+
+- 一个材料包必须由人明确声明边界；AI 返回的组建议仍是 `confirmed=false`，必须人工确认后通过既有材料组接口发布。
+- 图像、OCR/原生文字和业务提示词一起送入模型；水印是质量层，不是业务原文或事实来源；水印遮挡导致字段不可读时必须 `unclear/conflicting`，不能猜。
+- 空白/未加载/验证码/主体裁切不等于“没有记录”；查询日期未显示时保留疑问，不补造。
+- 逐字段确认只追加人工来源和新事实 ID，不覆盖原 AI 观察；只有全部字段有人工来源、覆盖完整、真实调用且疑问已处理才转为 `usable`。模拟调用永远不会因确认而变成可用。
+- 页级画像只读；页码用于显示，物理 PDF 页仍是引用权威；缺页/重复/疑似水印只是提示。
+
+## 主要改动
+
+### 1. 材料包与一次完整 WF02
+
+- `backend/app/schemas/materials.py` 新增 `MaterialPackage`（标题、`same_document|evidence_set|duplicate_views` 提示、可选说明）和 `MaterialExtractionRequest.package`。
+- `backend/app/services/materials.py` 将包写入冻结快照；`material_file_batches=true` 时，只有材料包强制一次完整调用，避免把同一合同的不同页拆成独立材料。单候选包保留人工标题，provenance 记录 package。
+- 前端材料页增加“按一个材料包提取”和材料包标题；包只影响提示和调用边界，不创建材料组。
+
+### 2. 逐字段看图确认
+
+- 新增 `POST /materials/{material_id}/confirmations`（`ConfirmationRequest`，`FieldConfirmation`）。
+- 每个被确认字段追加 `manual_correction` source block（原文、来源图像、区域、变换、操作者、理由、`human_verified=true`），追加新事实 ID；原事实/OCR/视觉观察保留在 provenance。
+- 晋升门 `_confirmed_usable` 检查：非模拟调用、coverage.complete、有事实、无疑问、类别不是 unknown、全部事实 clear、每个事实至少一个 `human_verified` 来源。任一不满足继续 `needs_review`。
+- 前端抽屉提供“逐字段看图确认”，可勾选字段、核对原文和规范值、填写理由；确认后版本递增、核验指针清空，既有核验结论不沿用。
+
+### 3. 信用查询结构化
+
+- 字段扩展为 `query_subject/subject_match/query_item/query_item_code/website/website_code/query_time/query_time_visible/query_result/query_result_code/query_result_text`。
+- 提示词明确五个维度分别记录；`query_result_code` 区分 `no_records / records_found / blank_not_loaded / subject_cropped / unclear`。
+- WF03 `_coverage` 按主体、事项、网站、时间、结果分组检查；只有页面明确“没有找到/无记录”且条件已执行时才允许 `no_records`。空白/主体裁切/未加载/结果不明增加限制“不能按无记录通过”；主体不一致或无法确认也限制。
+- 前端信用材料抽屉展示逐字段矩阵，明确“空白/未加载 ≠ 无记录”。
+
+### 4. 只读页级画像与重复提示
+
+- 新增 `GET /projects/{project_id}/material-profile`（`file_ids` 可选），以及材料提取输出 `page_profile`。不调用 AI、不写库、不改变材料。
+- 每页统计：物理页、可见文字量、OCR/图像状态、印刷页码/总页数、文档编号提示、可能类别、疑似水印字样（扫描全能王/水印/仅供/样张等）、低文字和缺图问题。
+- 页码连续性：识别“第N页/共M页”“N/M”“-N-”和独立页码；有缺口时提示疑似缺页。单页文件显示第N（N>1）时只提示“可能属于跨文件文档”，不直接判缺页，避免把同一合同的不同文件误报为缺页。
+- 重复提示：同一资产为确定重复；近似重复必须同时满足 dHash 距离≤4、宽高比接近和字符 bigram 相似度≥0.90，才给出“重复提示”。阈值故意保守，证书模板/回纹底纹不能自动删除；重复视图仍需人工通过既有 `duplicate_views` 组确认。
+- 跨文件分组提示：`group_candidates` 只使用显式文档编号（合同/项目/证书号）或“页码 1..N 完整且总页数、文档类型一致”两种确定性信号；重叠页码不合并，所有候选 `confirmed=false`，不自动建组。
+- 质量汇总：`quality_summary` 统计总页数、低文字页、缺图页、疑似水印页；`watermark_page_count` 只统计 OCR/原生文字能读到的水印字样。
+- 前端“页级画像”卡片展示分组提示、缺页/跨文件提示、重复提示、质量汇总、逐页疑似水印和低文字状态。
+
+### 5. 类别、角色与清单聚合
+
+- 材料类别增加 `award_notice`（中标/成交公告）和 `id_card`（身份证明），字段词表同步；仅为类别扩展，不表示类别已被真实案例验收。
+- 材料成员角色增加 `contract/acceptance/invoice/announcement/certificate/query/other`；仍受现有同文档/证据集/重复视图规则、叶子不重叠和主体冲突检查约束。
+- `ChecklistItem.verification` 只读聚合当前 WF03 矩阵：全部 current 且 supported → supported；过期 → needs_review；contradicted/partial/missing/needs_review 分别保守呈现；无结果 → not_verified。模板 `not_applicable` 不进入核验。前端清单增加“核验结果”列和逐要求明细，`ChecklistSummary` 增加各状态计数。
+
+## 验收命令与结果
+
+在本工作区实际执行：
+
+```sh
+# backend 下
+.venv/bin/python -m pytest -q
+# 结果：本轮最终全量 249 passed, 1 skipped, 1 warning（89.38s）；新增/相关定向 test_s07.py 55 passed + test_checklist.py 6 passed
+
+# 项目根
+cd frontend && npm run typecheck && npm run build
+# typecheck 通过；vite build 成功，仅有既有 >500kB chunk 提示
+
+python3 docs/current/design_source/validate_documentation.py
+# documentation_validation_passed=true；schema 82、OpenAPI 操作 41、fixtures 11
+
+cd backend && ZB_DATABASE_URL="sqlite:///var/zhb.db" .venv/bin/alembic check
+# No new upgrade operations detected.
+
+git diff --check
+# 通过
+```
+
+专项测试覆盖：模拟调用确认仍 `needs_review`；将测试库 provenance 显式改为非模拟后，逐字段确认转为 `usable` 并可进入 evidence_units；包请求在 `material_file_batches=true` 时只发一次 WF02、每个候选带包标题；页级画像只读、不改变材料列表/版本；清单空矩阵为 `not_verified`、current supported 为 supported、stale 为 needs_review、partial 为 partial。
+
+### data1 真实解析/画像（仅确定性检查，非真实模型准确率）
+
+在独立临时库、`ocr_provider=tesseract`、`chi_sim+eng` 下上传并解析 `data1` 的 47 张图片，47 个 parse 任务全部 succeeded；随后调用只读画像接口。该运行证明：
+
+- 47 份文件/47 个物理页都进入画像；每页图像状态 ready。
+- Tesseract 能识别部分印刷页码（如 1、2、4、5、6）；对“单页文件显示第6页”给出跨文件可能提示，对有总页数的文件给出页码缺口提示。
+- 首次全量画像曾对证书模板给出 8 条低置信重复提示；随后把文字相似度门槛提高到 0.90 并增加 S07 回归，但没有重新跑全量 data1 重复统计。因此上述 8 条是阈值收紧前的记录，不是最终候选数。
+- OCR 未稳定读出“扫描全能王”等水印字样，因此 `watermark_suspected=0` **不能**解释为“没有水印”；水印是否影响由真实视觉模型和人工看原图判断。该限制已写入页面卡片和本记录。
+- 该临时库/文件在检查后删除，没有写入默认业务库或用户 data1 目录。
+
+未执行：真实集团模型对 data1 全部 47 页的 WF02 语义准确率验收；真实水印去噪模型；自动删除/自动归组；分组/契约增补后的最终全量回归（只跑了 S07/checklist 和受影响的 S06/foundation 子集）。以上真实模型项均需用户另行授权并用真实模型探针。
+
+## 限制与后续
+
+- 本次没有新增 AI 页级预扫描调用。真实模型仍在主 WF02 中直接看原图；`wf02.txt` 明确要求排除水印/底纹/角标，遮挡字段必须标 unclear/conflicting。文本 OCR 能读出的水印才进入页级画像提示，不能把“未检测到文本水印”当作无水印。
+- 近似重复只用图像版式+文字相似度做提示；不自动删除、不自动建组，避免重复证书模板误伤。
+- 材料包只保证调用边界，不保证模型一定正确分页；最终关系仍需人工组确认。
+- 逐字段确认的 `accept_questions` 是人工显式承担疑问风险；它不认证签章、网站真实性或第三方记录。
+- 清单核验聚合是只读视图，不创建核验记录；没有 WF03 的项目显示未核验，不会显示为支持。
+- 新类别/角色尚未用真实业务样本验收；前端浏览器 E2E 未在本轮重复执行。
+
+## 文件
+
+后端：`app/schemas/materials.py`、`app/schemas/requirements.py`、`app/api/materials.py`、`app/services/materials.py`、`app/services/material_profile.py`（新增）、`app/services/material_fields.py`、`app/services/verifications.py`、`app/services/checklist.py`、`app/ai/input.py`、`app/ai/prompts/wf02.txt`。
+
+契约：`docs/current/contracts/domain.schema.json`、`openapi.json`、`docs/current/contracts/README.md`。
+
+前端：`src/api/types.ts`、`src/features/workbench/Materials.tsx`、`Checklist.tsx`、`shared.tsx`。
+
+测试：`backend/tests/test_s07.py`、`test_s06.py`、`test_checklist.py`、`test_foundation.py`。
+
+## 2026-12-05 真实项目 WF02 失败定位与复测（用户案例）
+
+### 现象和日志结论
+
+项目 `PRJ-98462dfb-8c5f-4508-abc5-73022bc6c002`（数字孪生大屏--公开招标文件(1)）上传 47 张材料图片后，单文件 `26.jpg` 的 WF02 任务 `JOB-44c218a3-ae31-4972-ae4d-045a509a4dd3` 失败，错误为 `MATERIAL_EXTRACTION_INCOMPLETE`。这不是解析失败：`26.jpg` 的 parse 任务 `JOB-9679679a-a92a-4d1f-8656-8108a92036dd` 状态为 succeeded，页清单 `image_state=ready`、`ocr_state=succeeded`、正文 899 字，模型调用也是真实 `internal_model / DeepSeek-V4-Flash`（`chatcmpl-aadaf69cc796a57c`）。
+
+失败的直接原因是覆盖门禁：模型把右侧页边一个低置信 OCR 碎片 `BLK-39ac68c7-e9f1-42a2-876e-ca47d3513a60`（文本 `ac. at`，置信度 43.06，bbox `[1360,1454,1384,1531]`，页面 1473×1906）留在 `unclassified_block_ids`。该块没有被伪造为业务事实，但旧规则把任何 `unclassified` 都算作 `coverage.complete=false`，首个有效材料集合因此不发布，候选只以 superseded 暂存，错误显示为“未处理图像或不完整新产物”。
+
+同时发现重试陷阱：失败的提取尝试已经把“未发布”的结果写进 `effect:publish-materials:{publication_key}` 幂等账本；同一 publication key 的重试会回放该失败结果，不重新调用模型，所以用户点“重试”看起来仍然失败。原 26.jpg 的两次重试 `JOB-17a81eb4...` / `JOB-4e318403...` 都带有 `replayed_publication=true`，模型 run id 与原任务相同。
+
+### 本次修正
+
+1. `backend/app/services/materials.py` 增加窄范围 `_edge_noise_block_ids()`：仅 OCR、≤8 字符的拉丁/符号短文本、置信度 <50、bbox 触及页面外缘 8% 的块才归为质量碎片。质量碎片不被删除、不被塞进候选、不被标成 processed；仍保留在 `unclassified_block_ids`，另在 `coverage.quality_fragment_block_ids` 和问题中展示。`coverage.complete` 只忽略这种已显式保留的质量碎片；其余 `unclassified` 仍使任务失败。`coverage.all_blocks_classified` 单独保留“并非所有块都已分类”的事实，质量碎片存在时材料至少是 `needs_review`，不会变成 usable。
+2. `backend/app/tasks/store.py` 修正初始失败的重试语义：若项目尚无任何 current 材料、父任务未发布，重试生成新的 publication key，重新执行 WF02；若已有 current 集合，则保持原 key 回放，避免重复追加暂存历史。该规则有 S07 回归覆盖。
+3. `backend/tests/test_s07.py` 增加 `_edge_noise_block_ids` 单元测试、一个“质量碎片可发布但保持 needs_review”的端到端测试，以及初始失败重试获得新 key 的测试。
+
+### 实际复测（真实模型、非模拟）
+
+| 运行 | 结果 | 说明 |
+|---|---|---|
+| `26.jpg` 单独重新发起 `JOB-6d1c639e-715e-4cee-974b-1b67e6539df4` | **succeeded** | `coverage.complete=true`、`all_blocks_classified=true`、`published_current=true`，生成 current 材料 `MAT-6d24cb7b-7f22-4eaa-9da2-60c683b1a296`（performance_contract，needs_review）。本次模型输出恰好没有未分类块，因此质量碎片规则未触发；但任务和字段均已真实落库。 |
+| `1.png` 单独 `JOB-5731e785-ecb0-4031-b8ee-95f6ba9e0198` | **succeeded** | `coverage.complete=true`，发布 current 材料。 |
+| 47 张一次性 `JOB-fc6b0506-4d0f-4f73-ade8-7984978ed3bc` 第 1 次 | **failed at 1.png** | 3 次模型尝试均为 `AI_OUTPUT_INVALID`（原文引用不存在/超范围/摘录不匹配）；任务未发布，旧 current 保持。 |
+| 47 张一次性 `JOB-c2cc12d1-9492-4ccf-822a-e893ec776682` 第 2 次 | **failed at 10.png** | 3 次尝试均为 `AI_OUTPUT_INVALID`（`material_candidates[0].facts[5].source_refs[0]`）；任务未发布。 |
+| `10.png` 单独 `JOB-bb6a0832-2dab-425a-a409-dd90ef446d17` | **failed** | 同一引用校验失败；该页是中国执行信息公开网查询截图，OCR 对查询条件/结果行严重错字，模型反复用视觉读出的主体去引用 OCR 块，属于模型引用保真问题，不是解析或发布门禁。 |
+
+### 当时结论边界（旧策略，历史记录）
+
+- `26.jpg` 的具体问题已定位并解决：单文件 WF02 可成功发布，材料为 `needs_review`；没有把低置信页边碎片伪造成字段，也没有绕过来源校验。
+- 47 张全量 WF02 **尚未通过**：两轮全量分别卡在 `1.png` 和 `10.png` 的模型原文引用校验。当前系统按“完整文件批次 + 全量成功才替换 current”保守设计，所以不会用不完整结果覆盖已发布材料；这是有意安全行为，不是“材料缺失”。
+- 该轮结束时生产项目有 `26.jpg` 和 `1.png` 两个 current 材料；其余 45 张仍是 pending、未发布。全量材料验收需要继续处理模型引用问题或人工逐项复核，不能把该轮结果表述为 47 张全部成功。
+- **本节是旧策略的历史结论。** 2026-12-05 追加的“OCR 降为辅助证据”策略已让 `10.png` 单文件在 `JOB-316cde1e-dd42-4803-8fa8-0e8f9c748c06` 成功发布 `MAT-82abbc22-...`；全量批次仍需看下节的最新复测，不能用旧结论替代。
+- 由于项目已有 current 材料，旧失败任务的重试会按保护规则回放；要继续尝试其余文件应重新发起材料提取请求，而不是点旧任务重试。
+
+### 本轮执行命令
+
+```sh
+# backend 下
+.venv/bin/python -m pytest tests/test_s07.py -q
+# 当时 51 passed, 1 warning（本次最终 55 passed）
+```
+
+- `test_s07.py` 新增 4 项（视觉回退 2 项、低置信 OCR 上下文 2 项）后 55 passed；`git diff --check` 通过。
+- 真实模型调用均为当前 `.env` 的 `internal_model / DeepSeek-V4-Flash`，不是 mock；`image_semantics_verified=false` 时材料保持 `needs_review`。
+- 本小节对应的旧策略轮次没有重新调用 47 张全量；没有做真实业务准确率验收，没有提交或部署。新策略的全量复测见后文。
+
+## 2026-12-05 追加：OCR 降为辅助证据后的复测
+
+用户指出低质量图片的 OCR 不可靠，多模态模型看图才是主路径，OCR 只应辅助。此前“所有 OCR 引用必须逐字命中”以及“所有 OCR 块必须归类”两个门禁把这种材料挡死。按该反馈调整为“图像为主、OCR 为辅”，但没有放宽到无条件信任模型：
+
+1. **原文引用降级**：材料事实已有有效 `visual_refs`（已校验的页面观察）时，若 `source_refs` 指向真实存在但无法按原文逐字核验的块，丢弃不可核验引用、保留视觉观察，并在候选 `questions` 记录“原文引用无法逐字核验，已改用页面视觉观察……丢弃 N 条不可核验引用”。若 block_id 本身不存在、或没有有效视觉观察，仍按原错误失败，不能凭空伪造来源。
+2. **低置信 OCR 上下文**：图片实际交付且页面 `image_state=ready` 时，OCR 置信度 <65 的未归属块保留为 `coverage.low_quality_ocr_context_block_ids`，不删除、不归入候选、不生成事实；`complete` 可继续，但 `all_blocks_classified=false`，材料至少 `needs_review`，问题中展示数量。高置信 OCR 与原生文字未归属仍然阻止发布，避免把可读业务条款悄悄丢掉。
+3. WF01 招标条款的严格引用、材料中没有视觉依据的事实、以及伪造块 ID 均不受影响。
+
+### 10.png 实际复测
+
+`JOB-316cde1e-dd42-4803-8fa8-0e8f9c748c06` 在新策略下 **succeeded**：
+
+- `coverage.complete=true`；
+- `low_quality_ocr_context_block_ids` 包含 6 个低置信 OCR 块，保留为辅助上下文；
+- 发布 `MAT-82abbc22-65dd-4740-9b3d-c360030efc09`（`credit_query`，`needs_review`，current）；
+- `query_subject`、`query_result_code` 等来自校验过的视觉观察；OCR 错字（“全屋范转”“江西有三科技”）只在问题中保留，不冒充视觉主体；
+- 页面实际文字“江西航旺科技有限公司”和 OCR 的“江西有三科技有限公司”差异保留在问题中，待人工复核。
+
+历史失败记录（`JOB-bb6...` 等）保留，不能用本次成功覆盖；它们证明的是旧策略下的失败，不是新策略的重复实验结果。
+
+### 47 张全量在新策略下的复测
+
+为确认不是只对单文件“放水”，又跑了两次 47 张全量（同一真实项目、`input_revision=5`，worker 已加载本次改动）：
+
+| 任务 | 结果 | 失败点与含义 |
+| --- | --- | --- |
+| `JOB-44e07b5d-6047-4d31-98bc-6de7156bedc3` | **failed at 10.png** | 3 次尝试分别为：真实块引用无法逐字命中、非空事实 `facts[7]` 无任何 source/visual 来源、以及模型漏报 7 个低置信 OCR 块导致分区不完整。 |
+| `JOB-a3359b9f-54a7-4565-8143-780ab42476f9` | **failed at 10.png** | 3 次尝试分别为 `facts[1]`（unclear，0 source/0 visual）、`facts[5].source_refs[0]` 引用失败、`facts[7]`（clear，0 source/0 visual）。 |
+
+这两次说明：**逐字 OCR 引用门禁已不再单独卡住 10.png**（单文件 `JOB-316...` 在同样策略下已成功），但模型仍会在 10.png 输出“有值却完全没有来源”的事实，或漏报低置信块。对于前者没有可核验的视觉指向，若服务器强行补 citation 就是伪造证据；对于后者若悄悄补进候选就是篡改归组。因此全量失败保留为模型输出完整性问题，不是重新打开 OCR 门禁。
+
+当前项目状态：47 份材料中 `26.jpg`、`1.png`、`10.png` 三份为 current，均 `needs_review`；其余 44 份仍 pending。单文件通过数 3，全量 47 仍未通过。
+
+验证：`test_s07.py` 55 passed；全量回归 249 passed, 1 skipped, 1 warning（89.38s）。本轮修改未提交、未部署。
+
+
+## 2026-12-05 追加：文件说明与来源事实分层（回答“是否必须保留来源事实”）
+
+用户的问题是：材料到原图的可追溯性到底为了什么；既然多模态模型可以看图、OCR 只是辅助，是否还需要逐字段的来源事实，能否让 AI 直接给出文件说明，再用于和标书要求核对。
+
+### 结论
+
+- **文件级“这份材料是什么”的说明不需要逐字段 quote。** 它可以综合原图、OCR、原生文字和字段生成，用于前端阅读、人工判断和后续解释；把它强制绑定到每一个字段的逐字来源，会再次把低质量 OCR 变成阻塞门禁。
+- **“符合就自动通过”需要结论级来源。** 这不是为了展示好看，而是为了防止模型把猜测、错字或另一份材料的文字当成“符合”。没有来源时，系统可以给出说明和不符合/待复核原因，但不应自动判 pass；否则一旦误通过，用户看到的只是一个无法复核的结论。
+- 因此本轮没有删除全部来源校验，而是把“说明”和“可作证据的事实”拆成两层：**说明可以没有逐字引用；清晰事实必须有来源；unclear/conflicting 事实可以没有来源，但只能待复核；WF03 的 pass/fail 仍必须能回到材料 fact/block。**
+
+### 实现
+
+1. `MaterialCandidate.description`（可选字符串）加入 `docs/current/contracts/domain.schema.json` 和 `openapi.json`；WF02 提示词要求每个候选给出 50–300 字文件说明，明确它只用于说明，不作为 pass/fail 证据。
+2. `backend/app/ai/validators.py`：只有 `extraction_state=clear` 且非空的事实缺来源才报“清晰事实缺少来源”；`unclear/conflicting` 可保留空 `source_refs`，但不会被当成清晰事实。
+3. `backend/app/services/materials.py`：将说明存入 `material.provenance.description`，不新增数据库列；无来源的 unclear 事实照常发布，材料至少 `needs_review`。
+4. `frontend/src/features/workbench/Materials.tsx`：材料表增加“文件说明”列，详情抽屉展示说明；没有说明时明确显示“未生成文件说明”。
+5. WF03 提示词明确：`provenance.description` 可帮助理解文件、解释不符合原因，但不能代替 fact/block；没有可引用事实/视觉证据时只能 needs_review。清晰的视觉来源校验、伪造 block_id 的失败关闭、低置信 OCR 辅助上下文策略均未放宽。自动 pass 仍要求 current/usable 材料、clear fact 与可逐字核验或人工确认的视觉来源。
+
+### 真实模型复测
+
+`10.png` 在真实 `internal_model / DeepSeek-V4-Flash` 下重新提取：`JOB-e704fbe7-91e9-44b0-89c1-dc954cbc9adc` **succeeded**，发布 `MAT-7a84d02c-1da3-4bef-af13-88e655bfb3bf`（`credit_query`，`needs_review`）。
+
+- 任务输出 `coverage.complete=true`，5 个低置信 OCR 块保留在 `low_quality_ocr_context_block_ids`；
+- 材料的 `provenance.description` 已生成，内容概述“中国执行信息公开网失信被执行人查询页面、查询主体、查询结果和页面栏目内容”，并明确提示 OCR 偏差需人工核对；
+- `subject_match`、`query_time` 等 `unclear/absent` 事实允许 0 条来源；`query_subject`、`query_result` 等仍保留来源；查询结果与 OCR 差异继续标为 `conflicting` 并写入问题；
+- 材料仍是 `needs_review`：`image_semantics_verified=false`，且存在冲突/疑问，不能因为“有说明”就自动变成 usable 或 pass。
+
+### 边界
+
+- 本轮没有把“自动通过”改成只看说明；如果业务上要求完全无来源也能 pass，那是放宽误通过风险的独立决策，不应由本次说明层改动暗含。
+- 47 张全量在本次改动后另起 `JOB-9f9a4dc9-f871-4c96-ab69-86b31f0f6705`，在完成 8/47 时于 `34.png` 失败；3 次尝试均为 `AI_OUTPUT_INVALID`（“重复逻辑键或引用键”），任务未发布，原有 3 个 current 材料保持不变。该失败是模型输出的重复键问题，不是本次说明层放宽造成的来源失败；不能把单文件成功表述为 47 张全量通过。
+- 真实模型准确率、业务资格结论均未验收；材料仍为 `needs_review`，前端展示的是说明和待复核原因，不是资格通过结论。
+
+### 47 张全量在本轮后的结果
+
+`JOB-9f9a4dc9-f871-4c96-ab69-86b31f0f6705` 失败于 `34.png`，不是 `10.png`，也不是来源门禁：进度 8/47 时 3 次真实模型尝试均返回重复逻辑键/引用键，服务端按 `AI_OUTPUT_INVALID` 拒绝；没有发布部分结果。当前项目仍是 3 个 current 材料（26.jpg、1.png、10.png），其余 44 张 pending。该结果说明“说明层不需要逐字段来源”并不能消除模型输出完整性问题，也不能据此宣称 47 张全部通过。
+
+### 验证
+
+- `backend/.venv/bin/python -m pytest tests/test_s07.py -q`：**58 passed**（新增 3 项：说明存储、unclear 空来源可发布、clear 空来源仍失败）；
+- 全量：**252 passed, 1 skipped, 1 warning**（93.17s）；
+- `docs/current/design_source/validate_documentation.py`：passed=true；
+- 本地改动未提交、未推送、未部署。
+
+## 2026-12-05 追加：34.png 重复字段定位与竞争版输出减压
+
+### 失败原因
+
+47 张批次在 `34.png` 的 3 次尝试都返回 `AI_OUTPUT_INVALID`，原先只有“重复逻辑键或引用键”。加强 `validators.unique()` 的错误路径后，另起单文件诊断任务 `JOB-86b89f18-5364-41cc-acb2-c5fd2a99bd6b`，3 次尝试均落到同一路径：
+
+```text
+material_candidates[0].facts.field_key
+```
+
+`34.png` 是合同验收条款页，OCR 约 31 块，模型把多个条款都归到 `contract_subject`，输出了重复字段。不是图片无法识别，也不是说明层或来源门禁失败，而是**长结构化 JSON 的字段一致性错误**。同一文件随后单独重跑可以成功，说明模型具备读图能力，但一次生成不稳定。
+
+### 处理
+
+1. **提示词减压**：`wf02.txt` 明确每个 `field_key` 最多一条 fact；同一字段多个条款合并成一条，其余放 description/questions；事实通常只保留 1–3 条，没有把握可 `facts=[]`；`source_block_ids/labels/visual_asset_ids` 不重复。这样不要求模型为“完整性”制造重复事实。
+2. **重复事实不整份失败，但也不静默选一个**：`validators.py` 将同一 `field_key` 的多条事实全部保留，统一标为 `conflicting` 并追加复核问题。材料至少 `needs_review`，WF03 不能拿其中一条当作 clear 证据通过。这样既避免 34.png 再次拖垮整批，也不让服务器替模型猜哪条值是真的。
+3. **无害重复列表直接去重**：`source_block_ids`、`labels`、`visual_asset_ids`、`unclassified_block_ids`、归组成员 ID 重复时保留首次出现顺序去重；视觉观察 `observation_key` 仍严格唯一，因为同键双观察语义不明确。重复引用不再构成整份材料的失败。
+4. **错误路径可诊断**：`unique(values, path=...)` 在错误详情里带 JSON 路径，后续再出现重复键可以直接定位，不必靠猜。
+
+### 真实复测
+
+`34.png` 重跑 `JOB-09856aaa-618b-47e0-922c-176fb37bc8ef` **succeeded**，发布 `MAT-08d051d3-2800-47b1-84a4-ae773d99c288`：
+
+- `performance_contract`，`needs_review`；
+- 文件说明概述“合同验收条款页、第 4 页、货物/工程验收标准与不合格处理”；
+- 事实 `contract_subject` 为 clear、3 条来源；`document_number` 为 absent、0 条来源；
+- 说明与事实均可回到页面来源，材料没有因“有说明”自动 usable/pass。
+
+本次只证明 34.png 在该次真实调用中可通过，不证明 47 张全量已通过；此前 47 张批次仍记录为 8/47 时在 34.png 失败。后续若其它页面继续出现视觉观察键或分块覆盖错误，再按同样原则处理：**格式噪声可在服务端无损归一；语义歧义必须保留为冲突/待复核，不能静默变成通过。**
+
+### 验证
+
+- `backend/.venv/bin/python -m pytest tests/test_s07.py -q`：**60 passed**（新增重复事实保留为冲突、重复来源 ID 去重两项）；
+- 全量：**254 passed, 1 skipped, 1 warning**（92.93s）；
+- 前端未改，无需重新构建；本地改动未提交、未推送、未部署。

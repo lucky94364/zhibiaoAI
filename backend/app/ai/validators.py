@@ -1,12 +1,43 @@
 from collections import Counter
 from copy import deepcopy
 from app.ai.contracts import invalid, schema_validate
+from app.services.common import DomainError
 
 
-def unique(values):
+def unique(values, path=None):
     if len(values) != len(set(values)):
-        invalid('重复逻辑键或引用键')
+        details={'path':path} if path is not None else None
+        invalid('重复逻辑键或引用键',details)
     return set(values)
+
+
+def dedupe(values):
+    """Drop repeated harmless identifiers while preserving first-seen order."""
+    return list(dict.fromkeys(values))
+
+
+def mark_duplicate_fact_fields(candidate, candidate_index):
+    """Keep every repeated fact but stop it from being a clear evidence claim.
+
+    A dense contract page often makes the model emit several ``contract_subject``
+    or ``project_name`` rows. Treating that as AI_OUTPUT_INVALID blocked the
+    whole material; silently choosing one row is worse because the server would
+    decide which value is true. Keep all rows, mark the group conflicting and
+    surface a review question. The material remains needs_review and WF03 cannot
+    pass on an ambiguous field. This is a competition-mode reliability repair,
+    not a relaxation of clear-fact provenance.
+    """
+    groups = {}
+    for fact in candidate['facts']:
+        groups.setdefault(fact['field_key'], []).append(fact)
+    for field_key, facts in groups.items():
+        if len(facts) < 2:
+            continue
+        for fact in facts:
+            fact['extraction_state'] = 'conflicting'
+        candidate.setdefault('questions', []).append(
+            f'模型对字段 {field_key} 重复输出 {len(facts)} 条事实，已保留全部内容并标为 conflicting，需人工核对。'
+        )
 
 
 def partition(processed, unresolved, allowed):
@@ -46,7 +77,7 @@ def requirements(data, context):
         if not candidate['source_refs']:
             invalid('要求没有原文依据')
         refs(candidate['source_refs'], context, set(data['processed_block_ids']), path=['candidates',candidate_index,'source_refs'])
-        keys = unique([c['condition_key'] for c in candidate['conditions']])
+        keys = unique([c['condition_key'] for c in candidate['conditions']], path=['candidates',candidate_index,'conditions'])
         leaves=Counter(logic_keys(candidate['logic']))
         if leaves != Counter(keys):
             invalid('逻辑键不完整或重复',{'path':['candidates',candidate_index,'logic'],
@@ -67,7 +98,7 @@ def materials(data, context, request, delivered):
     if not set(data['processed_asset_ids']) <= set(delivered):
         invalid('未交付的图像不能报告已处理')
     observations = {o['observation_key']: o for o in data['visual_observations']}
-    unique([o['observation_key'] for o in data['visual_observations']])
+    unique([o['observation_key'] for o in data['visual_observations']], path=['visual_observations'])
     for observation_index,observation in enumerate(observations.values()):
         aid = observation['asset_id']
         if aid not in assets or aid not in data['processed_asset_ids']:
@@ -87,21 +118,60 @@ def materials(data, context, request, delivered):
     for candidate_index,candidate in enumerate(data['material_candidates']):
         if candidate['material_type'] not in request.material_types or not set(candidate['labels']) <= set(request.material_types):
             invalid('材料类型或标签不在允许集')
-        unique(candidate['labels'])
-        bids = unique(candidate['source_block_ids'])
-        aids = unique(candidate.get('visual_asset_ids', []))
+        # Duplicate ids in these list fields carry no extra meaning. Deduplicate
+        # instead of rejecting a long model response; the referenced objects are
+        # still validated below. Observation keys remain strict because two
+        # observations under one key are genuinely ambiguous.
+        candidate['labels'] = dedupe(candidate['labels'])
+        candidate['source_block_ids'] = dedupe(candidate['source_block_ids'])
+        if 'visual_asset_ids' in candidate:
+            candidate['visual_asset_ids'] = dedupe(candidate['visual_asset_ids'])
+        bids = set(candidate['source_block_ids'])
+        aids = set(candidate.get('visual_asset_ids', []))
         if not bids <= set(context.blocks) or not aids <= set(assets) or not aids <= set(data['processed_asset_ids']):
             invalid('候选引用超出输入或未处理')
         if not bids and not aids:
             invalid('材料候选缺少来源')
         candidate_blocks |= bids
         candidate_assets |= aids
-        unique([f['field_key'] for f in candidate['facts']])
+        mark_duplicate_fact_fields(candidate, candidate_index)
         for fact_index,fact in enumerate(candidate['facts']):
             allowed_fields = request.field_definitions.get(candidate['material_type'], {})
             if fact['field_key'] not in allowed_fields:
                 invalid('字段未在当前类别定义',{'path':['material_candidates',candidate_index,'facts',fact_index,'field_key'],'allowed_fields':list(allowed_fields)})
-            refs(fact['source_refs'], context, bids, path=['material_candidates',candidate_index,'facts',fact_index,'source_refs'])
+            ref_path=['material_candidates',candidate_index,'facts',fact_index,'source_refs']
+            try:
+                refs(fact['source_refs'], context, bids, path=ref_path)
+            except DomainError:
+                # OCR is an auxiliary locator, not the only way to read a
+                # low-quality image. When the model also supplies a validated
+                # visual observation, an OCR citation that cannot be traced
+                # exactly must not fabricate a quote or block the whole material.
+                # Drop only the untraceable refs, keep the visual evidence and
+                # record the degradation for human review. No visual evidence
+                # means the original strict error still fails closed.
+                if not fact.get('visual_refs'):
+                    raise
+                valid_refs, dropped = [], 0
+                for ref_index, ref in enumerate(fact['source_refs']):
+                    # A fabricated block id is not an OCR-quality issue; it must
+                    # keep failing closed even when a visual observation exists.
+                    if ref.get('block_id') not in context.blocks:
+                        raise
+                    try:
+                        refs([ref], context, bids, path=[*ref_path,ref_index])
+                    except DomainError:
+                        dropped += 1
+                    else:
+                        valid_refs.append(ref)
+                if not dropped:
+                    raise
+                fact['source_refs'] = valid_refs
+                question = ('原文引用无法逐字核验，已改用页面视觉观察作为该字段来源；'
+                            f'未把 OCR 文字当作证明，保留待复核（丢弃 {dropped} 条不可核验引用）。')
+                candidate.setdefault('questions', [])
+                if question not in candidate['questions']:
+                    candidate['questions'].append(question)
             visual(fact.get('visual_refs', []))
             for pointer_index,pointer in enumerate(fact.get('visual_refs', [])):
                 if observations[pointer['observation_key']]['asset_id'] not in aids:
@@ -117,14 +187,27 @@ def materials(data, context, request, delivered):
                         'observation_state':observations[pointer['observation_key']]['state'],
                         'fact_state':fact['extraction_state'],
                         'rule':'引用unclear/conflicting观察的事实不能clear；保留不确定性，不可删除相关依据或将观察强改clear'})
-            if (fact['raw_value'] is not None or fact['normalized_value'] is not None) and not (fact['source_refs'] or fact.get('visual_refs')):
-                invalid('非空事实缺少来源')
-    unclassified = unique(data['unclassified_block_ids'])
+            if fact['extraction_state']=='clear' and (fact['raw_value'] is not None or fact['normalized_value'] is not None) and not (fact['source_refs'] or fact.get('visual_refs')):
+                # A clear value is a claim that can be used as evidence.  It may
+                # not be accepted without provenance, otherwise the server would
+                # turn a model guess into a citable fact.  An unclear/conflicting
+                # value may stay description-only with empty refs; material
+                # publication marks it needs_review and WF03 cannot pass on it.
+                invalid('清晰事实缺少来源', {
+                    'path':['material_candidates',candidate_index,'facts',fact_index],
+                    'fact_extraction_state':fact['extraction_state'],
+                    'source_ref_count':len(fact['source_refs']),
+                    'visual_ref_count':len(fact.get('visual_refs', [])),
+                    'observation_count':len(data['visual_observations'])})
+    data['unclassified_block_ids'] = dedupe(data['unclassified_block_ids'])
+    unclassified = set(data['unclassified_block_ids'])
     if unclassified & candidate_blocks or unclassified | candidate_blocks != set(context.blocks):
         invalid('材料原文去向不完整',{'path':['unclassified_block_ids'],'missing_block_ids':sorted(set(context.blocks)-unclassified-candidate_blocks),'overlap_block_ids':sorted(unclassified & candidate_blocks),'rule':'每个输入块须归属候选或unclassified，二者互斥；不要删除无法归属块'})
     for suggestion_index,suggestion in enumerate(data.get('group_suggestions', [])):
-        bids = unique(suggestion.get('member_block_ids', []))
-        aids = unique(suggestion.get('member_asset_ids', []))
+        suggestion['member_block_ids'] = dedupe(suggestion.get('member_block_ids', []))
+        suggestion['member_asset_ids'] = dedupe(suggestion.get('member_asset_ids', []))
+        bids = set(suggestion['member_block_ids'])
+        aids = set(suggestion['member_asset_ids'])
         if not bids <= candidate_blocks or not aids <= candidate_assets:
             invalid('归组成员不能定位到候选')
         members = {i for i, c in enumerate(data['material_candidates']) if bids & set(c['source_block_ids']) or aids & set(c.get('visual_asset_ids', []))}

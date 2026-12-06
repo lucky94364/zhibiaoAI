@@ -69,6 +69,27 @@ export interface ChecklistScore {
   text: string | null;
   candidates: ChecklistScoreCandidate[];
 }
+export interface ChecklistVerificationResult {
+  requirement_id: string;
+  check_state: string | null;
+  validity: string;
+  action_state: string;
+  review_state: string;
+  check_id: string | null;
+}
+export interface ChecklistVerification {
+  status:
+    | "supported"
+    | "partial"
+    | "missing"
+    | "contradicted"
+    | "needs_review"
+    | "not_verified"
+    | "not_applicable";
+  requirement_results: ChecklistVerificationResult[];
+  counts: Record<string, number>;
+  note: string;
+}
 export interface ChecklistItem {
   item_key: string;
   item_no: string;
@@ -82,6 +103,7 @@ export interface ChecklistItem {
   requirement_ids: string[];
   status: "needs_review" | "missing" | "not_applicable";
   questions: string[];
+  verification?: ChecklistVerification | null;
 }
 export interface ChecklistGroup {
   stage: "qualification" | "commercial";
@@ -116,6 +138,12 @@ export interface ChecklistProjection {
     procedural_excluded: number;
     unprojected: number;
     not_applicable_items: number;
+    verification_supported?: number;
+    verification_partial?: number;
+    verification_missing?: number;
+    verification_needs_review?: number;
+    verification_contradicted?: number;
+    verification_not_verified?: number;
   };
 }
 export interface Requirement {

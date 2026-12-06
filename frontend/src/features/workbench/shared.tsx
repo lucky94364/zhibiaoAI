@@ -87,10 +87,18 @@ export const words: Record<string, string> = {
   commitment: "承诺",
   commercial_response: "商务响应",
   performance_package: "业绩材料组",
+  award_notice: "中标/成交公告",
+  id_card: "身份证明",
   atomic: "独立材料",
   same_document: "同一文档",
   evidence_set: "同项目证据集",
   duplicate_views: "重复视图",
+  contract: "合同",
+  acceptance: "验收",
+  announcement: "公告",
+  certificate: "证书",
+  query: "查询",
+  other: "其他",
   native_text: "原生文字",
   ocr: "OCR文字",
   visual_observation: "模型视觉观察",
@@ -99,6 +107,8 @@ export const words: Record<string, string> = {
   fail: "不满足",
   no_requirements: "暂无已发布要求",
   not_applicable: "不适用",
+  not_verified: "未核验",
+  verification: "核验结果",
 };
 export const label = (v: unknown) => words[String(v)] || String(v ?? "未提供");
 export function Status({ value }: { value: unknown }) {

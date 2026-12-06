@@ -61,8 +61,8 @@
       "status": "integrated",
       "evidence_file": "S07.md",
       "scope": "真实WF02三份模拟材料固定配置连续3轮完整覆盖，全部needs_review；真实空白/主体缺失/图文冲突反例通过；非业务准确率",
-      "last_verified_on": "2026-11-23",
-      "verification": "real-materials-repeat-20261123-215054 三轮complete=true；real-negatives-20261123-215102 三项通过；0006迁移历史保留；185项程序边界回归通过"
+      "last_verified_on": "2026-12-05",
+      "verification": "真实WF02固定配置连续3轮和反例证据保留；本轮新增材料包/逐字段确认/信用字段/只读页级画像/清单核验聚合，249 passed, 1 skipped, 1 warning 全量程序边界回归通过；2026-12-05 真实项目 26.jpg/1.png/10.png 单文件通过（10.png 采用 OCR 辅助策略），47张批量仍因模型漏来源/漏块失败，未做全量准确率验收"
     },
     {
       "id": "S08",
@@ -174,11 +174,42 @@
   },
   "regression": {
     "verified_on": "2026-12-05",
-    "tests_passed": 233,
+    "tests_passed": 254,
     "warnings": 1,
-    "scope": "deterministic_program_boundaries_only; includes checklist projection v1 read-only",
-    "evidence_file": "S06.md",
-    "elapsed_seconds": 88.66
+    "scope": "deterministic_program_boundaries_only; includes WF02 description/fact-source layering, duplicate fact/list normalization, package/confirmation/profile grouping and quality hints, OCR-auxiliary visual fallback/low-confidence context, and checklist verification aggregation",
+    "evidence_file": "S07_wf02_optimization.md",
+    "elapsed_seconds": 92.93,
+    "post_optimization_s07_tests_passed": 60,
+    "post_optimization_note": "2026-12-05 本轮最终全量 254 passed, 1 skipped, 1 warning；S07 60（新增文件说明/空来源/清晰无来源 3 项，重复事实冲突保留/重复来源去重 2 项）",
+    "final_targeted_tests_passed": 108,
+    "final_targeted_scope": "test_s07.py 60 + test_checklist.py 6 + test_foundation.py/test_s06.py 42",
+    "final_full_regression_completed": true,
+    "real_project_retest": {
+      "date": "2026-12-05",
+      "project_id": "PRJ-98462dfb-8c5f-4508-abc5-73022bc6c002",
+      "result": "26.jpg, 1.png, 10.png and 34.png single-file WF02 succeeded; 34.png JOB-098... succeeded after the duplicate-fact repair and published MAT-08d...; the earlier 47-file batch JOB-9f9... still failed at 34.png after 8/47 with duplicate-key output and published nothing; full 47-file WF02 still not passed",
+      "evidence_jobs": [
+        "JOB-6d1c639e-715e-4cee-974b-1b67e6539df4",
+        "JOB-5731e785-ecb0-4031-b8ee-95f6ba9e0198",
+        "JOB-316cde1e-dd42-4803-8fa8-0e8f9c748c06",
+        "JOB-9f9a4dc9-f871-4c96-ab69-86b31f0f6705",
+        "JOB-e704fbe7-91e9-44b0-89c1-dc954cbc9adc",
+        "JOB-75c3ab3a-e1b1-4226-9512-c7da1d6c055a",
+        "JOB-86b89f18-5364-41cc-acb2-c5fd2a99bd6b",
+        "JOB-09856aaa-618b-47e0-922c-176fb37bc8ef",
+        "JOB-44e07b5d-6047-4d31-98bc-6de7156bedc3",
+        "JOB-a3359b9f-54a7-4565-8143-780ab42476f9"
+      ],
+      "full_47_files_passed": false,
+      "single_file_successes": 4,
+      "current_materials": 4
+    },
+    "current_round_tests_passed": 60,
+    "current_round_scope": "test_s07.py 60 + test_checklist.py 6 + test_foundation.py/test_s06.py 42",
+    "current_round_note": "2026-12-05 WF02 文件说明、事实来源分层与重复字段/D 34.png 输出减压；S07 60，其他定向 48；全量状态单列",
+    "final_full_regression_note": "2026-12-05 full backend suite: 254 passed, 1 skipped, 1 existing warning",
+    "current_round_full_suite_passed": 254,
+    "current_round_skipped": 1
   },
   "coordination_review": {
     "date": "2026-11-24",
@@ -285,5 +316,70 @@
     },
     "tests": "233 passed, 1 skipped; frontend typecheck/build passed; alembic check clean",
     "limits": "旧S04.1样本多数来源无page_index，页码待S04.2重解析；分值仅候选不总分；无清单表/冻结/导出；未真实模型重跑"
+  },
+  "wf02_optimization": {
+    "date": "2026-12-05",
+    "status": "implemented_integrated_subset",
+    "evidence_file": "S07_wf02_optimization.md",
+    "scope": "材料包一次完整WF02、逐字段看图确认、文件级说明（description）与来源事实分层、信用查询结构化与WF03守卫、只读页级画像（页码/水印/质量/跨文件分组提示）、确定性重复检测、award/id_card类别、成员角色、清单核验聚合、重复事实字段保留为冲突、无害重复来源 ID 归一",
+    "real_model_accuracy_verified": false,
+    "data1_deterministic_profile": "47 files/47 pages parsed with Tesseract; watermarks not reliably read; hints only",
+    "limits": [
+      "no full 47-file WF02 semantic acceptance; the earlier batch JOB-9f9a4dc9-f871-4c96-ab69-86b31f0f6705 failed at 34.png after 8/47 with duplicate-key output and published nothing; after duplicate-fact repair and prompt reduction, 34.png single-file JOB-09856aaa-618b-47e0-922c-176fb37bc8ef succeeded, but the 47-file batch was not rerun; single-file successes do not imply full batch success",
+      "near-duplicate hints are conservative and never auto-delete/auto-group",
+      "no full 47-file WF02 semantic acceptance; batch JOB-9f9a4dc9-f871-4c96-ab69-86b31f0f6705 failed at 34.png after 8/47 with duplicate-key output and published nothing; single-file successes do not imply full batch success",
+      "description is a file narrative, not pass/fail evidence; facts with empty source_refs are only accepted as unclear/conflicting and remain needs_review",
+      "OCR-auxiliary policy is limited to low-confidence OCR (<65) and validated visual observations; it is not a general OCR cleanup and does not fabricate missing evidence"
+    ],
+    "real_project_retest": {
+      "date": "2026-12-05",
+      "single_file_successes": 4,
+      "current_materials": 4,
+      "full_47_files_passed": false,
+      "failure": "Earlier full 47-file batches failed at 10.png on non-empty facts with zero provenance or omitted low-confidence blocks. After the description/fact-source change, 10.png succeeded, but the new 47-file batch failed at 34.png after 8/47 with duplicate field_key output. Diagnostics showed material_candidates[0].facts.field_key; the duplicate-fact repair plus 1-3 fact prompt then let 34.png succeed as a single-file run (JOB-09856aaa-618b-47e0-922c-176fb37bc8ef). Full 47-file batch has not been rerun.",
+      "evidence_file": "S07_wf02_optimization.md",
+      "evidence_jobs": [
+        "JOB-316cde1e-dd42-4803-8fa8-0e8f9c748c06",
+        "JOB-e704fbe7-91e9-44b0-89c1-dc954cbc9adc",
+        "JOB-9f9a4dc9-f871-4c96-ab69-86b31f0f6705",
+        "JOB-86b89f18-5364-41cc-acb2-c5fd2a99bd6b",
+        "JOB-09856aaa-618b-47e0-922c-176fb37bc8ef"
+      ]
+    },
+    "ocr_auxiliary_policy": {
+      "date": "2026-12-05",
+      "visual_fallback": "If a fact has validated visual_refs and a real but non-exact OCR block ref, drop only the untraceable ref, keep the visual source, add a review question; fake block ids/no visual source still fail.",
+      "low_confidence_ocr_context": "OCR blocks with confidence <65 on a delivered page may remain unclassified as auxiliary context; they are never facts; coverage.complete may be true but all_blocks_classified=false and material is needs_review. High-confidence/native unclassified blocks still block.",
+      "threshold": "LOW_QUALITY_OCR_CONFIDENCE=65.0",
+      "evidence_jobs": [
+        "JOB-316cde1e-dd42-4803-8fa8-0e8f9c748c06"
+      ]
+    },
+    "description_layer": {
+      "date": "2026-12-05",
+      "purpose": "Separate a human-readable file narrative from citable facts; the narrative may synthesize images/OCR/native text without per-field quotes, while clear facts and every WF03 pass/fail keep provenance.",
+      "stored_at": "material.provenance.description",
+      "contract": "MaterialCandidate.description optional string|null; FactCandidate clear+non-empty requires source_refs or visual_refs, unclear/conflicting may be empty but cannot support pass/fail.",
+      "tests": [
+        "test_file_description_is_stored_without_requiring_fact_sources",
+        "test_unclear_fact_may_be_description_only_and_stays_unusable",
+        "test_clear_fact_without_any_source_still_fails"
+      ],
+      "real_job": "JOB-e704fbe7-91e9-44b0-89c1-dc954cbc9adc",
+      "batch_result": "JOB-9f9a4dc9-f871-4c96-ab69-86b31f0f6705 failed at 34.png after 8/47 (duplicate logic/reference keys); no publication."
+    },
+    "duplicate_fact_policy": {
+      "date": "2026-12-05",
+      "diagnosis": "34.png dense contract page repeated contract_subject under material_candidates[0].facts.field_key in all three attempts; AI_OUTPUT_INVALID blocked the entire material, not a visual/OCR failure.",
+      "behavior": "Keep every repeated fact row, set the duplicate group to conflicting, append a review question; material remains needs_review and WF03 cannot pass on one of the duplicates as clear. Duplicate source_block_ids/labels/visual_asset_ids/unclassified/group member ids are deduped harmlessly; observation_key remains strict.",
+      "prompt": "Each field_key at most one fact; usually 1-3 facts; facts=[] allowed when uncertain; source_block_ids/labels/visual_asset_ids must not repeat.",
+      "tests": [
+        "test_duplicate_fact_field_is_conflicting_not_a_batch_failure",
+        "test_duplicate_source_ids_are_deduped_without_failing"
+      ],
+      "real_job": "JOB-09856aaa-618b-47e0-922c-176fb37bc8ef",
+      "published_material": "MAT-08d051d3-2800-47b1-84a4-ae773d99c288",
+      "batch_result": "Earlier 47-file batch JOB-9f9a4dc9-f871-4c96-ab69-86b31f0f6705 still failed at 34.png; full 47-file batch not rerun after this fix."
+    }
   }
 }

@@ -83,6 +83,19 @@ def run(case,service=None):
     assert run_once(JobStore(env[0]),{'extract_requirements':service.handle})
 
 
+def test_checklist_is_read_only_and_reports_current_verification_state(tender):
+    env,pid,ids=tender;db,client,settings=env
+    accepted,_=accept(tender);run(tender)
+    before_revision=client.get(f'/api/v1/projects/{pid}').json()['input_revision']
+    r=client.get(f'/api/v1/projects/{pid}/checklist')
+    assert r.status_code==200,r.text
+    data=r.json();assert data['status']=='projected' and data['items']
+    assert all('verification' in item for item in data['items'])
+    # No WF03 has run in this fixture, so no checklist item may claim support.
+    assert all(item['verification']['status'] in ('not_verified','needs_review','missing','not_applicable') for item in data['items'])
+    assert client.get(f'/api/v1/projects/{pid}').json()['input_revision']==before_revision
+
+
 def test_tender_only_list_review_revision_history_restart(tender):
     env,pid,ids=tender; db,client,settings=env
     assert listing(tender)['items']==[]

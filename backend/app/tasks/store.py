@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, insert, update, or_
-from app.models import jobs, snapshots, files, projects, supplement_operations
+from app.models import jobs, snapshots, files, projects, supplement_operations, materials
 from app.schemas.core import JobKind
 from pydantic import TypeAdapter
 from app.services.projects import get_project
@@ -65,6 +65,17 @@ class JobStore:
                 raise DomainError('VERSION_CONFLICT', '该任务已有重试，请查询重试任务')
             # Preserve input/checkpoints; handlers must perform side effects with their own guarded transaction.
             payload = dict(parent['input_json'])
+            if parent['kind'] == 'extract_materials':
+                # A first extraction that failed before publishing is a retryable
+                # attempt, not a committed effect. Reusing its publication key
+                # would replay the stored failure (including a corrected model/
+                # coverage run); use a fresh key only when the project has no
+                # current material to protect. A failed re-extract over an
+                # existing current set keeps the original key and replays, so it
+                # cannot append duplicate staged history.
+                current_exists = connection.execute(select(materials.c.id).where(materials.c.project_id==parent['project_id'],materials.c.artifact_state=='current').limit(1)).first()
+                if previous is None and not current_exists and not (parent['output_json'] or {}).get('published_current'):
+                    payload['publication_key'] = new_id('MEX')
             accepted = self._enqueue(connection, parent['project_id'], parent['kind'], payload, request_key,
                                  parent['snapshot_id'], parent=job_id, attempt=parent['attempt'] + 1, actor=actor)
             if parent['kind']=='supplement' and previous is None:

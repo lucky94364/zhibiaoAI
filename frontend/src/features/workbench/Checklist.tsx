@@ -83,6 +83,25 @@ export default function Checklist({
       ),
     },
     {
+      title: "核验结果",
+      width: 180,
+      render: (_: unknown, item: ChecklistItem) => {
+        const verification = item.verification;
+        if (!verification) return <Status value="not_verified" />;
+        return (
+          <>
+            <Status value={verification.status} />
+            <div className="muted">{verification.note}</div>
+            <div className="muted">
+              支持 {verification.counts.supported || 0} · 缺失{" "}
+              {verification.counts.missing || 0} · 待复核{" "}
+              {verification.counts.needs_review || 0}
+            </div>
+          </>
+        );
+      },
+    },
+    {
       title: "来源 / 页码",
       width: 330,
       render: (_: unknown, item: ChecklistItem) => (
@@ -189,7 +208,7 @@ export default function Checklist({
             size="small"
             dataSource={group.items}
             pagination={false}
-            scroll={{ x: 1250 }}
+            scroll={{ x: 1450 }}
             columns={columns}
             expandable={{
               expandedRowRender: (item) => (
@@ -212,6 +231,28 @@ export default function Checklist({
                     <b>关联要求 ID</b>
                     <p>{item.requirement_ids.join("、") || "无"}</p>
                   </div>
+                  {item.verification && (
+                    <div>
+                      <b>核验明细（只读）</b>
+                      <Table
+                        size="small"
+                        pagination={false}
+                        rowKey={(row) => `${row.requirement_id}-${row.check_id || "none"}`}
+                        dataSource={item.verification.requirement_results}
+                        columns={[
+                          { title: "要求", dataIndex: "requirement_id" },
+                          {
+                            title: "结论",
+                            dataIndex: "check_state",
+                            render: (value) => <Status value={value || "not_verified"} />,
+                          },
+                          { title: "有效性", dataIndex: "validity" },
+                          { title: "待办", dataIndex: "action_state" },
+                        ]}
+                      />
+                      <p className="muted">{item.verification.note}</p>
+                    </div>
+                  )}
                   <Details value={item} title="清单项完整投影" />
                 </>
               ),

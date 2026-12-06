@@ -192,9 +192,40 @@ class VerificationService:
             if not identities or any(f['extraction_state']!='clear' or f['normalized_value']!=expected for f in identities):limits.append('候选证明主体未明确匹配当前主体，不能借用其他主体证明')
             if m['material_type']=='credit_query':
                 fields={f['field_key']:f for f in m['facts']}
-                if any(k not in fields or fields[k]['extraction_state']!='clear' or not fields[k]['normalized_value'] for k in ('query_subject','query_item','website','query_time','query_result')):limits.append('信用事项/主体/查询时间/网站/结果未逐项明确；空白不代表无记录')
+                def known(*keys):
+                    return any(k in fields and fields[k]['extraction_state']=='clear' and fields[k].get('normalized_value') not in (None,'') for k in keys)
+                # A blank/blocked page is not a negative record.  New structured
+                # fields let the model state "no record" separately from "page
+                # blank" and from "subject cropped"; old rows without codes keep
+                # the conservative five-field check.
+                missing=[]
+                if not known('query_subject'):missing.append('主体')
+                if not known('query_item','query_item_code'):missing.append('事项')
+                if not known('website','website_code'):missing.append('网站')
+                visible=fields.get('query_time_visible')
+                time_required=any(c.get('field_key')=='query_time' and c.get('operator') in ('eq','in','gte','lte') for c in req.get('conditions',[]))
+                if visible and visible['extraction_state']=='clear' and visible.get('normalized_value') in (False,'false','否','no'):
+                    # Page visibly has no query timestamp.  Accept only when the
+                    # requirement itself does not make time a pass condition.
+                    if time_required and not known('query_time'):missing.append('查询时间')
+                elif not known('query_time'):missing.append('查询时间')
+                if not known('query_result','query_result_text'):missing.append('结果')
+                if missing:limits.append('信用'+'/'.join(missing)+'未逐项明确；空白不代表无记录')
+                code=fields.get('query_result_code')
+                if code and code['extraction_state']=='clear' and code.get('normalized_value') not in (None,'','no_records','records_found'):
+                    limits.append('信用页面为空白/主体裁切/未加载或结果不明，不能按“无记录”通过')
+                subject=fields.get('subject_match')
+                if subject and subject['extraction_state']=='clear' and subject.get('normalized_value') not in (None,'','same','一致','match'):
+                    limits.append('信用查询主体与投标主体不一致或无法确认')
                 if not any(c['field_key']=='query_item' and c['operator'] in ('eq','in') for c in req['conditions']):limits.append('信用查询具体事项尚未独立绑定，不能推广为所有信用正常')
-        unverified=any(b['method']=='visual_observation' and not b['quality'].get('human_verified') for b in frozen['blocks'] if any(b['block_id'] in m['source_block_ids'] or any(r['block_id']==b['block_id'] for f in m['facts'] for r in f['source_refs']) for m in admitted))
+        block_by_id={b['block_id']:b for b in frozen['blocks']}
+        unverified=False
+        for m in admitted:
+            for fact in m['facts']:
+                for ref in fact.get('source_refs',[]):
+                    b=block_by_id.get(ref['block_id'])
+                    if b and b['method']=='visual_observation' and not (b.get('quality') or {}).get('human_verified'):
+                        unverified=True
         if unverified:limits.append('关键视觉观察未经人工逐字段核实')
         return {'complete':not limits,'unresolved':bool(limits),'unverified_visual':unverified,'limitations':limits,
             'candidate_count':len(admitted),'catalog_count':len(possible),'excluded_candidates':excluded}

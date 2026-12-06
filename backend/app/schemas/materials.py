@@ -1,10 +1,29 @@
 from typing import Any, Literal
 from pydantic import Field
-from app.schemas.core import StrictModel
+from app.schemas.core import StrictModel, Scope
+from app.schemas.requirements import ExtractionRequest
 
 MaterialType = Literal['business_license','qualification_certificate','personnel_certificate','financial_report',
     'performance_contract','product_document','bank_credit_proof','tax_payment_proof','social_security_proof',
-    'credit_query','performance_acceptance','invoice','commitment','commercial_response','performance_package','unknown']
+    'credit_query','performance_acceptance','invoice','commitment','commercial_response','performance_package',
+    'award_notice','id_card','unknown']
+
+
+class MaterialPackage(StrictModel):
+    """A human-declared package/document boundary for one WF02 call.
+
+    The relation is a prompt hint only.  It never creates a group; the model
+    still has to return page/asset citations and the reviewer confirms the
+    final relationship through the existing group endpoint.
+    """
+
+    title: str = Field(min_length=1)
+    relation_hint: Literal['same_document','evidence_set','duplicate_views'] = 'same_document'
+    instructions: str | None = None
+
+
+class MaterialExtractionRequest(ExtractionRequest):
+    package: MaterialPackage | None = None
 
 
 class Material(StrictModel):
@@ -57,6 +76,28 @@ class CorrectionRequest(StrictModel):
     corrections: list[Correction] = Field(min_length=1)
 
 
+class FieldConfirmation(StrictModel):
+    fact_id: str = Field(min_length=1)
+    source_block_id: str = Field(min_length=1)
+    transcription_text: str | None = None
+    normalized_value: Any = None
+
+
+class ConfirmationRequest(StrictModel):
+    """Human visual confirmation of selected fields.
+
+    This is deliberately separate from corrections: confirmation does not
+    rewrite a value unless transcription_text is supplied.  It appends a new
+    human-verified source block and a new material artifact so the AI origin
+    remains visible and old WF03 bindings cannot silently survive.
+    """
+
+    expected_input_revision: int = Field(ge=1)
+    reason: str = Field(min_length=1)
+    confirmations: list[FieldConfirmation] = Field(min_length=1)
+    accept_questions: bool = False
+
+
 class GroupRequest(StrictModel):
     expected_input_revision: int = Field(ge=1)
     title: str = Field(min_length=1)
@@ -64,5 +105,6 @@ class GroupRequest(StrictModel):
     member_material_ids: list[str] = Field(min_length=2)
     relation_kind: Literal['same_document','evidence_set','duplicate_views']
     canonical_member_id: str | None = None
+    member_roles: dict[str, str] | None = None
     supersedes_material_id: str | None = None
     reason: str = Field(min_length=1)

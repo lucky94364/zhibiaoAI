@@ -39,3 +39,16 @@
 - 投影 profile 采用已确认的 18 项骨架：资格 13（9 项通用 + 4 项项目特定资格）+ 商务 5；技术评审不进入清单，原条款仍保留在 `GET /requirements`。`status` 区分 `needs_review / missing / not_applicable`；项目明确写“无特定资格要求”时，项目特定模板项为 `not_applicable` 并引用该“无”原文，不能伪造为缺失要求。
 - `domain.schema.json` 增补 `ChecklistSourceRef/Score/Item/Group/Excluded/Summary/Scope/Projection`；`openapi.json` 增补该操作及响应组件。来源页字段由当前解析块只读回填：`page_index` 为引用权威，`printed_page_label` 只显示，缺失不猜测。
 - 该接口是已实现扩展，不表示 18 项模板适用于所有项目、不表示评分总分、也不表示旧 S04.1 样本的页码缺口已解决。
+
+## 实现增补：WF02 材料包、逐字段确认与页级画像（2026-12-05）
+
+- `MaterialExtractionRequest.package` 允许人工声明一个材料包边界（标题、same_document/evidence_set 提示）。它只影响提示词和一次完整 WF02 调用，不创建组、不代替成员确认；组仍由人工通过既有 `material-groups` 端点发布。
+- 新增 `POST /materials/{material_id}/confirmations`（`ConfirmationRequest`）。逐字段确认会追加 `manual_correction` 源块和新事实 ID，保留原 AI 观察；只有全部字段有人工来源、覆盖完整、真实调用且疑问已处理时才转为 `usable`，模拟调用永远不满足。该操作递增版本并清空核验指针，不改变既有核验结论。
+- 新增只读 `GET /projects/{project_id}/material-profile`（`MaterialPageProfile`）。页码、缺页、疑似水印字样、分组和重复均为提示：页码用作显示，物理页仍是引用权威；水印字样不进入事实；`group_candidates` 只按显式文档编号或完整页码序列给出跨文件提示，`duplicate_candidates` 不删除材料、不自动归组；`quality_summary` 汇总低文字/缺图/疑似水印页数。真实模型仍必须读取原图，文本水印检测不能替代视觉判断。
+- WF02 输出新增 `coverage.quality_fragment_block_ids`：仅把“OCR、≤8 字符拉丁/符号短文本、置信度<50、bbox 触及页面外缘 8%”的块标为质量碎片。碎片仍保留在 `unclassified_block_ids`，不删除、不归入候选、不生成事实；只有这种显式质量碎片不单独阻止首次发布，且材料至少为 `needs_review`。`coverage.all_blocks_classified` 另行记录是否所有块都已分类；其他未分类块仍使 `coverage.complete=false`。这不是通用 OCR 清洗，也不把低置信边缘文字变成可用证据。
+- WF02 的 `material_candidate.description` 是文件级说明，可综合图像/OCR/原生文字，不要求逐字引用，也不作为 pass/fail 证据；`FactCandidate` 仅在 `extraction_state=clear` 且非空时强制来源，`unclear/conflicting` 可为空来源但只能待复核。WF03 的明确 pass/fail 仍必须有可回到材料 fact/block 的证据。
+- WF02 模型对同一 `field_key` 重复输出多条事实时，服务端保留全部内容并把该组统一标为 `conflicting`、追加复核问题，材料仍为 `needs_review`；不会静默选一条作为 clear 证据。无害的重复 `source_block_ids/labels/visual_asset_ids/unclassified_block_ids` 去重；`observation_key` 仍要求唯一。该规则用于吸收长结构化输出的格式抖动，不改变清晰事实的来源要求。
+- WF02 将图像作为主证据、OCR 作为辅助定位：材料事实已有通过校验的 `visual_refs` 时，无法逐字核验的真实块引用会被丢弃并保留问题，不冒充 OCR 原文；不存在的 block_id 或没有视觉依据的事实仍失败。图片已交付且 OCR 置信度<65 的未归属块可保留为 `coverage.low_quality_ocr_context_block_ids`（仍是 `unclassified_block_ids`，不删除/不归组/不生成事实），此时 `coverage.complete` 可继续但 `all_blocks_classified=false`，材料为 `needs_review`；高置信 OCR/原生文字未归属仍阻止发布。
+- 材料类别扩展 `award_notice`、`id_card`；材料成员角色扩展合同/验收/发票/公告/证书/查询等受控值。它们是分类和人工关系标签，不是证明真伪或核验通过。
+- `ChecklistItem.verification` 是 WF03 当前矩阵的只读聚合，不写入新结论；未运行、过期或待复核的核验不会显示为支持。`ChecklistSummary` 相应增加各状态计数。
+- 信用查询字段增加 `subject_match/query_item_code/website_code/query_time_visible/query_result_code/query_result_text`。空白、验证码/登录阻断、主体裁切和未加载不得解释为“无记录”；查询日期未显示时保留疑问，不补造。

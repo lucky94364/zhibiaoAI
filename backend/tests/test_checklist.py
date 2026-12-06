@@ -155,3 +155,24 @@ def test_no_requirements_route_is_read_only(env):
     assert response.json()["items"] == []
     with db.engine.connect() as conn:
         assert conn.exec_driver_sql("select count(*) from requirements").scalar() == 0
+
+
+def test_verification_aggregation_is_conservative_and_does_not_promote_stale_results():
+    source = requirement("REQ-tax", "依法缴纳税收", "eligibility", "supplier")
+    result = project_checklist("PRJ-test", [source], matrix={"items": []})
+    tax = next(item for item in result["items"] if item["item_key"] == "q04")
+    assert tax["verification"]["status"] == "not_verified"
+    matrix = {"items": [{
+        "requirement_id": "REQ-tax", "validity": "current",
+        "action_state": "ready_for_review", "review_state": "pending",
+        "result": {"check_state": "supported", "check_id": "CHK-1"},
+    }]}
+    supported = project_checklist("PRJ-test", [source], matrix=matrix)
+    assert next(item for item in supported["items"] if item["item_key"] == "q04")["verification"]["status"] == "supported"
+    matrix["items"][0]["validity"] = "stale"
+    stale = project_checklist("PRJ-test", [source], matrix=matrix)
+    assert next(item for item in stale["items"] if item["item_key"] == "q04")["verification"]["status"] == "needs_review"
+    matrix["items"][0]["validity"] = "current"
+    matrix["items"][0]["result"]["check_state"] = "partial"
+    partial = project_checklist("PRJ-test", [source], matrix=matrix)
+    assert next(item for item in partial["items"] if item["item_key"] == "q04")["verification"]["status"] == "partial"

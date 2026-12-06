@@ -360,11 +360,57 @@ def _excluded_reason(requirement: dict, matched: bool) -> str:
     return "out_of_scope"
 
 
+def _attach_verification(items: list[dict], matrix: dict) -> None:
+    """Attach the current WF03 state to each checklist item without changing it.
+
+    A checklist item can contain several clauses.  The projection is
+    deliberately conservative: a stale/absent result or any needs-review clause
+    keeps the whole item in review; only all-current supported clauses claim
+    "supported".  This is a read model, not a new check or a confirmation.
+    """
+    by_requirement = {row.get("requirement_id"): row for row in matrix.get("items", [])}
+    for item in items:
+        if item.get("status") == "not_applicable":
+            status, note = "not_applicable", "模板项不适用，不进行核验"
+            results = []
+        else:
+            rows = [by_requirement[rid] for rid in item.get("requirement_ids", []) if rid in by_requirement]
+            results = [{"requirement_id": row.get("requirement_id"),
+                        "check_state": (row.get("result") or {}).get("check_state"),
+                        "validity": row.get("validity", "pending"),
+                        "action_state": row.get("action_state", "ready_for_review"),
+                        "review_state": row.get("review_state", "pending"),
+                        "check_id": (row.get("result") or {}).get("check_id")}
+                       for row in rows]
+            states = [r["check_state"] for r in results]
+            validities = [r["validity"] for r in results]
+            if not results:
+                status, note = "not_verified", "尚未形成当前核验结果"
+            elif any(v != "current" for v in validities):
+                status, note = "needs_review", "存在过期/待重检的核验结果"
+            elif "contradicted" in states:
+                status, note = "contradicted", "至少一条要求明确不满足"
+            elif "partial" in states:
+                status, note = "partial", "至少一条要求仅部分满足"
+            elif "missing" in states:
+                status, note = "missing", "至少一条要求缺少证明"
+            elif any(s == "needs_review" for s in states):
+                status, note = "needs_review", "至少一条要求仍待复核"
+            elif all(s == "supported" for s in states):
+                status, note = "supported", "当前全部关联要求已支持"
+            else:
+                status, note = "not_verified", "部分要求尚无可用结论"
+        counts = {key: sum(1 for r in results if r["check_state"] == key)
+                  for key in ("supported", "partial", "missing", "contradicted", "needs_review")}
+        item["verification"] = {"status": status, "requirement_results": results, "counts": counts, "note": note}
+
+
 def project_checklist(
     project_id: str,
     requirements: list[dict],
     explicit_no_specific: bool = False,
     not_applicable_ref: dict | None = None,
+    matrix: dict | None = None,
 ) -> dict:
     """Project current requirements into the 18-item baseline checklist.
 
@@ -444,6 +490,8 @@ def project_checklist(
             "reason": reason,
         })
 
+    if matrix is not None:
+        _attach_verification(items, matrix)
     counts = Counter(item["reason"] for item in excluded)
     source_refs = sum(len(item["source_refs"]) for item in items)
     return {
@@ -468,6 +516,8 @@ def project_checklist(
             "procedural_excluded": counts["procedural"],
             "unprojected": counts["unprojected"] + counts["out_of_scope"],
             "not_applicable_items": sum(1 for item in items if item["status"] == "not_applicable"),
+            **{f"verification_{key}": sum(1 for item in items if (item.get("verification") or {}).get("status") == key)
+               for key in ("supported","partial","missing","needs_review","contradicted","not_verified")},
         },
     }
 
@@ -529,9 +579,14 @@ class ChecklistService:
         from app.services.requirements import RequirementService
         listing = RequirementService(self.db, self.settings).list(project_id)
         no_specific_ref = self._no_specific_ref(project_id)
+        # Read-only current check matrix, if one exists.  A missing prior
+        # verification produces not_verified rows; it never creates a check.
+        from app.services.verifications import VerificationService
+        matrix = VerificationService(self.db, self.settings).matrix(project_id)
         return project_checklist(
             project_id,
             listing["items"],
             explicit_no_specific=no_specific_ref is not None,
             not_applicable_ref=no_specific_ref,
+            matrix=matrix,
         )

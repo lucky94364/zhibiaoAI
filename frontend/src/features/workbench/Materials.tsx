@@ -13,8 +13,9 @@ import {
   Table,
   Tabs,
   Typography,
+  message,
 } from "antd";
-import { intentKey, write } from "../../api/client";
+import { get, intentKey, write } from "../../api/client";
 import type { Bag, FileRecord, Material } from "../../api/types";
 import Source from "./Source";
 import FileTree from "./FileTree";
@@ -43,6 +44,8 @@ export const materialTypes = [
   "commitment",
   "commercial_response",
   "performance_package",
+  "award_notice",
+  "id_card",
   "unknown",
 ];
 const options = materialTypes.map((value) => ({ value, label: words[value] }));
@@ -59,9 +62,40 @@ export default function Materials() {
     [tag, setTag] = useState("all"),
     [relation, setRelation] = useState("same_document"),
     [editRevision, setEditRevision] = useState(w.project.input_revision),
-    [layoutFile, setLayoutFile] = useState<File>();
+    [layoutFile, setLayoutFile] = useState<File>(),
+    [packageMode, setPackageMode] = useState(false),
+    [packageTitle, setPackageTitle] = useState(""),
+    [confirmRows, setConfirmRows] = useState<
+      {
+        fact_id: string;
+        source_block_id: string;
+        text: string;
+        normalized: string;
+        checked: boolean;
+      }[]
+    >([]),
+    [acceptQuestions, setAcceptQuestions] = useState(false),
+    [ignoredSuggestions, setIgnoredSuggestions] = useState<string[]>([]),
+    [profile, setProfile] = useState<Bag>(),
+    [memberRoles, setMemberRoles] = useState<Record<string, string>>({}),
+    [profileLoading, setProfileLoading] = useState(false);
   const [form] = Form.useForm(),
-    [groupForm] = Form.useForm();
+    [groupForm] = Form.useForm(),
+    [confirmForm] = Form.useForm();
+  const latestExtraction = [...w.activity.jobs]
+    .reverse()
+    .find(
+      (j) =>
+        j.kind === "extract_materials" &&
+        j.state === "succeeded" &&
+        Array.isArray(j.output?.group_suggestions),
+    );
+  const pageProfile = profile || latestExtraction?.output?.page_profile;
+  const suggestions = (latestExtraction?.output?.group_suggestions || []).filter(
+    (s: Bag) =>
+      !ignoredSuggestions.includes(String(s.reason)) &&
+      (s.member_material_ids || []).length >= 2,
+  );
   const catalog = w.materials.filter(
     (m) =>
       (history || m.artifact_state === "current") &&
@@ -146,6 +180,25 @@ export default function Materials() {
             }}
           />
         </label>
+        {kind === "material" && (
+          <>
+            <Checkbox
+              checked={packageMode}
+              onChange={(e) => setPackageMode(e.target.checked)}
+            >
+              按一个材料包提取（同一文档 / 证据集）
+            </Checkbox>
+            {packageMode && (
+              <Input
+                aria-label="材料包标题"
+                placeholder="材料包标题，例如：某项目合同+发票+验收"
+                value={packageTitle}
+                onChange={(e) => setPackageTitle(e.target.value)}
+                style={{ width: 280 }}
+              />
+            )}
+          </>
+        )}
         <Button
           disabled={w.busy || !fileIds.length || w.activity.jobs.some(j => j.kind === "extract_requirements" && ["queued","running"].includes(j.state))}
           onClick={() =>
@@ -155,6 +208,16 @@ export default function Materials() {
                 {
                   file_ids: fileIds,
                   ...(kind === "tender" ? {strategy:"semantic_v2"} : {}),
+                  ...(kind === "material" && packageMode
+                    ? {
+                        package: {
+                          title:
+                            packageTitle.trim() ||
+                            `材料包（${fileIds.length} 份）`,
+                          relation_hint: "evidence_set",
+                        },
+                      }
+                    : {}),
                   expected_input_revision: w.project.input_revision,
                 },
               ),
@@ -287,6 +350,7 @@ export default function Materials() {
             setGroup(true);
             setEditRevision(w.project.input_revision);
             groupForm.resetFields();
+            setMemberRoles({});
             setRelation("same_document");
           }}
         >
@@ -297,6 +361,214 @@ export default function Materials() {
         type="warning"
         message="分类、标签和归组只表达组织关系，不认证真实性或可用性。待复核材料继续保持待复核。"
       />
+      {suggestions.length > 0 && (
+        <Card size="small" className="section-gap" title="AI 归组建议（必须人工确认）">
+          <Alert
+            type="info"
+            showIcon
+            message="建议来自当前 WF02 的页面/资产引用，不自动建组，也不把截图数量当业绩数量。"
+          />
+          {suggestions.map((s: Bag, index: number) => (
+            <div className="source-block" key={`${s.reason}-${index}`}>
+              <strong>{label(s.relation_kind)}</strong>
+              <p>{s.reason}</p>
+              <Space wrap>
+                {(s.member_material_ids || []).map((id: string) => (
+                  <span key={id}>
+                    {w.materials.find((m) => m.material_id === id)?.title || id}
+                  </span>
+                ))}
+              </Space>
+              <Space wrap className="section-gap">
+                <Button
+                  size="small"
+                  type="primary"
+                  onClick={() => {
+                    const members = (s.member_material_ids || []).filter(
+                      (id: string) =>
+                        w.materials.some(
+                          (m) =>
+                            m.material_id === id &&
+                            m.artifact_state === "current",
+                        ),
+                    );
+                    if (members.length < 2) return;
+                    setMids(members);
+                    setGroup(true);
+                    setEditRevision(w.project.input_revision);
+                    setMemberRoles({});
+                    setRelation(
+                      s.relation_kind === "duplicate_views"
+                        ? "duplicate_views"
+                        : s.relation_kind,
+                    );
+                    groupForm.setFieldsValue({
+                      title: `AI建议：${s.relation_kind}`,
+                      material_type: "performance_package",
+                      relation_kind: s.relation_kind,
+                      reason: s.reason,
+                    });
+                  }}
+                >
+                  采用建议并核对
+                </Button>
+                <Button
+                  size="small"
+                  onClick={() =>
+                    setIgnoredSuggestions((old) => [
+                      ...old,
+                      String(s.reason),
+                    ])
+                  }
+                >
+                  忽略
+                </Button>
+              </Space>
+            </div>
+          ))}
+        </Card>
+      )}
+      <Card
+        size="small"
+        className="section-gap"
+        title="页级画像 / 疑似水印 / 缺页与重复提示"
+        extra={
+          <Button
+            size="small"
+            loading={profileLoading}
+            disabled={w.busy}
+            onClick={async () => {
+              setProfileLoading(true);
+              try {
+                setProfile(
+                  await get<Bag>(
+                    `/projects/${w.project.project_id}/material-profile`,
+                  ),
+                );
+              } finally {
+                setProfileLoading(false);
+              }
+            }}
+          >
+            重新读取
+          </Button>
+        }
+      >
+        <Alert
+          type="info"
+          showIcon
+          message="只读画像：水印字样、缺页和重复均是提示，不修改材料，也不作为事实或删除依据。"
+        />
+        {!pageProfile ? (
+          <p className="muted">
+            尚无画像。完成材料提取后自动生成，也可点击“重新读取”。
+          </p>
+        ) : pageProfile.error ? (
+          <Alert type="warning" message={`画像生成失败：${pageProfile.error}`} />
+        ) : (
+          <>
+            <p>
+              {(pageProfile.files || []).length} 份文件 ·{" "}
+              {(pageProfile.group_candidates || []).length} 条分组提示 ·{" "}
+              {(pageProfile.duplicate_candidates || []).length} 条重复提示 ·{" "}
+              {(pageProfile.continuity || []).filter((c: Bag) => c.question)
+                .length}{" "}
+              份存在页码疑问
+            </p>
+            {pageProfile.quality_summary && (
+              <p className="muted">
+                {pageProfile.quality_summary.pages} 页 · 低文字{" "}
+                {pageProfile.quality_summary.low_text_pages} 页 · 缺图{" "}
+                {pageProfile.quality_summary.missing_image_pages} 页 · 疑似水印{" "}
+                {pageProfile.quality_summary.watermark_suspected_pages} 页
+              </p>
+            )}
+            {(pageProfile.group_candidates || []).map((g: Bag, i: number) => (
+              <div key={`group-${i}`} className="source-block">
+                <strong>分组提示：{label(g.relation_hint)}（需人工建组）</strong>
+                <p>{g.reason}</p>
+                <small>
+                  {(g.members || [])
+                    .map(
+                      (m: Bag) =>
+                        `${m.original_name} 第${m.page_index}页${
+                          m.printed_page_no ? `（印刷页码 ${m.printed_page_no}）` : ""
+                        }`,
+                    )
+                    .join(" · ")}
+                </small>
+              </div>
+            ))}
+            {(pageProfile.continuity || [])
+              .filter((c: Bag) => c.question)
+              .map((c: Bag, i: number) => (
+                <Alert
+                  key={`${c.file_id}-${i}`}
+                  type="warning"
+                  message={c.question}
+                  description={`文件 ${c.file_id} · 缺页 ${(c.missing || []).join("、") || "无"}`}
+                />
+              ))}
+            {(pageProfile.duplicate_candidates || []).map(
+              (d: Bag, i: number) => (
+                <div key={i} className="source-block">
+                  <strong>重复提示</strong>
+                  <p>{d.reason}</p>
+                  <small>
+                    {d.left?.file_id} 第{d.left?.page_index}页 ↔{" "}
+                    {d.right?.file_id} 第{d.right?.page_index}页
+                    {d.text_similarity != null
+                      ? ` · 文字相似度 ${d.text_similarity}`
+                      : ""}
+                  </small>
+                </div>
+              ),
+            )}
+            {(pageProfile.files || []).map((f: Bag) => (
+              <details key={f.file_id} className="json-detail">
+                <summary>
+                  {f.original_name} · {f.page_count ?? "?"}页 ·{" "}
+                  {(f.pages || []).filter((p: Bag) => p.watermark_suspected)
+                    .length}{" "}
+                  页疑似水印
+                </summary>
+                <Table
+                  size="small"
+                  pagination={false}
+                  rowKey={(p: Bag) => `${p.file_id}-${p.page_index}`}
+                  dataSource={f.pages || []}
+                  columns={[
+                    { title: "物理页", dataIndex: "page_index" },
+                    { title: "印刷页码", dataIndex: "printed_page_no" },
+                    {
+                      title: "类别提示",
+                      dataIndex: "likely_doc_type",
+                      render: (v) => (v ? label(v) : "未判断"),
+                    },
+                    {
+                      title: "疑似水印",
+                      dataIndex: "watermark_hints",
+                      render: (v: string[]) =>
+                        (v || []).join("、") || "未检测到字样",
+                    },
+                    {
+                      title: "质量",
+                      render: (_, p: Bag) => (
+                        <Space>
+                          {p.low_text && <Status value="partial" />}
+                          {p.image_state !== "ready" && (
+                            <Status value="needs_review" />
+                          )}
+                        </Space>
+                      ),
+                    },
+                  ]}
+                />
+              </details>
+            ))}
+          </>
+        )}
+      </Card>
       <Table
         rowKey="material_id"
         dataSource={catalog}
@@ -352,6 +624,17 @@ export default function Materials() {
                 />
                 <Status value={m.relation_kind} />
               </>
+            ),
+          },
+          {
+            title: "文件说明",
+            render: (_, m) => (
+              <Typography.Paragraph
+                ellipsis={{ rows: 2 }}
+                style={{ marginBottom: 0, maxWidth: 320 }}
+              >
+                {m.provenance.description || "未生成文件说明"}
+              </Typography.Paragraph>
             ),
           },
           {
@@ -435,6 +718,9 @@ export default function Materials() {
         {selected && (
           <>
             <Typography.Title level={4}>{selected.title}</Typography.Title>
+            <Typography.Paragraph>
+              {selected.provenance.description || "未生成文件说明"}
+            </Typography.Paragraph>
             <Status value={selected.extraction_state} />
             <Status
               value={
@@ -476,6 +762,34 @@ export default function Materials() {
               >
                 人工字段订正
               </Button>
+              <Button
+                disabled={
+                  w.busy ||
+                  selected.artifact_state !== "current" ||
+                  !selected.facts.some((f) => f.source_refs?.length)
+                }
+                onClick={() => {
+                  setConfirmRows(
+                    selected.facts
+                      .filter((f) => f.source_refs?.length)
+                      .map((f) => ({
+                        fact_id: f.fact_id,
+                        source_block_id: f.source_refs[0].block_id,
+                        text: String(
+                          f.raw_value ?? f.source_refs[0].quote ?? "",
+                        ),
+                        normalized: JSON.stringify(
+                          f.normalized_value ?? f.raw_value ?? "",
+                        ),
+                        checked: true,
+                      })),
+                  );
+                  setAcceptQuestions(false);
+                  confirmForm.resetFields();
+                }}
+              >
+                逐字段看图确认
+              </Button>
             </Space>
             {selected.facts.map((f) => (
               <div className="source-block" key={f.fact_id}>
@@ -490,6 +804,171 @@ export default function Materials() {
                 <Details value={f} title="字段、原文与来源方法" />
               </div>
             ))}
+            {selected.material_type === "credit_query" && (
+              <Card
+                className="section-gap"
+                size="small"
+                title="信用查询逐项核对（空白/未加载 ≠ 无记录）"
+              >
+                <Table
+                  size="small"
+                  pagination={false}
+                  rowKey={(f: Bag) => String(f.fact_id)}
+                  dataSource={selected.facts}
+                  columns={[
+                    {
+                      title: "字段",
+                      dataIndex: "field_key",
+                      render: (v) => <code>{v}</code>,
+                    },
+                    {
+                      title: "原文 / 规范值",
+                      render: (_, f: Bag) => (
+                        <>
+                          <div>{String(f.raw_value ?? "—")}</div>
+                          <small className="muted">
+                            {JSON.stringify(f.normalized_value)}
+                          </small>
+                        </>
+                      ),
+                    },
+                    {
+                      title: "状态",
+                      dataIndex: "extraction_state",
+                      render: (v) => <Status value={v} />,
+                    },
+                  ]}
+                />
+                <p className="muted">
+                  主体、事项、网站、查询时间、结果五项分别核对；网页空白、验证码/登录阻断或主体被裁切时不得写成“没有记录”。查询日期未显示时保留疑问，不能补造日期。
+                </p>
+              </Card>
+            )}
+            {confirmRows.length > 0 && (
+              <Card
+                className="section-gap"
+                title="逐字段看图确认（生成人工来源并递增版本）"
+              >
+                <Alert
+                  type="info"
+                  showIcon
+                  message="请点开右侧原页逐字段核对；确认只证明你看到了该值，不认证签章、网站或材料真实性。"
+                />
+                <p>
+                  当前材料仍为 <Status value={selected.extraction_state} />
+                  。只有全部字段都有人工来源、覆盖完整、非模拟调用且疑问已处理时才会转为可用；否则继续待复核。
+                </p>
+                {confirmRows.map((row, index) => (
+                  <div className="source-block" key={row.fact_id}>
+                    <Checkbox
+                      checked={row.checked}
+                      onChange={(e) =>
+                        setConfirmRows((old) =>
+                          old.map((item, i) =>
+                            i === index
+                              ? { ...item, checked: e.target.checked }
+                              : item,
+                          ),
+                        )
+                      }
+                    >
+                      <strong>
+                        {
+                          selected.facts.find((f) => f.fact_id === row.fact_id)
+                            ?.field_key
+                        }
+                      </strong>
+                    </Checkbox>
+                    <Input
+                      addonBefore="确认原文"
+                      value={row.text}
+                      onChange={(e) =>
+                        setConfirmRows((old) =>
+                          old.map((item, i) =>
+                            i === index
+                              ? { ...item, text: e.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                    <Input
+                      addonBefore="规范值 JSON"
+                      value={row.normalized}
+                      onChange={(e) =>
+                        setConfirmRows((old) =>
+                          old.map((item, i) =>
+                            i === index
+                              ? { ...item, normalized: e.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                ))}
+                <Form
+                  form={confirmForm}
+                  layout="vertical"
+                  onFinish={async (values) => {
+                    const selectedRows = confirmRows.filter((r) => r.checked);
+                    if (!selectedRows.length) {
+                      message.error("至少选择一个已核对的字段");
+                      return;
+                    }
+                    const confirmations = [];
+                    for (const row of selectedRows) {
+                      let normalized;
+                      try {
+                        normalized = JSON.parse(row.normalized);
+                      } catch {
+                        message.error(
+                          `字段 ${row.fact_id} 的规范值不是合法 JSON；文本请加双引号`,
+                        );
+                        return;
+                      }
+                      confirmations.push({
+                        fact_id: row.fact_id,
+                        source_block_id: row.source_block_id,
+                        transcription_text: row.text,
+                        normalized_value: normalized,
+                      });
+                    }
+                    const result = await w.mutate(
+                      mutation(`/materials/${selected.material_id}/confirmations`, {
+                        expected_input_revision: editRevision,
+                        reason: values.reason,
+                        accept_questions: acceptQuestions,
+                        confirmations,
+                      }),
+                    );
+                    if (result) {
+                      setSelected(result as Material);
+                      setConfirmRows([]);
+                    }
+                  }}
+                >
+                  <Form.Item
+                    label="确认理由 / 核对说明"
+                    name="reason"
+                    rules={[{ required: true }]}
+                  >
+                    <Input.TextArea />
+                  </Form.Item>
+                  <Checkbox
+                    checked={acceptQuestions}
+                    onChange={(e) => setAcceptQuestions(e.target.checked)}
+                  >
+                    我已核对并接受当前疑问（仅清除本材料疑问标记，不认证真实性）
+                  </Checkbox>
+                  <div className="section-gap">
+                    <Button htmlType="submit" type="primary" loading={w.busy}>
+                      保存人工确认来源
+                    </Button>
+                  </div>
+                </Form>
+              </Card>
+            )}
             <Details
               value={selected.provenance}
               title="完整覆盖、视觉观察及人工来源"
@@ -655,9 +1134,36 @@ export default function Materials() {
         {mids.map((id) => {
           const m = w.materials.find((m) => m.material_id === id);
           return (
-            <p key={id}>
-              {m?.title} · {m?.entity_name || "未知主体"} · {id}
-            </p>
+            <div key={id} className="source-block">
+              <p>
+                {m?.title} · {m?.entity_name || "未知主体"} · {id}
+              </p>
+              <Select
+                aria-label={`成员角色 ${id}`}
+                allowClear
+                placeholder="成员角色（可选）"
+                value={memberRoles[String(id)]}
+                onChange={(value) =>
+                  setMemberRoles((old) => {
+                    const next = { ...old };
+                    if (value) next[String(id)] = value;
+                    else delete next[String(id)];
+                    return next;
+                  })
+                }
+                options={[
+                  "contract",
+                  "acceptance",
+                  "invoice",
+                  "announcement",
+                  "certificate",
+                  "query",
+                  "supporting",
+                  "other",
+                ].map((value) => ({ value, label: label(value) }))}
+                style={{ width: 220 }}
+              />
+            </div>
           );
         })}
         <Form
@@ -673,6 +1179,7 @@ export default function Materials() {
                 mutation(`/projects/${w.project.project_id}/material-groups`, {
                   ...values,
                   member_material_ids: mids,
+                  member_roles: memberRoles,
                   expected_input_revision: editRevision,
                 }),
               )

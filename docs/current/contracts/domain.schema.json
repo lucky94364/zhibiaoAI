@@ -548,6 +548,16 @@
           "items": {
             "$ref": "#/$defs/MaterialPageManifest"
           }
+        },
+        "package": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1137,7 +1147,7 @@
         "source_refs"
       ],
       "additionalProperties": false,
-      "description": "非空事实至少有有效source_refs或visual_refs；后者只关联本响应观察键，后端校验并生成正式源块后改成Fact.source_refs。"
+      "description": "clear且非空事实必须有有效source_refs或visual_refs；unclear/conflicting可保留空来源但只作说明和待复核，不得作为pass/fail证据。visual_refs只关联本响应观察键，后端校验并生成正式源块后改成Fact.source_refs。"
     },
     "Condition": {
       "type": "object",
@@ -1491,12 +1501,24 @@
             "commitment",
             "commercial_response",
             "performance_package",
+            "award_notice",
+            "id_card",
             "unknown"
           ]
         },
         "title": {
           "type": "string",
           "minLength": 1
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "entity_name": {
           "anyOf": [
@@ -1566,6 +1588,8 @@
               "commitment",
               "commercial_response",
               "performance_package",
+              "award_notice",
+              "id_card",
               "unknown"
             ]
           }
@@ -1611,6 +1635,8 @@
             "commitment",
             "commercial_response",
             "performance_package",
+            "award_notice",
+            "id_card",
             "unknown"
           ]
         },
@@ -1686,6 +1712,8 @@
               "commitment",
               "commercial_response",
               "performance_package",
+              "award_notice",
+              "id_card",
               "unknown"
             ]
           }
@@ -1803,7 +1831,14 @@
           "enum": [
             "canonical",
             "supporting",
-            "duplicate_view"
+            "duplicate_view",
+            "contract",
+            "acceptance",
+            "invoice",
+            "announcement",
+            "certificate",
+            "query",
+            "other"
           ]
         }
       },
@@ -1838,6 +1873,8 @@
             "commitment",
             "commercial_response",
             "performance_package",
+            "award_notice",
+            "id_card",
             "unknown"
           ]
         },
@@ -1861,6 +1898,8 @@
               "commitment",
               "commercial_response",
               "performance_package",
+              "award_notice",
+              "id_card",
               "unknown"
             ]
           }
@@ -1907,6 +1946,8 @@
             "commitment",
             "commercial_response",
             "performance_package",
+            "award_notice",
+            "id_card",
             "unknown"
           ]
         },
@@ -1943,6 +1984,31 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "member_roles": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "enum": [
+                  "canonical",
+                  "supporting",
+                  "duplicate_view",
+                  "contract",
+                  "acceptance",
+                  "invoice",
+                  "announcement",
+                  "certificate",
+                  "query",
+                  "other"
+                ]
+              }
             },
             {
               "type": "null"
@@ -3822,6 +3888,16 @@
           "items": {
             "type": "string"
           }
+        },
+        "verification": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChecklistVerification"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -3934,6 +4010,30 @@
         "not_applicable_items": {
           "type": "integer",
           "minimum": 0
+        },
+        "verification_supported": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verification_partial": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verification_missing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verification_needs_review": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verification_contradicted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verification_not_verified": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
@@ -4023,6 +4123,88 @@
         "groups",
         "excluded",
         "summary"
+      ],
+      "additionalProperties": false
+    },
+    "ChecklistVerificationResult": {
+      "type": "object",
+      "properties": {
+        "requirement_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "check_state": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "validity": {
+          "type": "string"
+        },
+        "action_state": {
+          "type": "string"
+        },
+        "review_state": {
+          "type": "string"
+        },
+        "check_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "requirement_id",
+        "check_state",
+        "validity",
+        "action_state",
+        "review_state",
+        "check_id"
+      ],
+      "additionalProperties": false
+    },
+    "ChecklistVerification": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "supported",
+            "partial",
+            "missing",
+            "contradicted",
+            "needs_review",
+            "not_verified",
+            "not_applicable"
+          ]
+        },
+        "requirement_results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChecklistVerificationResult"
+          }
+        },
+        "counts": {
+          "type": "object"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "requirement_results",
+        "counts",
+        "note"
       ],
       "additionalProperties": false
     }
