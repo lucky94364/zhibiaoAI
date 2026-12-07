@@ -873,7 +873,10 @@ p { line-height: 1.7; }
 .extract-bar b { font-size: 12px; }
 .extract-bar span { color: #6e7d92; font-size: 11px; }
 .package-line { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 5px; }
+.upload-folder-hint { margin: 0 0 10px; color: #78879b; font-size: 11px; line-height: 1.6; }
 .package-title { max-width: 300px; }
+.folder-line { padding-top: 2px; }
+.folder-line .muted { line-height: 20px; }
 .file-name-cell { display: flex; align-items: flex-start; flex-direction: column; gap: 3px; }
 .file-name-cell strong { font-size: 12px; }
 .file-name-cell > span { font-size: 10px; }

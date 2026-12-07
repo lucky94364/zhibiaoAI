@@ -57,6 +57,30 @@ const TYPES = [
 ];
 const typeOptions = TYPES.map((value) => ({ value, label: label(value) }));
 
+const fileCollator = new Intl.Collator("zh-Hans-CN", { numeric: true, sensitivity: "base" });
+
+/** Display path and stable natural order: folders/names before random file IDs. */
+function filePath(file: FileRecord) {
+  return file.relative_path || file.original_name;
+}
+function compareFiles(left: FileRecord, right: FileRecord) {
+  return (
+    fileCollator.compare(filePath(left), filePath(right)) ||
+    fileCollator.compare(left.original_name, right.original_name) ||
+    fileCollator.compare(left.file_id, right.file_id)
+  );
+}
+function statusRank(file: FileRecord) {
+  const rank = ["processing", "queued", "running", "pending", "partial", "failed", "succeeded"];
+  const index = rank.indexOf(file.parse_state);
+  return index < 0 ? rank.length : index;
+}
+function directFolder(file: FileRecord) {
+  const path = file.relative_path || "";
+  const cut = path.lastIndexOf("/");
+  return cut > 0 ? path.slice(0, cut) : "";
+}
+
 type ConfirmRow = {
   fact_id: string;
   source_block_id: string;
@@ -99,6 +123,7 @@ export default function Materials() {
   const [uploadIssue, setUploadIssue] = useState("");
   const [packageMode, setPackageMode] = useState(false);
   const [packageTitle, setPackageTitle] = useState("");
+  const [folderGrouping, setFolderGrouping] = useState(true);
   const [profile, setProfile] = useState<Bag>();
   const [profileLoading, setProfileLoading] = useState(false);
   const [ignoredSuggestions, setIgnoredSuggestions] = useState<string[]>([]);
@@ -160,7 +185,16 @@ export default function Materials() {
       ["extract_requirements", "extract_materials"].includes(j.kind) &&
       ["queued", "running"].includes(j.state),
   );
-  const filteredFiles = w.files.filter((f) => fileKind === "all" || f.source_kind === fileKind);
+  const filteredFiles = [...w.files]
+    .filter((f) => fileKind === "all" || f.source_kind === fileKind)
+    .sort(compareFiles);
+  const selectedFolders = new Map<string, number>();
+  for (const file of selectedFiles) {
+    const folder = directFolder(file);
+    if (folder) selectedFolders.set(folder, (selectedFolders.get(folder) || 0) + 1);
+  }
+  const looseSelected = selectedFiles.filter((file) => !directFolder(file)).length;
+  const folderPreview = [...selectedFolders.keys()].slice(0, 2).join("、");
 
   function beginPanel(next: "class" | "correct" | "confirm") {
     if (!selected) return;
@@ -301,11 +335,15 @@ export default function Materials() {
       expected_input_revision: w.project.input_revision,
     };
     if (extractKind === "tender") body.strategy = "semantic_v2";
-    if (extractKind === "material" && packageMode) {
-      body.package = {
-        title: packageTitle.trim() || `材料包（${selectedFiles.length} 份）`,
-        relation_hint: "evidence_set",
-      };
+    if (extractKind === "material") {
+      if (packageMode) {
+        body.package = {
+          title: packageTitle.trim() || `材料包（${selectedFiles.length} 份）`,
+          relation_hint: "evidence_set",
+        };
+      } else {
+        body.group_by_folder = folderGrouping;
+      }
     }
     const result = await w.mutate(
       mutation(
@@ -567,19 +605,39 @@ export default function Materials() {
                   : "将识别为材料，并保留原页和来源。"}
             </span>
             {extractKind === "material" && (
-              <div className="package-line">
-                <Checkbox checked={packageMode} onChange={(e) => setPackageMode(e.target.checked)}>
-                  这些文件是同一套材料
-                </Checkbox>
-                {packageMode && (
-                  <Input
-                    value={packageTitle}
-                    onChange={(e) => setPackageTitle(e.target.value)}
-                    placeholder="给这套材料起个名字，例如：某项目合同、发票与验收"
-                    className="package-title"
-                  />
-                )}
-              </div>
+              <>
+                <div className="package-line">
+                  <Checkbox checked={packageMode} onChange={(e) => setPackageMode(e.target.checked)}>
+                    这些文件是同一套材料
+                  </Checkbox>
+                  {packageMode && (
+                    <Input
+                      value={packageTitle}
+                      onChange={(e) => setPackageTitle(e.target.value)}
+                      placeholder="给这套材料起个名字，例如：某项目合同、发票与验收"
+                      className="package-title"
+                    />
+                  )}
+                </div>
+                <div className="package-line folder-line">
+                  <Checkbox
+                    checked={folderGrouping}
+                    disabled={packageMode}
+                    onChange={(e) => setFolderGrouping(e.target.checked)}
+                  >
+                    按文件夹各作为一份材料
+                  </Checkbox>
+                  <span className="muted">
+                    {packageMode
+                      ? "已改用手动材料包，文件夹提示不生效。"
+                      : !folderGrouping
+                        ? "已关闭文件夹合并，将逐份识别；识别出不同材料仍会拆开。"
+                        : selectedFolders.size
+                          ? `将按 ${selectedFolders.size} 个文件夹${folderPreview ? `（${folderPreview}${selectedFolders.size > 2 ? "等" : ""}）` : ""}合并理解${looseSelected ? `，另有 ${looseSelected} 个根目录文件保持独立` : ""}；识别出不同材料仍会拆开。`
+                          : "所选文件没有目录信息，将逐份识别；识别出不同材料仍会拆开。"}
+                  </span>
+                </div>
+              </>
             )}
           </div>
           <Button
@@ -612,6 +670,8 @@ export default function Materials() {
           {
             title: "文件",
             width: 330,
+            sorter: compareFiles,
+            defaultSortOrder: "ascend",
             render: (_: unknown, f: FileRecord) => (
               <div className="file-name-cell">
                 <strong>{cleanText(f.original_name)}</strong>
@@ -631,11 +691,16 @@ export default function Materials() {
           {
             title: "页数",
             width: 80,
+            sorter: (left: FileRecord, right: FileRecord) =>
+              (left.page_count ?? -1) - (right.page_count ?? -1),
             render: (_: unknown, f: FileRecord) => (f.page_count != null ? `${f.page_count} 页` : "—"),
           },
           {
             title: "处理状态",
             width: 150,
+            sorter: (left: FileRecord, right: FileRecord) =>
+              statusRank(left) - statusRank(right) ||
+              fileCollator.compare(filePath(left), filePath(right)),
             render: (_: unknown, f: FileRecord) => (
               <div className="status-stack">
                 <Status value={f.parse_state} meta={fileStatus(f)} />
@@ -733,6 +798,15 @@ export default function Materials() {
             </div>
             <p className="detail-lead">{materialSummary(selected)}</p>
             <p className="muted">主体：{materialSubject(selected)}</p>
+            {selected.provenance?.package && (
+              <p className="muted">
+                整理边界：
+                {selected.provenance.package_origin === "folder"
+                  ? `上传文件夹“${cleanText(selected.provenance.folder || selected.provenance.package.title)}”`
+                  : `手动材料包“${cleanText(selected.provenance.package.title)}”`}
+                。文件夹或包名只用于默认合并理解，不替代原件和页码；识别出不同材料时会拆成多张卡。
+              </p>
+            )}
 
             <Space wrap className="detail-actions">
               <Button disabled={w.busy || selected.artifact_state !== "current"} onClick={() => beginPanel("class")}>
@@ -1349,6 +1423,12 @@ function UploadDialog({
           </button>
         ))}
       </div>
+
+      {kind === "material" && (
+        <p className="muted upload-folder-hint">
+          同一个文件夹上传的文件，提取时默认按一份材料理解；如果内容显示是不同材料，仍会拆开。
+        </p>
+      )}
 
       <label
         className="upload-drop"

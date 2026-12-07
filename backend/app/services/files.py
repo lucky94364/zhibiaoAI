@@ -53,6 +53,11 @@ def upload_filename(value):
     return safe_path(raw, filename=True)
 
 
+def _natural_key(value: str):
+    """Split digits so ``2.png`` sorts before ``10.png``."""
+    return tuple(int(part) if part.isdigit() else part.casefold() for part in re.split(r'(\d+)', value or ''))
+
+
 def file_view(row):
     fields = ('project_id', 'logical_file_id', 'version_no', 'replaces_file_id', 'source_kind', 'original_name', 'relative_path', 'sha256', 'active_state', 'parse_state')
     return {**{key: row[key] for key in fields}, 'file_id': row['id'], 'page_count': row.get('page_count'), 'error': row['error_json'], 'current_parse_job_id': row.get('current_parse_job_id'), 'latest_material_job_id': row.get('latest_material_job_id'), 'supplement_operation_id': row.get('supplement_operation_id'), 'layout_available': bool(row.get('layout_storage_key')), 'layout_original_name': row.get('layout_original_name'), 'layout_sha256': row.get('layout_sha256')}
@@ -75,6 +80,12 @@ class FileService:
         with self.db.engine.connect() as connection:
             get_project(connection, project_id)
             items = [file_view(row) for row in connection.execute(select(files).where(files.c.project_id == project_id).order_by(files.c.id)).mappings()]
+            # UUID primary keys are intentionally random; the material library
+            # needs a stable, human-readable order instead.  Sort by the saved
+            # relative directory and then the original name, with numeric
+            # segments compared as numbers (2.png before 10.png).
+            items.sort(key=lambda item: (_natural_key(item.get('relative_path') or item['original_name']),
+                                         _natural_key(item['original_name']), item['file_id']))
             return {'items': items, 'total': len(items)}
 
     def upload(self, project_id, upload, source_kind, relative_path, key, actor, layout_upload=None):

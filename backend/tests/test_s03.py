@@ -38,6 +38,19 @@ def test_real_bytes_and_restart(env, sample):
     assert len(list(settings.storage_dir.glob('objects/*'))) == 2
     assert client.get(f'/api/v1/projects/{pid}').json()['input_revision'] == 1
 
+def test_file_list_uses_natural_directory_and_filename_order(env):
+    """The API must not expose random UUID order in the material library."""
+    _, client, _ = env
+    pid = create(client)['project_id']
+    paths = ('项目合同10/01.png', '项目合同2/10.png', '项目合同1/01.png', '项目合同2/2.png')
+    for index, path in enumerate(paths):
+        response = upload(client, pid, b'%PDF-1.7 order', name=path.split('/')[-1], key=f'order-{index}', path=path)
+        assert response.status_code == 201, response.text
+    listing = client.get(f'/api/v1/projects/{pid}/files').json()
+    assert [item['relative_path'] for item in listing['items']] == [
+        '项目合同1/01.png', '项目合同2/2.png', '项目合同2/10.png', '项目合同10/01.png']
+
+
 def test_conflict_paths_isolation_and_errors(env):
     db, client, settings = env
     pid = create(client)['project_id']

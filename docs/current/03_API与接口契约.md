@@ -158,7 +158,7 @@ Scope 对齐 requirement_domains 和 selection_mode。labels/chapters 作为模�
 
 以下路径相对 `/api/v1`；写入沿用 Idempotency-Key / X-Actor-Id：
 
-- POST `/projects/{id}/material-extractions`：ExtractionRequest（file_ids、expected_input_revision、可选完整 scope），只接受同项目当前 material 解析产物。202 返回持久 extract_materials 任务。
+- POST `/projects/{id}/material-extractions`：ExtractionRequest（file_ids、expected_input_revision、可选完整 scope、可选 `package`）；可另传 `group_by_folder=true`，按上传时的直接父文件夹建立默认候选边界，默认 `false`、根目录文件各自独立。显式 `package` 优先；文件夹只影响提示词和 WF02 调用边界，不创建组，AI 仍可按实际文档边界拆成多个候选。只接受同项目当前 material 解析产物。202 返回持久 extract_materials 任务。
 - GET `/projects/{id}/materials`：当前且来源/成员仍有效的目录；include_history=true 回看旧、未知、未发布产物。current 是目录当前版本，extraction_state=needs_review 仍不能作正式可用证据。
 - POST `/materials/{id}/classification`：MaterialClassificationRequest，分类/受控标签不能当事实证明，返回新材料，旧产物及关联组失效。
 - POST `/materials/{id}/corrections`：MaterialCorrectionRequest，fact/source 必须属于当前材料，返回新事实及 manual_correction 来源的新材料。

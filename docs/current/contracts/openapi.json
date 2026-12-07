@@ -6515,6 +6515,11 @@
                 "type": "null"
               }
             ]
+          },
+          "group_by_folder": {
+            "type": "boolean",
+            "default": false,
+            "description": "按上传时的直接父文件夹建立默认候选边界；显式 package 优先，文件夹不是事实，AI 仍可拆成多个候选。"
           }
         },
         "required": [

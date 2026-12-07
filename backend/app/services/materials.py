@@ -2,7 +2,7 @@
 from copy import deepcopy
 import re
 from dataclasses import replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from sqlalchemy import select, insert, update
 from app.models import materials, source_blocks, files, jobs, projects
 from app.services.common import DomainError, digest, new_id, now
@@ -23,6 +23,46 @@ JSON_FIELDS = ('file_ids','labels','facts','source_block_ids','visual_asset_ids'
 SCALARS = ('title','material_type','entity_name','person_name','product_model','extraction_job_id',
     'supersedes_material_id','extraction_state','artifact_state','content_hash','relation_kind','canonical_member_id')
 CALL_FIELDS = ('provider','is_simulated','prompt_version','schema_hash','model_id','model_version','provider_run_id','prompt_hash','image_semantics_verified','diagnostics','reference_protocol','reference_manifest_hash')
+
+
+def _folder_of(relative_path: str | None) -> str | None:
+    """Return the direct upload folder, never the file name.
+
+    ``relative_path`` is browser metadata and is deliberately not used as a
+    disk path.  A value with no slash is a root-level file: it must stay
+    independent instead of turning the whole project root into one package.
+    """
+    value = (relative_path or '').strip()
+    if '/' not in value:
+        return None
+    parent = PurePosixPath(value).parent.as_posix()
+    return parent if parent not in ('', '.') else None
+
+
+def _folder_groups(pins: list[str], relative_paths: dict[str, str]) -> list[tuple[str | None, list[str]]]:
+    """Group selected files by their direct parent folder, preserving order.
+
+    Root-level files receive a unique singleton key so they never merge with
+    one another merely because their parent is empty.
+    """
+    groups: dict[tuple[str, str], list[str]] = {}
+    for file_id in pins:
+        folder = _folder_of(relative_paths.get(file_id))
+        key = ('folder', folder) if folder else ('file', file_id)
+        groups.setdefault(key, []).append(file_id)
+    return [(folder if kind == 'folder' else None, members) for (kind, folder), members in groups.items()]
+
+
+def _folder_package(folder: str) -> dict:
+    """Build the prompt hint for one upload folder.
+
+    This is a candidate boundary, not a group or a fact.  The instruction is
+    explicit that the model may split a mixed folder, because a folder name is
+    not proof that its files belong to the same material.
+    """
+    name = PurePosixPath(folder).name or folder
+    return {'title': name, 'relation_hint': 'same_document',
+            'instructions': '本材料包由上传文件夹自动推导：同一直接父文件夹内的文件默认视为同一份材料的连续页/附件。请按文档边界和材料类型核对；若其中包含明显不同的材料，请分别给出候选并保留问题，不能为了满足包边界强行合并。'}
 
 
 def view(row):
@@ -144,7 +184,8 @@ class MaterialService:
                     'project_id':pid,'input_revision':p['input_revision'],'pins':context._pins,
                     'context':p['context_json'],'project_scope':p['scope_json'],
                     'scope':body.scope.model_dump(mode='json') if body.scope else p['scope_json'],
-                    'package':package,'multimodal':request.payload()}
+                    'package':package,'group_by_folder':bool(getattr(body,'group_by_folder',False)),
+                    'multimodal':request.payload()}
                 task={'snapshot':snapshot,'snapshot_hash':digest(snapshot),'config_hash':self.config_hash(),'publication_key':new_id('MEX'),'actor':actor}
                 if stage:task['stage']=stage
                 assert_stage(c,{'project_id':pid,'input_json':task},body.file_ids)
@@ -212,23 +253,43 @@ class MaterialService:
             page_profile={'protocol':'material_page_profile_v1','error':str(error),'files':[],'questions':['页级画像未生成']}
         progress({'stage':'multimodal_extraction','images':len(request.visual_assets),'blocks':len(request.blocks)})
         subcalls=[]
-        if self.settings.material_file_batches and not snapshot.get('package'):
-            # Each complete file stays a semantic unit (including multi-page
-            # contracts). No page/block is discarded and no source is reassigned.
+        folder_packages={}
+        batches=None
+        if snapshot.get('group_by_folder') and not snapshot.get('package'):
+            # A folder is a candidate boundary, not a fact.  All files in one
+            # direct parent folder go into one WF02 call so the model can see
+            # page continuity; it may still return several candidates for a
+            # mixed folder.  Root-level files remain independent.
+            with self.db.engine.connect() as connection:
+                paths={row['id']:row['relative_path'] for row in connection.execute(
+                    select(files.c.id,files.c.relative_path).where(files.c.id.in_(list(snapshot['pins'])))).mappings()}
+            batches=_folder_groups(list(snapshot['pins']),paths)
+        elif self.settings.material_file_batches and not snapshot.get('package'):
+            # Legacy per-file batches: each complete file stays a semantic unit
+            # (including multi-page contracts).  No page/block is discarded and
+            # no source is reassigned.
+            batches=[(None,[fid]) for fid in snapshot['pins']]
+        if batches is not None:
             # Child outputs are validated against only their own pins; no partial
-            # child failure publishes. The existing final transaction rechecks
+            # child failure publishes.  The existing final transaction rechecks
             # the full snapshot/lease and publishes all results exactly once.
-            prepared={'source_rows':[],'material_candidates':[],'group_suggestions':[]}
+            prepared={'source_rows':[],'material_candidates':[],'group_suggestions':[],'candidate_folders':[]}
             payloads=[];results=[]
-            for fid in snapshot['pins']:
-                child=EvidenceContext(self.db,self.settings,job['project_id'],[fid],'material')
-                child_request=MultimodalMaterialInput.from_context(child,FIELD_DEFINITIONS,MATERIAL_TYPES)
-                progress({'stage':'multimodal_file','file_id':fid,'completed':len(results),'planned':len(snapshot['pins'])})
+            for folder,batch_fids in batches:
+                package=_folder_package(folder) if folder else None
+                if package:folder_packages[folder]=package
+                child=EvidenceContext(self.db,self.settings,job['project_id'],batch_fids,'material')
+                child_request=MultimodalMaterialInput.from_context(child,FIELD_DEFINITIONS,MATERIAL_TYPES,package)
+                progress({'stage':'multimodal_file','file_id':batch_fids[0] if len(batch_fids)==1 else None,
+                    'file_ids':batch_fids,'folder':folder,'completed':len(results),'planned':len(batches)})
                 child_result=self.workflow_factory(self.settings,child).extract_material_fields(child_request)
                 mapped=prepare_visual_sources(child_result,child,child_request,job['id'])
-                for key in prepared:prepared[key].extend(mapped[key])
+                for key in ('source_rows','material_candidates','group_suggestions'):prepared[key].extend(mapped[key])
+                prepared['candidate_folders'].extend([folder]*len(mapped['material_candidates']))
                 payloads.append(child_result.payload);results.append(child_result)
-                subcalls.append({'file_id':fid,**{k:getattr(child_result,k) for k in CALL_FIELDS}})
+                entry={'file_ids':batch_fids,'folder':folder,**{k:getattr(child_result,k) for k in CALL_FIELDS}}
+                if len(batch_fids)==1:entry['file_id']=batch_fids[0]
+                subcalls.append(entry)
             combined={key:[item for body in payloads for item in body[key]] for key in
                 ('processed_asset_ids','unresolved_asset_ids','unclassified_block_ids','questions')}
             validators.partition(combined['processed_asset_ids'],combined['unresolved_asset_ids'],context.assets)
@@ -239,6 +300,7 @@ class MaterialService:
         else:
             result=self.workflow_factory(self.settings,context).extract_material_fields(request)
             prepared=prepare_visual_sources(result,context,request,job['id'])
+            prepared['candidate_folders']=[None]*len(prepared['material_candidates'])
         coverage={'page_manifest':list(request.page_manifest),'delivered_assets':[list(x) for x in result.delivered_assets],
             'processed_asset_ids':result.payload['processed_asset_ids'],'unresolved_asset_ids':result.payload['unresolved_asset_ids'],
             'unclassified_block_ids':result.payload['unclassified_block_ids']}
@@ -279,11 +341,21 @@ class MaterialService:
                 processed=set(coverage['processed_asset_ids'])
                 old=[r for r in conn.execute(select(materials).where(materials.c.project_id==p['id'],materials.c.artifact_state=='current')).mappings() if set(r['file_ids_json'])&set(snapshot['pins']) and self._valid(conn,r)]
                 planned=[]
-                for candidate in prepared['material_candidates']:
+                candidate_folders=prepared.get('candidate_folders') or [None]*len(prepared['material_candidates'])
+                folder_counts={}
+                for folder in candidate_folders:
+                    if folder:folder_counts[folder]=folder_counts.get(folder,0)+1
+                for candidate,candidate_folder in zip(prepared['material_candidates'],candidate_folders):
                     item=deepcopy(candidate)
+                    folder_package=folder_packages.get(candidate_folder) if candidate_folder else None
                     if snapshot.get('package') and len(prepared['material_candidates'])==1:
                         # A human-selected package has a known boundary; keep its title instead of an invented one.
                         item['title']=snapshot['package']['title']
+                    elif folder_package and folder_counts.get(candidate_folder)==1:
+                        # One folder yielded one candidate: use the folder name as
+                        # a readable title.  Multiple candidates are the model's
+                        # split decision, so keep its own titles for each.
+                        item['title']=folder_package['title']
                     fact_refs=[r['block_id'] for f in item['facts'] for r in f['source_refs']]
                     bids=list(dict.fromkeys(item['source_block_ids']+fact_refs))
                     aids=list(dict.fromkeys(item.get('visual_asset_ids',[])+[aid for aid,a in context.assets.items() if any(mapped_blocks[bid]['file_id']==a['file_id'] and mapped_blocks[bid]['page_index']==a['page_index'] for bid in bids)]))
@@ -302,8 +374,12 @@ class MaterialService:
                         extraction_state=state,artifact_state='current' if eligible else 'superseded',relation_kind='atomic',group_members=[],canonical_member_id=None,
                         provenance={'description':description,'image_capability_evidence':snapshot.get('image_capability_evidence'),
                             'origin_kind':'ai_extraction','pins':snapshot['pins'],'snapshot_hash':payload['snapshot_hash'],
-                            'call':next((entry for entry in subcalls if fids==[entry['file_id']]),call),
-                            'coverage':coverage,'scope':snapshot['scope'],'package':snapshot.get('package'),'evidence_unit_ids':[],'created_at':now()})
+                            'call':next((entry for entry in subcalls if fids and (fids==(entry.get('file_ids') or ([entry['file_id']] if entry.get('file_id') else [])) or set(fids)<=set(entry.get('file_ids') or []))),call),
+                            'coverage':coverage,'scope':snapshot['scope'],
+                            'package':snapshot.get('package') or folder_package,
+                            'package_origin':'manual' if snapshot.get('package') else ('folder' if folder_package else None),
+                            'folder':candidate_folder if folder_package else None,
+                            'evidence_unit_ids':[],'created_at':now()})
                     planned.append(item)
                 switch=bool(planned) and all(x['artifact_state']=='current' for x in planned) and coverage['complete']
                 # A partial/unknown retry cannot evict a prior complete current set.

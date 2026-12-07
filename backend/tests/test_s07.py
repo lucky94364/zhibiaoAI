@@ -56,6 +56,46 @@ class Adapter:
         return json.dumps(output,ensure_ascii=False)
 
 
+class FolderMergeAdapter(Adapter):
+    """Merge all per-asset candidates inside one folder package into one card.
+
+    The test intentionally keeps the default Adapter's split behavior in a
+    separate case: folder grouping is only a boundary hint, not a force-merge.
+    """
+
+    def invoke(self, op, prompt, payload, images):
+        raw = super().invoke(op, prompt, payload, images)
+        data = json.loads(raw)
+        if payload.get('package') and len(data['material_candidates']) > 1:
+            merged = data['material_candidates'][0]
+            merged['source_block_ids'] = list(dict.fromkeys(
+                block_id for candidate in data['material_candidates'] for block_id in candidate['source_block_ids']))
+            merged['visual_asset_ids'] = list(dict.fromkeys(
+                asset_id for candidate in data['material_candidates'] for asset_id in candidate['visual_asset_ids']))
+            data['material_candidates'] = [merged]
+        return json.dumps(data, ensure_ascii=False)
+
+
+def folder_inputs(env):
+    """Create files under two direct folders plus one root-level file."""
+    db, client, settings = env
+    pid = create(client)['project_id']
+    source = (SAMPLES / 'initial/01_营业执照_模拟.png').read_bytes()
+    paths = (('合同/01.png', 'contract-1'), ('合同/02.png', 'contract-2'),
+             ('补充/01.png', 'extra-1'), ('营业执照.png', 'root-1'))
+    ids = {}
+    for relative_path, key in paths:
+        response = client.post(f'/api/v1/projects/{pid}/files', files={'file': (relative_path.split('/')[-1], source)},
+            data={'source_kind': 'material', 'relative_path': relative_path}, headers={'Idempotency-Key': key})
+        assert response.status_code == 201, response.text
+        file_id = response.json()['file_id']
+        ids[key] = file_id
+        parser = ParseService(db, settings)
+        parser.request(file_id, {}, f'parse-{key}', 'tester')
+        assert run_once(JobStore(db), {'parse': parser.handle})
+    return env, pid, ids
+
+
 def service(case,adapter=None):
     (db,client,settings),_,_=case
     return MaterialService(db,settings,workflow_factory=(lambda s,c:Workflow.for_testing(s,c,adapter)) if adapter else Workflow)
@@ -372,7 +412,7 @@ def test_package_request_forces_one_complete_wf02_call(material_inputs):
     """A human-declared package boundary overrides per-file batching, never auto-groups."""
     case=material_inputs;(db,client,settings),pid,ids=case
     settings.material_file_batches=True
-    adapter=Adapter();body={'file_ids':ids,'expected_input_revision':revision(case),
+    adapter=Adapter();body={'file_ids':ids,'expected_input_revision':revision(case),'group_by_folder':True,
         'package':{'title':'同一份业绩合同与验收资料','relation_hint':'evidence_set','instructions':'按页序核对合同、发票、验收关系'}}
     r=client.post(f'/api/v1/projects/{pid}/material-extractions',json=body,headers={'Idempotency-Key':'pkg'})
     assert r.status_code==202,r.text
@@ -383,7 +423,65 @@ def test_package_request_forces_one_complete_wf02_call(material_inputs):
     items=listing(case)['items'];assert len(items)==3
     assert job['output']['coverage']['complete']
     assert all(i['provenance']['package']['title']=='同一份业绩合同与验收资料' for i in items)
+    assert all(i['provenance']['package_origin']=='manual' for i in items)
     assert all(i['relation_kind']=='atomic' for i in items)
+
+
+def folder_extract(case,adapter,key,group_by_folder=True):
+    (db,client,settings),pid,ids=case
+    body={'file_ids':list(ids.values()),'expected_input_revision':revision(case),'group_by_folder':group_by_folder}
+    response=client.post(f'/api/v1/projects/{pid}/material-extractions',json=body,headers={'Idempotency-Key':key})
+    assert response.status_code==202,response.text
+    accepted=response.json();run(case,adapter)
+    job=JobStore(db).get(accepted['job_id']);assert job['state']=='succeeded',job
+    return job,listing(case)['items']
+
+
+def test_folder_grouping_merges_each_direct_folder_but_keeps_root_files_separate(env):
+    """A direct folder becomes one candidate boundary; root files stay independent."""
+    case=folder_inputs(env);adapter=FolderMergeAdapter()
+    job,items=folder_extract(case,adapter,'folder-merge')
+    assert adapter.calls==3
+    assert len(items)==3
+    contract={case[2]['contract-1'],case[2]['contract-2']}
+    merged=next(item for item in items if set(item['file_ids'])==contract)
+    assert merged['title']=='合同'
+    assert merged['provenance']['package_origin']=='folder'
+    assert merged['provenance']['folder']=='合同'
+    assert merged['provenance']['package']['title']=='合同'
+    assert len(merged['file_ids'])==2
+    extra=next(item for item in items if item['file_ids']==[case[2]['extra-1']])
+    assert extra['title']=='补充' and extra['provenance']['package_origin']=='folder'
+    root=next(item for item in items if item['file_ids']==[case[2]['root-1']])
+    assert root['provenance']['package'] is None and root['provenance']['package_origin'] is None
+    subcalls=job['output']['call']['subcalls'];assert len(subcalls)==3
+    contract_call=next(call for call in subcalls if call['folder']=='合同')
+    assert set(contract_call['file_ids'])==contract and 'file_id' not in contract_call
+    assert job['output']['coverage']['complete']
+
+
+def test_folder_grouping_keeps_ai_split_for_mixed_folder(env):
+    """The folder hint never force-merges candidates from a mixed folder."""
+    case=folder_inputs(env);adapter=Adapter()
+    job,items=folder_extract(case,adapter,'folder-split')
+    assert adapter.calls==3
+    contract_items=[item for item in items if set(item['file_ids'])&{case[2]['contract-1'],case[2]['contract-2']}]
+    assert len(contract_items)==2
+    assert {tuple(item['file_ids']) for item in contract_items}=={(case[2]['contract-1'],),(case[2]['contract-2'],)}
+    assert all(item['provenance']['package_origin']=='folder' for item in contract_items)
+    assert all(item['provenance']['call']['folder']=='合同' for item in contract_items)
+    assert all(item['title']!='合同' for item in contract_items)
+    split_call=next(call for call in job['output']['call']['subcalls'] if call['folder']=='合同')
+    assert set(split_call['file_ids'])=={case[2]['contract-1'],case[2]['contract-2']}
+
+
+def test_folder_grouping_can_be_disabled_from_request(env):
+    """An explicit false keeps the legacy per-file semantic units."""
+    case=folder_inputs(env);case[0][2].material_file_batches=True;adapter=FolderMergeAdapter()
+    job,items=folder_extract(case,adapter,'folder-off',False)
+    assert adapter.calls==4 and len(items)==4
+    assert all(item['provenance']['package'] is None and item['provenance']['package_origin'] is None for item in items)
+    assert len(job['output']['call']['subcalls'])==4
 
 
 def group(case,items,relation='same_document',canonical=None,key='group',**extra):

@@ -10,11 +10,14 @@ MaterialType = Literal['business_license','qualification_certificate','personnel
 
 
 class MaterialPackage(StrictModel):
-    """A human-declared package/document boundary for one WF02 call.
+    """A package/document boundary hint for one WF02 call.
 
-    The relation is a prompt hint only.  It never creates a group; the model
-    still has to return page/asset citations and the reviewer confirms the
-    final relationship through the existing group endpoint.
+    The boundary may come from a human selection or from the upload folder
+    (``group_by_folder``).  It is only a prompt hint: it never creates a group,
+    and the model must still return page/asset citations and may split the
+    folder into several material candidates when the contents are different.
+    The reviewer confirms any final relationship through the existing group
+    endpoint.
     """
 
     title: str = Field(min_length=1)
@@ -23,7 +26,10 @@ class MaterialPackage(StrictModel):
 
 
 class MaterialExtractionRequest(ExtractionRequest):
+    # Explicit package wins over folder inference.  Older clients omit the
+    # field and keep the previous per-file/all-input behavior.
     package: MaterialPackage | None = None
+    group_by_folder: bool = False
 
 
 class Material(StrictModel):

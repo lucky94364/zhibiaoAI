@@ -26,9 +26,9 @@
       "title": "文件上传与持久保存",
       "status": "verified",
       "evidence_file": "S03.md",
-      "scope": "本地原件上传、登记、列表、下载及故障重试；不包含解析或AI；相对目录仅为元数据",
+      "scope": "本地原件上传、登记、列表、下载及故障重试；不包含解析或AI；相对目录仅为元数据；文件列表按原目录/文件名自然排序",
       "last_verified_on": "2026-12-07",
-      "verification": "2026-12-07 目录上传路径修复：根因为浏览器将 webkitRelativePath 作为 multipart filename；服务端改为安全取 basename，并允许冒号/百分号、规范化 ./，仍拒绝绝对路径、反斜杠、父目录和编码遍历。backend 272 passed, 1 skipped；隔离 API+Vite+Chromium 目录上传实测 201；frontend build 通过。"
+      "verification": "2026-12-07 目录上传路径修复：根因为浏览器将 webkitRelativePath 作为 multipart filename；服务端改为安全取 basename，并允许冒号/百分号、规范化 ./，仍拒绝绝对路径、反斜杠、父目录和编码遍历。同日新增文件列表自然排序：backend 按 relative_path/文件名数字片段排序，前端表格提供自然/页数/状态排序；新增 S03 排序用例。backend 276 passed, 1 skipped；隔离 API+Vite+Chromium 目录上传实测 201；frontend build 通过。"
     },
     {
       "id": "S04",
@@ -62,9 +62,9 @@
       "title": "材料分类与字段",
       "status": "integrated",
       "evidence_file": "S07.md",
-      "scope": "真实WF02三份模拟材料固定配置连续3轮完整覆盖，全部needs_review；真实空白/主体缺失/图文冲突反例通过；真实项目人工三组23份材料提取并归组；非业务准确率",
-      "last_verified_on": "2026-12-06",
-      "verification": "258 passed, 1 skipped, 1 warning 全量回归；22 张剩余材料逐张提取 22/22 succeeded，全部 needs_review；新增 7 组后 47 张材料图覆盖缺失 0（47 atomic + 10 组）；修复 evidence_set 单成员字段提升；47 张单批次仍未验收"
+      "scope": "真实WF02三份模拟材料固定配置连续3轮完整覆盖，全部needs_review；真实空白/主体缺失/图文冲突反例通过；真实项目人工三组23份材料提取并归组；非业务准确率；上传文件夹默认候选边界（group_by_folder）只影响 WF02 调用与提示，不自动建组",
+      "last_verified_on": "2026-12-07",
+      "verification": "2026-12-07 文件夹默认边界：同一直接文件夹合并为一次 WF02、根目录文件独立、显式 package 优先；AI 仍可拆分混合文件夹，provenance 记录 folder/package_origin。文件夹/包相关 5 passed；全量 276 passed, 1 skipped, 1 warning in 115.16s；frontend build 通过。未以新的真实模型批次重跑 47 张，不声明业务准确率或全量验收。2026-12-06：258 passed, 1 skipped, 1 warning 全量回归；22 张剩余材料逐张提取 22/22 succeeded，全部 needs_review；新增 7 组后 47 张材料图覆盖缺失 0（47 atomic + 10 组）；修复 evidence_set 单成员字段提升；47 张单批次仍未验收"
     },
     {
       "id": "S08",

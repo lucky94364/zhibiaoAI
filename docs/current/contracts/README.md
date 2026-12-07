@@ -43,6 +43,7 @@
 ## 实现增补：WF02 材料包、逐字段确认与页级画像（2026-12-05）
 
 - `MaterialExtractionRequest.package` 允许人工声明一个材料包边界（标题、same_document/evidence_set 提示）。它只影响提示词和一次完整 WF02 调用，不创建组、不代替成员确认；组仍由人工通过既有 `material-groups` 端点发布。
+- `MaterialExtractionRequest.group_by_folder`（默认 `false`）把上传时的直接父文件夹作为默认候选边界：同一文件夹的文件进入一次 WF02 调用，根目录文件各自独立。显式 `package` 优先于文件夹提示。文件夹不是事实，AI 仍可按实际文档边界拆成多个候选；结果通过 `provenance.package_origin=folder`、`provenance.folder` 记录来源，仍不自动创建组。旧客户端不传该字段，行为不变。
 - 新增 `POST /materials/{material_id}/confirmations`（`ConfirmationRequest`）。逐字段确认会追加 `manual_correction` 源块和新事实 ID，保留原 AI 观察；只有全部字段有人工来源、覆盖完整、真实调用且疑问已处理时才转为 `usable`，模拟调用永远不满足。该操作递增版本并清空核验指针，不改变既有核验结论。
 - 新增只读 `GET /projects/{project_id}/material-profile`（`MaterialPageProfile`）。页码、缺页、疑似水印字样、分组和重复均为提示：页码用作显示，物理页仍是引用权威；水印字样不进入事实；`group_candidates` 只按显式文档编号或完整页码序列给出跨文件提示，`duplicate_candidates` 不删除材料、不自动归组；`quality_summary` 汇总低文字/缺图/疑似水印页数。真实模型仍必须读取原图，文本水印检测不能替代视觉判断。
 - WF02 输出新增 `coverage.quality_fragment_block_ids`：仅把“OCR、≤8 字符拉丁/符号短文本、置信度<50、bbox 触及页面外缘 8%”的块标为质量碎片。碎片仍保留在 `unclassified_block_ids`，不删除、不归入候选、不生成事实；只有这种显式质量碎片不单独阻止首次发布，且材料至少为 `needs_review`。`coverage.all_blocks_classified` 另行记录是否所有块都已分类；其他未分类块仍使 `coverage.complete=false`。这不是通用 OCR 清洗，也不把低置信边缘文字变成可用证据。
