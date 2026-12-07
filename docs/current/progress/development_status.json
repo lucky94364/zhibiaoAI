@@ -858,5 +858,157 @@
       },
       "rules": "按材料类型/现有组归类；一个混合组可关联多个清单项；未绑定材料进其他桶；不认证真实性或满足性"
     }
+  },
+  "new_project_e2e": {
+    "date": "2026-12-06",
+    "project_id": "PRJ-0d51b8ce-4491-4076-9455-e43f0d5a663c",
+    "project_name": "回归-数字孪生大屏-全流程",
+    "status": "verified_pipeline_run_with_extraction_and_review_limits",
+    "source": "同一份招标文件 + data1 的 47 页材料图片；未复用既有项目的组/确认/核验结果",
+    "input_revision": 28,
+    "files": 48,
+    "requirements_published": 82,
+    "checklist": {
+      "items": 18,
+      "included_requirements": 12,
+      "missing_items": 0,
+      "source_refs": 130,
+      "technical_excluded": 4,
+      "procedural_excluded": 37,
+      "unprojected": 29,
+      "not_applicable_items": 4,
+      "verification_needs_review": 7,
+      "verification_not_verified": 7
+    },
+    "materials": {
+      "current": 55,
+      "atomic_current": 46,
+      "groups_current": 9,
+      "extraction_failed": [
+        "42.jpg"
+      ],
+      "extraction_failed_code": "MATERIAL_EXTRACTION_INCOMPLETE",
+      "recovered_after_retry": [
+        "18.png",
+        "23.png",
+        "46.jpg",
+        "47.jpg"
+      ],
+      "note": "42.jpg 未形成当前产物，未用不完整结果替换；不代表项目材料缺失"
+    },
+    "groups": [
+      {
+        "title": "南昌理工学院智能教学与实验室项目业绩材料",
+        "type": "performance_package"
+      },
+      {
+        "title": "南昌工学院三期A1#综合楼智能化系统工程项目业绩材料",
+        "type": "performance_package"
+      },
+      {
+        "title": "江西司法警官职业学院2025年20间智慧教室建设项目业绩材料",
+        "type": "performance_package"
+      },
+      {
+        "title": "企业纳税与社保缴纳证明",
+        "type": "tax_payment_proof"
+      },
+      {
+        "title": "企业信用查询材料（含查询入口与无结果页面）",
+        "type": "credit_query"
+      },
+      {
+        "title": "刘正优-项目人员资格材料",
+        "type": "personnel_certificate"
+      },
+      {
+        "title": "黄顺丛-项目人员资格材料",
+        "type": "personnel_certificate"
+      },
+      {
+        "title": "周名良-项目人员资格材料",
+        "type": "personnel_certificate"
+      },
+      {
+        "title": "企业信用等级与荣誉证书（AAA级，缺42.jpg）",
+        "type": "qualification_certificate"
+      }
+    ],
+    "c02": {
+      "instances": 3,
+      "materials": 22,
+      "files": 22,
+      "facts": 58,
+      "missing_required_roles": 0,
+      "score_points": 5.0,
+      "score_max": 6.0,
+      "score_by_instance": {
+        "c02-p1": 1.0,
+        "c02-p2": 2.0,
+        "c02-p3": 2.0
+      },
+      "note": "p1 只有合同 1 分；合同业绩仍成立，验收报告不是门槛"
+    },
+    "classification": {
+      "items": 18,
+      "linked_items": 7,
+      "missing_items": 7,
+      "not_applicable_items": 4,
+      "current_materials": 55,
+      "represented_nodes": 11,
+      "linked_nodes": 7,
+      "other_nodes": 4,
+      "unclassified_nodes": 0,
+      "other_buckets": {
+        "personnel": 3,
+        "honors": 1
+      },
+      "linked_item_keys": [
+        "q01",
+        "q02",
+        "q04",
+        "q05",
+        "q07",
+        "q08",
+        "c02"
+      ],
+      "missing_item_keys": [
+        "q03",
+        "q06",
+        "q09",
+        "c01",
+        "c03",
+        "c04",
+        "c05"
+      ]
+    },
+    "verification": {
+      "job_id": "JOB-140eb1cd-7fb1-44d6-95da-ff4509407565",
+      "requested_item_keys": [
+        "q01",
+        "q02",
+        "q04",
+        "q05",
+        "c02"
+      ],
+      "unique_requirements": 2,
+      "checks": 2,
+      "check_states": [
+        "needs_review",
+        "needs_review"
+      ],
+      "note": "q01/q02/q04/q05 当前投影到同一条合并要求；按唯一 requirement_id 提交，未把清单项数量当作核验数量"
+    },
+    "frontend_dom": {
+      "evidence": "项目实例3、引用材料22、按原文预计得分5/6、缺合同实例0；无资格通过文案",
+      "classification": "清单项18、已关联7、无直接材料7、不适用4、55个当前材料→11个归类节点、未归类0"
+    },
+    "limits": [
+      "本次只证明换新项目可以走通流程，不证明业务准确率或评分正确性",
+      "证据清单和材料归类是只读预览，不是核验结论；已关联仍需人工核对主体、日期、页码和完整性",
+      "材料提取存在非确定性：42.jpg 失败，18/23/46/47 需重试或后补",
+      "要求提取粒度和既有项目不同（本次82条 vs 既有186条），不能把两条项目的清单数量直接比较",
+      "没有把预览、归组或已关联写成资格通过；核验结果均为 needs_review"
+    ]
   }
 }
