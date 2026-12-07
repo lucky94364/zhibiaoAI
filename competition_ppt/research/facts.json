@@ -1,0 +1,273 @@
+{
+  "artifact": "competition_ppt/research/facts.json",
+  "generated_on": "2026-12-06",
+  "author": "research-assistant facts",
+  "source_of_truth": "competition_ppt/research/facts.md",
+  "rules": {
+    "no_fabricated_numbers": true,
+    "mock_and_program_boundary_never_called_verified": true,
+    "no_secrets_or_private_endpoints": true,
+    "citations_use_repo_relative_path_and_line": true
+  },
+  "product": {
+    "name": "智标 AI",
+    "positioning": "招标要求提取与材料证据核验助手",
+    "competition_positioning": "面向售前的投标要求梳理、证据匹配与响应检查助手",
+    "track": "AI+业务流程再造（拟）",
+    "closed_loop_is_complete": false,
+    "closed_loop_note": "上传→解析→WF01→人工确认→WF02→WF03→补材/重检 已真实跑通（限定）；S11 导出/材料包/用户最终决定未实现"
+  },
+  "positioning_candidates": [
+    {
+      "id": "A",
+      "recommended": true,
+      "text": "智标 AI：把招标条款变成可追溯的响应任务——面向售前的投标要求梳理与材料证据核验工作台",
+      "use": "封面主标题/一句话定位"
+    },
+    {
+      "id": "B",
+      "text": "读标—找材料—逐项核验—补材重检：一个不替你做投标决定的 AI 核验助手",
+      "use": "路演开场/价值页"
+    },
+    {
+      "id": "C",
+      "text": "每一条投标要求，都能回答：依据在哪、支持到哪一步、还缺什么",
+      "use": "章节页/金句"
+    },
+    {
+      "id": "D",
+      "text": "面向投标材料核验的受控 AI 工作流：以原文证据为单位的要求—材料—结论追溯",
+      "use": "技术页/答辩"
+    }
+  ],
+  "key_numbers": [
+    {
+      "id": "wf01-whole-file",
+      "value": "1553 blocks → 21 batches → 170 requirements; 793.10 s; 1541/1553 processed; 12 unresolved; complete=false; 37 provider_run_ids",
+      "nature": "真实运行（限定）",
+      "date": "2026-11-24",
+      "evidence": [
+        "docs/current/progress/requirement_optimization.md:23",
+        "docs/current/progress/development_status.json:276-296"
+      ],
+      "must_disclose": "2-way concurrency historical run; not accuracy; complete=false",
+      "ppt_claim": "一份 1553 块的招标文件一次真实跑完 21 批、1541 块有结果、12 块未解决，用时 793.10 秒",
+      "forbidden": "准确率 99%、完整覆盖、默认 4 并发下 13 分钟、比人工快 N 倍"
+    },
+    {
+      "id": "wf01-old-docx",
+      "value": "186 requirements; 711/713 blocks; 2 unresolved; complete=false",
+      "nature": "真实运行（限定）",
+      "date": "2026-11-23",
+      "evidence": [
+        "docs/current/progress/S06.md:69,75"
+      ],
+      "must_disclose": "旧解析/旧策略口径；与 170/82 不可比；所有候选待复核",
+      "ppt_claim": "授权 DOCX 旧口径：186 条待复核，711/713 块，2 块未解决",
+      "forbidden": "186 条全部正确、完整提取"
+    },
+    {
+      "id": "wf01-word-only",
+      "value": "34 pages; 304 blocks; 79 requirements; 7/7 batches; 31.833 s; 0 unresolved; complete=true",
+      "nature": "真实运行（单样本）",
+      "date": "2026-12-05",
+      "evidence": [
+        "docs/current/progress/S04.md:92-96"
+      ],
+      "must_disclose": "仅一个授权样本；任意 Word 版式/字体/分页/业务准确率未验收",
+      "ppt_claim": "Word-only 单样本：LibreOffice 转 PDF 后 34 页/304 块/79 条，31.833 秒",
+      "forbidden": "支持任意 Word、分页与人工导出一致"
+    },
+    {
+      "id": "materials-47",
+      "value": "47 files → 47 atomic + 10 groups = 57 current materials; file coverage gap 0; 22/22 remaining single-file WF02 succeeded",
+      "nature": "真实运行（限定）",
+      "date": "2026-12-06",
+      "evidence": [
+        "docs/current/progress/S07_wf02_optimization.md:307-352",
+        "docs/current/progress/development_status.json:445-457"
+      ],
+      "must_disclose": "47-file single batch never passed (5 failed jobs); all needs_review; groups are human-assigned, not auto-clustering",
+      "ppt_claim": "47 张材料图形成 47 个 atomic + 10 个人工组 = 57 个可复核节点，文件覆盖缺失 0",
+      "forbidden": "47 张批量通过、57 份独立材料、自动聚类"
+    },
+    {
+      "id": "materials-new-project",
+      "value": "46 atomic + 9 groups = 55 current; 42.jpg failed once; c02 58 facts",
+      "nature": "真实运行（限定）",
+      "date": "2026-12-06",
+      "evidence": [
+        "docs/current/progress/S07_wf02_optimization.md:477-493"
+      ],
+      "must_disclose": "different project from 57/10 run; non-determinism; not auto-clone",
+      "ppt_claim": "换新项目重跑：46 个 atomic + 9 组 = 55 个 current 材料，42.jpg 一次失败未强发",
+      "forbidden": "与新项目 55 混用为 57、批量稳定"
+    },
+    {
+      "id": "checklist",
+      "value": "18 checklist items = 13 qualification (9 general + 4 municipal-specific) + 5 commercial; 31 included requirements; 307 source refs; 200/307 page-localized",
+      "nature": "真实项目只读投影",
+      "date": "2026-12-05",
+      "evidence": [
+        "docs/current/progress/S06.md:104-126,157",
+        "docs/current/progress/development_status.json:299-319"
+      ],
+      "must_disclose": "read-only projection; not formal scoring; missing_items=0 in sample",
+      "ppt_claim": "从 170 条要求只读投影 18 项核验清单，保留 31 条要求与 307 条来源引用，其中 200/307 可定位到页",
+      "forbidden": "18 项全部满足、正式评分"
+    },
+    {
+      "id": "c02-original",
+      "value": "3 project instances; 22 materials; 22 files; 60 facts; expected 5/6 by source; 0 missing contracts; 32 unreferenced current materials",
+      "nature": "只读原型",
+      "date": "2026-12-06",
+      "evidence": [
+        "docs/current/progress/S07_wf02_optimization.md:409-452",
+        "docs/current/progress/development_status.json:759-807"
+      ],
+      "must_disclose": "not formal scoring; acceptance report is full-mark condition, not qualification gate",
+      "ppt_claim": "c02 只读证据清单：3 实例/22 材料/60 事实，按原文预计 5/6 分",
+      "forbidden": "c02 得分 5 分、资格满足"
+    },
+    {
+      "id": "c02-new-project",
+      "value": "3 instances; 22 materials; 22 files; 58 facts; expected 5/6; missing_required_roles=0",
+      "nature": "只读原型",
+      "date": "2026-12-06",
+      "evidence": [
+        "docs/current/progress/S07_wf02_optimization.md:487"
+      ],
+      "must_disclose": "different project from 60-fact run; not formal scoring",
+      "ppt_claim": "新项目 c02：3 实例/22 材料/58 事实，按原文预计 5/6 分",
+      "forbidden": "与 60 条事实混用"
+    },
+    {
+      "id": "classification-original",
+      "value": "18 items: linked 7 / missing 7 / n/a 4; 57 materials → 12 nodes; other bucket 5 (personnel 4 + honors 1); unclassified 0",
+      "nature": "只读原型",
+      "date": "2026-12-06",
+      "evidence": [
+        "docs/current/progress/S07_wf02_optimization.md:454-471"
+      ],
+      "must_disclose": "linked ≠ satisfied requirement; read-only",
+      "ppt_claim": "18 项清单中 7 项有当前材料关联、7 项无直接材料、4 项不适用；57 个材料→12 个归类节点，未归类 0",
+      "forbidden": "已关联=满足、缺口=缺失"
+    },
+    {
+      "id": "tests-latest",
+      "value": "265 passed, 1 skipped, 1 warning, 99.10 s",
+      "nature": "程序边界测试为主",
+      "date": "2026-12-06",
+      "evidence": [
+        "docs/current/progress/S07_wf02_optimization.md:473",
+        "docs/current/progress/development_status.json:791-793"
+      ],
+      "must_disclose": "includes deterministic/program-boundary tests; not AI semantic/business accuracy; JSON regression field still says 254 (2026-12-05)",
+      "ppt_claim": "265 项后端测试通过（1 skipped，99.10 秒，2026-12-06，程序边界为主）",
+      "forbidden": "265 项业务验收通过、准确率验证"
+    },
+    {
+      "id": "real-check-results",
+      "value": "All real WF03 results are needs_review; no real supported/contradicted business acceptance sample",
+      "nature": "真实状态的诚实边界",
+      "date": "2026-11-23 to 2026-12-06",
+      "evidence": [
+        "docs/current/progress/S08.md:53-60",
+        "docs/current/progress/S09.md:35-40",
+        "docs/current/progress/S10.md:27"
+      ],
+      "must_disclose": "must not claim Q01-Q04 expected outcomes passed",
+      "ppt_claim": "所有真实核验结果均为待复核；系统不把人工确认升级为业务通过",
+      "forbidden": "Q01-Q04 通过、4 条全部支持"
+    },
+    {
+      "id": "batch-failure",
+      "value": "47-file single WF02 batch: 5 failed jobs, 0/47 published; current materials built by per-file/small-batch + human grouping",
+      "nature": "真实失败记录",
+      "date": "2026-12-05/06",
+      "evidence": [
+        "docs/current/progress/S07_wf02_optimization.md:109-153,376"
+      ],
+      "must_disclose": "must be disclosed, not hidden",
+      "ppt_claim": "47 张单批未通过，失败作业保留；当前产物靠逐张/小批+人工组累积",
+      "forbidden": "47 张批量通过、问题已解决"
+    },
+    {
+      "id": "unresolved-blocks",
+      "value": "12 unresolved OCR blocks: p4 1, p5 3, p6 2, p7 2, p18/19/32/35 1 each",
+      "nature": "真实运行缺口",
+      "date": "2026-11-24",
+      "evidence": [
+        "docs/current/progress/tender_acceptance.md:31"
+      ],
+      "must_disclose": "covers acquisition time, bid deadline, survey method, post-award processing period and garbled text",
+      "ppt_claim": "12 块 OCR 未解决，不强行清零",
+      "forbidden": "完整覆盖、已全部解决"
+    }
+  ],
+  "implemented": [
+    "项目/文件/版本/目录/幂等/任务 worker",
+    "PDF/PNG/JPG 解析与 Tesseract OCR；三视图原文",
+    "Word-only LibreOffice 转 PDF 入口（单样本）",
+    "WF01 真实提取 + 人工修订/确认 + 只读清单投影",
+    "WF02 真实图像+OCR+提示词；材料包/证据集/重复视图；人工归组",
+    "WF03 逐项核验、五态矩阵、缺口、待办、人工复核",
+    "补材/替换/暂存隔离/原子切换/影响分析",
+    "c02 只读证据清单与材料归类只读页",
+    "409/失败恢复/stale 守卫/刷新重启恢复"
+  ],
+  "not_implemented": [
+    "S11 结果导出（报告 JSON/CSV、材料包 ZIP、清单导出）",
+    "用户最终决定（继续/放弃/归档）",
+    "标注 PDF/原生 Word 回写/章节生成",
+    "总分/整体资格决定/正式评分",
+    "真实业务准确率/金标准/独立测试集",
+    "人工基线用时对比",
+    "47 张一次批量 WF02 稳定通过",
+    "MinerU 真实解析器（Tesseract 仍是当前 OCR）",
+    "Playwright/完整浏览器 E2E",
+    "生产部署/多用户/权限（S14 未启动）",
+    "知识库/RAG/通用 Agent"
+  ],
+  "rubric_gaps": {
+    "A": "无第三方对比/查新/用户研究；单项目族；需要把‘可追溯核验对象’讲成新视角",
+    "B": "无人工基线、无同任务前后对比、无质量指标；47 批失败、12 块缺口；不能报提效%",
+    "C": "无 Agent 平台/知识库；无 Playwright/完整 E2E；无生产部署；47 批失败；MinerU 未启用；无业务准确率",
+    "D": "无个人贡献/工时、无会议纪要、无任务板导出、无成员照片/姓名；无业务方签字验收",
+    "E": "无彩排记录/固定演示脚本/现场环境确认；无导出/最终决定；需备录屏"
+  },
+  "user_placeholders": [
+    "人工基线用时、人工修订量、错误支持次数、关键字段错误、来源准确率",
+    "团队真实姓名/照片/个人贡献/工时",
+    "赛事口径：赛道编号/名称、报名人数、6 项 vs 5 项、路演时长、提交模板",
+    "赛事/企业 logo 与品牌授权",
+    "现场演示环境与联网/模型可用性；备录屏",
+    "真实客户/试点/授权业务材料",
+    "金标准/标注集",
+    "模型费用/QPS/并发/最大图像数/部署资源",
+    "数据授权/脱敏范围",
+    "c02 5/6 是否上台的统一口径",
+    "是否展示 47 批失败/12 块缺口",
+    "赛事日程/PPT 截止/汇报时长",
+    "品牌名（文档出现两种赛事名称；仓库无 logo）",
+    "团队 8 人 vs 海报 4-5 人的报名口径",
+    "测试数字口径：注明程序边界、非 AI 准确率",
+    "技术栈版本/部署图",
+    "迁移 head：写 0009_s04_layout_pdf，不写 0008",
+    "是否现场讲‘人工确认不改变业务结论’"
+  ],
+  "contradictions": [
+    "阶段状态文档内冲突：旧段落仍写 S05-S07 implemented_mock/S08-S14 未启动，JSON 与最新 README 写 S05-S10 integrated 限定",
+    "迁移 head：任务简报写 0008，实际当前 head 为 0009_s04_layout_pdf",
+    "47 张材料：原项目 47 atomic+10 组=57，新项目 46 atomic+9 组=55；不可混用",
+    "要求条数：186（旧 DOCX）/170（1553 块 semantic_v2.2）/82（新项目）；不可做准确率对比",
+    "测试数：229/233/249/252/254/257/258/262/265；JSON regression 仍为 254，最新为 265",
+    "793.10 秒为 2 并发；默认 4 并发无同等实测",
+    "47 张‘有产物’不等于‘批量通过’；5 个失败作业保留",
+    "c02 5/6 是‘按原文预计’只读结果，不是正式评分",
+    "评分图：文字称 6 项/3 赛道，表格实际 A-E 5 项/2 赛道；赛道名带‘拟’",
+    "团队：海报建议 4-5 人，项目文档 8 个角色；报名登记待确认",
+    "S12 真实探针通过但整体仍 partial（MinerU/WF03/整文件覆盖未完成）",
+    "S04 只验证一个授权样本；任意 Word 版式/分页/业务准确率未验收"
+  ]
+}

@@ -1,0 +1,65 @@
+% =====================================================================
+%  palette.sty — 智标 AI 路演模板 \zbdot{} 色彩与字体
+%  海尔蓝主视觉；辅助色均压低饱和度，整体 AI / 科技感
+%  依赖：ctex(fontset=none) 已由 main.tex 载入，fontspec 由 ctex 载入
+% =====================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{palette}[2026/12/06 v1.0 Zhibiao AI palette]
+
+% ---------- 主色：海尔蓝 ----------
+\definecolor{zbBlue}{HTML}{005EB8}        % 海尔蓝（主色）
+\definecolor{zbBlueDark}{HTML}{00417D}    % 深压
+\definecolor{zbBlueLight}{HTML}{4C8FC7}   % 浅压
+\definecolor{zbSky}{HTML}{DCEAF7}         % 极浅蓝
+\definecolor{zbIce}{HTML}{E9F1F9}         % 冰蓝底
+
+% ---------- 中性色 ----------
+\definecolor{zbInk}{HTML}{0A1D30}         % 主文字（近黑蓝）
+\definecolor{zbInkSoft}{HTML}{2B4257}     % 次级文字
+\definecolor{zbGray}{HTML}{5B6E80}        % 辅助文字
+\definecolor{zbGrayLight}{HTML}{93A5B6}   % 弱提示
+\definecolor{zbLine}{HTML}{D6E2EC}        % 分隔线
+\definecolor{zbMist}{HTML}{F4F8FC}        % 卡片浅底
+\definecolor{zbPaper}{HTML}{FBFDFF}       % 页面底色
+
+% ---------- 深色底（封面 / 章节页） ----------
+\definecolor{zbNavy}{HTML}{06182A}
+\definecolor{zbNavy2}{HTML}{0B2947}
+
+% ---------- 低饱和辅助色（状态 / 强调） ----------
+\definecolor{zbTeal}{HTML}{2F6F6A}
+\definecolor{zbGold}{HTML}{A17C47}
+\definecolor{zbRust}{HTML}{A9524A}
+\definecolor{zbGreen}{HTML}{3D7A5C}
+\definecolor{zbViolet}{HTML}{5E5C88}
+
+% ---------- 字体 ----------
+% 中文：苹方（macOS 系统字体）；拉丁：Avenir Next；数字：DIN Alternate
+\setCJKmainfont{PingFang SC}[BoldFont={PingFang SC Semibold}]
+\setCJKsansfont{PingFang SC}[BoldFont={PingFang SC Semibold}]
+\setCJKmonofont{Maple Mono NF CN}
+\setmainfont{Avenir Next}[BoldFont={Avenir Next Demi Bold}]
+\setsansfont{Avenir Next}[BoldFont={Avenir Next Demi Bold}]
+
+\newfontfamily\zbnum{DIN Alternate}[BoldFont={DIN Alternate Bold}]
+\newCJKfontfamily\zbcnlight{PingFang SC Light}
+\newCJKfontfamily\zbcnreg{PingFang SC Regular}
+\newCJKfontfamily\zbcnmed{PingFang SC Medium}
+\newCJKfontfamily\zbcnbold{PingFang SC Semibold}
+
+% ---------- 常用字号（在 160mm×90mm 版面下） ----------
+\newcommand\zbmicro{\fontsize{5.6}{7}\selectfont}   % 极小注
+\newcommand\zbtiny{\fontsize{6.4}{8.4}\selectfont}  % 页眉页脚
+\newcommand\zbsmall{\fontsize{7.4}{10}\selectfont}  % 小字 / 标签
+\newcommand\zbcap{\fontsize{8.2}{11}\selectfont}    % 图注
+\newcommand\zbnormal{\fontsize{9.2}{14.2}\selectfont} % 正文
+\newcommand\zblead{\fontsize{10.2}{16}\selectfont}  % 引导句
+\newcommand\zbsub{\fontsize{12}{17}\selectfont}     % 小标题
+\newcommand\zbtitle{\fontsize{19}{23}\selectfont}   % 页面主标题
+\newcommand\zbhtitle{\fontsize{26}{30}\selectfont}  % 大标题
+\newcommand\zbhero{\fontsize{40}{44}\selectfont}    % 封面数字/主视觉
+
+% 行距与段距
+\linespread{1.06}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}

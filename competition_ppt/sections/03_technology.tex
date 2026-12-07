@@ -1,0 +1,118 @@
+% =====================================================================
+%  03 技术与 AI
+% =====================================================================
+
+\zbsectionframe{03}{技术与 AI}{受控工作流 + 程序守卫：所有结论可回到文件版本、页与块。}{评分对应：C 技术实现与 AI 运用}
+
+% ---------------------------------------------------------------- 3.2
+\begin{frame}{系统架构：三层工作台，三条 AI 工作流}{ARCHITECTURE \zbdot{} 受控编排，不是开放式 Agent}
+  {\zbsmall\color{zbGray}AI 只在“提取 / 理解 / 核验”三个受限环节被调用；状态、版本与发布由程序控制，最终判断由人负责。}\par\vspace{2.0mm}
+
+  \begin{center}
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    \node[draw=zbLine,fill=zbMist,rounded corners=1.2mm,minimum width=12.9cm,minimum height=0.62cm,inner sep=0pt,font=\zbtiny,text=zbInkSoft] at (6.45,4.42) {\faIcon{users}\enspace 售前 \zbdot{} 财务 \zbdot{} 法务：浏览器中的项目工作台};
+    \node[draw=zbLine,fill=white,rounded corners=1.2mm,minimum width=12.9cm,minimum height=0.62cm,inner sep=0pt,font=\zbtiny,text=zbInkSoft] at (6.45,3.64) {\faIcon{desktop}\enspace 前端工作台：项目 \zbdot{} 要求清单 \zbdot{} 材料与版本 \zbdot{} 核验矩阵 \zbdot{} 来源抽屉};
+    \node[draw=zbLine,fill=white,rounded corners=1.2mm,minimum width=12.9cm,minimum height=0.62cm,inner sep=0pt,font=\zbtiny,text=zbInkSoft] at (6.45,2.86) {\faIcon{server}\enspace 后端 API（FastAPI）：项目 / 文件 / 要求 / 材料 / 核验 / 任务 \zbdot{} 版本 \zbdot{} 幂等 \zbdot{} 持久化};
+    \node[draw=zbBlue!40,fill=zbBlue!6,rounded corners=1.2mm,minimum width=3.70cm,minimum height=0.95cm,inner sep=1.2mm,align=center,font=\zbmicro,text=zbInkSoft] at (2.05,1.72) {\textbf{WF01 读标}\\1553 块 \ensuremath{\rightarrow} 170 条待复核};
+    \node[draw=zbBlue!40,fill=zbBlue!6,rounded corners=1.2mm,minimum width=3.70cm,minimum height=0.95cm,inner sep=1.2mm,align=center,font=\zbmicro,text=zbInkSoft] at (6.45,1.72) {\textbf{WF02 材料理解}\\47 \ensuremath{\rightarrow} 57 current};
+    \node[draw=zbBlue!40,fill=zbBlue!6,rounded corners=1.2mm,minimum width=3.70cm,minimum height=0.95cm,inner sep=1.2mm,align=center,font=\zbmicro,text=zbInkSoft] at (10.85,1.72) {\textbf{WF03 逐项核验}\\五态 \zbdot{} 逻辑树 \zbdot{} 证据引用};
+    \node[draw=zbLine,fill=zbMist,rounded corners=1.2mm,minimum width=12.9cm,minimum height=0.62cm,inner sep=0pt,font=\zbtiny,text=zbInkSoft] at (6.45,0.62) {\faIcon{plug}\enspace 统一模型适配层（文本 / 图像）\hspace{2.4mm}\faIcon{eye}\enspace Tesseract OCR\hspace{2.4mm}\faIcon{database}\enspace SQLite + 文件仓\hspace{3mm}\faIcon{shield-alt}\enspace 每条工作流都过程序守卫};
+    \draw[-{Stealth[length=1.2mm,width=0.9mm]},zbGrayLight] (6.45,4.11) -- (6.45,3.96);
+    \draw[-{Stealth[length=1.2mm,width=0.9mm]},zbGrayLight] (6.45,3.33) -- (6.45,3.18);
+    \draw[-{Stealth[length=1.2mm,width=0.9mm]},zbGrayLight] (6.45,2.55) -- (6.45,2.21);
+    \draw[-{Stealth[length=1.2mm,width=0.9mm]},zbGrayLight] (6.45,1.24) -- (6.45,0.94);
+  \end{tikzpicture}
+  \end{center}
+
+\end{frame}
+
+% ---------------------------------------------------------------- 3.3
+\begin{frame}{WF01 读标：1553 块到 170 条待复核}{WORKFLOW 01 \zbdot{} 整文件真实提取一次验收}
+  {\zbsmall\color{zbGray}把招标文件切成有页 / 块坐标的单元，按批调用模型提取要求，再用程序校验合并结果、标记无法回查的块。}\par\vspace{1.6mm}
+
+  \noindent
+  \begin{minipage}[t]{0.545\linewidth}\vspace{0pt}
+    \begin{tikzpicture}[x=1cm,y=1cm]
+      \foreach \n/\t/\s in {%
+        1/上传与解析/页图 + 原生文字，块级坐标,%
+        2/分批提取/21 批 \zbdot{} 2 并发 \zbdot{} 37 个 provider\_run\_id,%
+        3/合并与去重/字段规范化，正式 ID 由程序分配,%
+        4/来源校验/逐字命中 + 块归属，不通过即失败,%
+        5/待复核发布/170 条，全部进入人工复核} {
+        \node[draw=zbLine,fill=white,rounded corners=1.2mm,minimum width=7.55cm,minimum height=0.54cm,inner sep=0pt,anchor=west,font=\zbtiny,text=zbInkSoft] (wf\n) at (0,{4.20-(\n-1)*0.82}) {};
+        \node[anchor=west,inner sep=0,font=\zbtiny,text=zbInkSoft] at (0.14,{4.20-(\n-1)*0.82}) {\textbf{\n \enspace \t}\hspace{2.2mm}\s};
+      }
+    \end{tikzpicture}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.435\linewidth}\vspace{0pt}
+    \zbc[colback=zbIce,colframe=zbIce,top=2.2mm,bottom=2.2mm]{%
+      {\zbtiny\bfseries\color{zbBlue}整文件真实运行（2026-11-24）}\par\vspace{1.2mm}
+      {\zbtiny\color{zbInkSoft}793.10 s \zbdot{} 21 批 \zbdot{} 提取 772.12 s + 合并 20.39 s\par\vspace{0.6mm}
+      1553 块中 1541 processed，12 unresolved\par\vspace{0.6mm}
+      complete = false（OCR 缺失页：4,5,6,7,18,19,32,35）}
+    }\par\vspace{1.6mm}
+    \zbc[colback=white,colframe=zbRust!35,top=2.0mm,bottom=2.0mm]{%
+      {\zbtiny\bfseries\color{zbRust}必须说清的边界}\par\vspace{0.8mm}
+      {\zbtiny\color{zbInkSoft}真实调用与真实 run ID，不是准确率或覆盖率验收；小样本历史跑（186 / 79 条）不可与本次比较。}
+    }
+  \end{minipage}
+\end{frame}
+
+% ---------------------------------------------------------------- 3.4
+\begin{frame}{WF02 材料理解：47 份材料 \ensuremath{\rightarrow} 57 个单元}{WORKFLOW 02 \zbdot{} 图像 + OCR + 原生文字联合理解}
+  {\zbsmall\color{zbGray}材料先拆成原子事实，再按业务语义归组；每组都带来源页 / 区域，空白与未处理不判缺失。}\par\vspace{1.4mm}
+
+  \noindent
+  \begin{minipage}[t]{0.47\linewidth}\vspace{0pt}
+    \begin{tikzpicture}[x=1cm,y=1cm]
+      \foreach \n/\t/\s in {%
+        1/材料上传/47 份：合同、证书、截图、扫描件,%
+        2/原子拆分/47 个原子事实：图像 + OCR + 文字,%
+        3/语义归组/人工确认 10 组 \ensuremath{\rightarrow} 57 current,%
+        4/覆盖对账/文件覆盖缺口 = 0，未处理单列} {
+        \node[draw=zbLine,fill=white,rounded corners=1.2mm,minimum width=6.35cm,minimum height=0.58cm,inner sep=0pt,anchor=west,font=\zbtiny,text=zbInkSoft] (fm\n) at (0,{3.30-(\n-1)*0.84}) {};
+        \node[anchor=west,inner sep=0,font=\zbtiny,text=zbInkSoft] at (0.14,{3.30-(\n-1)*0.84}) {\textbf{\n \enspace \t}\hspace{2.2mm}\s};
+      }
+    \end{tikzpicture}\par\vspace{0.8mm}
+    {\zbtiny\color{zbRust}\faIcon{exclamation-triangle}\enspace 47 份一次性批处理历史失败 5 次，全部 needs\_review；现按分组处理，仍全部待复核。}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.505\linewidth}\vspace{0pt}
+    \zbshot[0.97]{assets/screenshots/03_materials.png}{真实运行：文件与材料页，原件、版本与解析状态可见}
+  \end{minipage}
+\end{frame}
+
+% ---------------------------------------------------------------- 3.5
+\begin{frame}{WF03 逐项核验：五态结论 + 逻辑树 + 证据引用}{WORKFLOW 03 \zbdot{} 现在所有结论都是“待复核”}
+  {\zbsmall\color{zbGray}每个核验项绑定一段逻辑树与材料证据；程序校验来源、块归属与覆盖，任何一步不通过就不给“支持”。}\par\vspace{1.2mm}
+
+  \noindent
+  \begin{minipage}[t]{0.47\linewidth}\vspace{0pt}
+    {\zbaccent{五态结论（互斥）}}\par\vspace{1.0mm}
+    \noindent\zbStatSupport\hspace{1.2mm}{\zbtiny\color{zbInkSoft}证据成立且可回到页 / 块}\par\vspace{1.0mm}
+    \noindent\zbStatPartial\hspace{1.2mm}{\zbtiny\color{zbInkSoft}部分条件成立，仍有缺口}\par\vspace{1.0mm}
+    \noindent\zbStatMissing\hspace{1.2mm}{\zbtiny\color{zbInkSoft}材料齐全且处理完整才可判缺失}\par\vspace{1.0mm}
+    \noindent\zbStatContra\hspace{1.2mm}{\zbtiny\color{zbInkSoft}必要条件明确不成立}\par\vspace{1.0mm}
+    \noindent\zbStatReview\hspace{1.2mm}{\zbtiny\color{zbInkSoft}识别不清 / 冲突 / 无法判断}\par\vspace{1.8mm}
+    {\zbtiny\color{zbRust}\faIcon{exclamation-triangle}\enspace 真实状态：4 项模拟要求全部 needs\_review，无 supported。}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.505\linewidth}\vspace{0pt}
+    \zbshot[0.90]{assets/screenshots/06_checks.png}{核验矩阵：状态、证据数与待办集中在一屏（示意项目，主项目矩阵为空）}
+  \end{minipage}
+\end{frame}
+
+% ---------------------------------------------------------------- 3.6
+\begin{frame}{前端：从项目、要求一路回到原文}{WORKBENCH \zbdot{} 工作台按三个视图组织，不是聊天窗口}
+  \noindent
+  \begin{minipage}[t]{0.535\linewidth}\vspace{0pt}
+    \zbshot[0.94]{assets/screenshots/08_source_drawer.png}{来源抽屉：同一页原图 + 逐字引用，证明“这句话从这里来”}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.435\linewidth}\vspace{0pt}
+    {\zbaccent{项目层}}\par\vspace{0.6mm}
+    {\zbtiny\color{zbInkSoft}每个项目独立文件、材料与运行记录，互不污染；任务与版本绑定在项目下。}\par\vspace{2.0mm}
+    {\zbaccent{要求层}}\par\vspace{0.6mm}
+    {\zbtiny\color{zbInkSoft}一条要求一张卡：状态、证据数、缺口与负责人；170 条全部待复核。}\par\vspace{2.0mm}
+    {\zbaccent{来源层}}\par\vspace{0.6mm}
+    {\zbtiny\color{zbInkSoft}任何结论都能回到页 / 块；打不开原文的证据不算证据。}\par\vspace{2.0mm}
+    {\zbtiny\color{zbGray}\faIcon{check-circle}\enspace 三个视图共用同一份来源与版本数据，不做二次转述。}
+  \end{minipage}
+\end{frame}

@@ -1,0 +1,112 @@
+% =====================================================================
+%  02 方案与创新
+% =====================================================================
+
+\zbsectionframe{02}{方案与创新}{三类判断先分类再核验，五态结论与局部重检让判断可追溯。}{评分对应：A 创新性（技术路径与业务结合的新视角）}
+
+% ---------------------------------------------------------------- 2.2
+\begin{frame}{三道关键判断：先分类，再核验}{METHOD \zbdot{} 处理方式不同，证明责任就不同}
+  {\zbsmall\color{zbGray}招标要求不是同一种东西。混在一起判断，是“漏项”和“误判”的根源。}\par\vspace{2.1mm}
+
+  \noindent
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    \zbpcard[zbBlue]{file-signature}{已有证明 \zbdot{} evidence}{证书 / 合同 / 财务数据：查是否存在、是否在有效期、主体是否一致。\par\vspace{0.8mm}{\color{zbBlue}\bfseries 典型：资质、业绩合同、纳税证明}}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    \zbpcard[zbGold]{pen-nib}{待编制响应 \zbdot{} response}{方案 / 承诺 / 偏离表：查写没写、覆盖没覆盖、是否偏离；\textbf{不是资格失败}。\par\vspace{0.8mm}{\color{zbGold}\bfseries 典型：技术方案、服务承诺}}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    \zbpcard[zbViolet]{hourglass-half}{未来履约 \zbdot{} obligation}{交付 / 质保 / 驻场 / 培训：查承诺是否可执行、是否与合同冲突；现在不判“缺失”。\par\vspace{0.8mm}{\color{zbViolet}\bfseries 典型：工期、质保、运维}}
+  \end{minipage}
+
+  \vspace{1.8mm}
+  \pause
+  \zbcq[top=1.6mm,bottom=1.6mm]{\textbf{“待响应”不是资格失败，“未确认”也不是已支持——}分类错了，证据核验再准也没有意义。}
+\end{frame}
+
+% ---------------------------------------------------------------- 2.3
+\begin{frame}{来源即证据：五态核验，人工不升级}{MECHANISM \zbdot{} 不确定就显式标不确定}
+  \noindent
+  \begin{minipage}[t]{0.505\linewidth}\vspace{0pt}
+    {\zbaccent{逐项结论只有五种状态}}\par\vspace{1.2mm}
+    {\zbtiny\color{zbInkSoft}每种状态都带证据引用；没有证据路径，不允许给“支持”。}\par\vspace{1.8mm}
+    \noindent\zbStatSupport\hspace{1.2mm}{\zbtiny\color{zbInkSoft}材料已准入、条件成立、引用可回到页}\par\vspace{1.3mm}
+    \noindent\zbStatPartial\hspace{1.2mm}{\zbtiny\color{zbInkSoft}部分支持，仍存在缺口或未覆盖条件}\par\vspace{1.3mm}
+    \noindent\zbStatMissing\hspace{1.2mm}{\zbtiny\color{zbInkSoft}材料齐全且处理完整，才可判“缺失”}\par\vspace{1.3mm}
+    \noindent\zbStatContra\hspace{1.2mm}{\zbtiny\color{zbInkSoft}必要条件明确不成立（如证书过期）}\par\vspace{1.3mm}
+    \noindent\zbStatReview\hspace{1.2mm}{\zbtiny\color{zbInkSoft}识别不清、来源冲突、适用性无法判断}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.465\linewidth}\vspace{0pt}
+    \zbcardplain[zbBlue!40]{人工确认 \ensuremath{\neq} 业务通过}{售前可以确认“这条要求归我负责”“这份材料先按此版本用”，但系统不因确认把“待复核”改成“支持”。复核记录与系统结论分开保存。}\par\vspace{2.0mm}
+    \zbcardplain[zbRust!40]{两个真实反例}{\faIcon{times-circle}\enspace 证书已过期：不能按“附件已上传”判支持；\par\vspace{0.6mm}\faIcon{times-circle}\enspace 信用查询页空白 / 未加载：不能按“无记录”通过。}
+  \end{minipage}
+
+
+\end{frame}
+
+% ---------------------------------------------------------------- 2.4
+\begin{frame}{局部重检：补一份材料，只动受影响的要求}{ENGINEERING \zbdot{} 变更之后，旧证据还能追}
+  {\zbsmall\color{zbGray}售前真实的节奏是：先交一版、再补材料、再核一遍。全量重做既慢，也会把“为什么当时判缺失”弄丢。}\par\vspace{1.6mm}
+
+  \begin{center}
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    \node[draw=zbLine,fill=zbMist,rounded corners=1.5mm,inner sep=3.0mm,font=\zbsmall,text=zbInkSoft,align=center] (in) at (0,2.50) {替换 / 新增\\材料};
+    \node[draw=zbLine,fill=white,rounded corners=1.5mm,inner sep=3.0mm,font=\zbsmall,text=zbInkSoft,align=center] (s1) at (2.9,2.50) {暂存隔离\\校验 sha256};
+    \node[draw=zbLine,fill=white,rounded corners=1.5mm,inner sep=3.0mm,font=\zbsmall,text=zbInkSoft,align=center] (s2) at (5.8,2.50) {原子切换\\新版本生效};
+    \node[draw=zbBlue!45,fill=zbBlue!7,rounded corners=1.5mm,inner sep=3.0mm,font=\zbsmall,text=zbInkSoft,align=center] (s3) at (8.7,2.50) {影响分析\\哪些要求依赖它};
+    \node[draw=zbBlue!45,fill=zbBlue!7,rounded corners=1.5mm,inner sep=3.0mm,font=\zbsmall,text=zbInkSoft,align=center] (s4) at (11.5,2.50) {局部重检\\其余沿用旧结论};
+    \foreach \a/\b in {in/s1,s1/s2,s2/s3,s3/s4} {
+      \draw[-{Stealth[length=1.6mm,width=1.2mm]},zbBlueLight,line width=0.9pt] (\a.east) -- (\b.west);
+    }
+    \node[anchor=west,inner sep=0,text=zbGray,font=\zbmicro] at (0,0.95) {输入版本链：};
+    \node[draw=zbLine,fill=white,rounded corners=0.9mm,inner sep=1.8mm,font=\zbnum\bfseries\zbsmall,text=zbGray] at (2.28,0.95) {v4};
+    \node[draw=zbLine,fill=white,rounded corners=0.9mm,inner sep=1.8mm,font=\zbnum\bfseries\zbsmall,text=zbGray] at (3.72,0.95) {v5};
+    \node[draw=zbBlue,fill=zbBlue!8,rounded corners=0.9mm,inner sep=1.8mm,font=\zbnum\bfseries\zbsmall,text=zbBlue] at (5.16,0.95) {v6};
+    \draw[-{Stealth[length=1.3mm,width=1.0mm]},zbGrayLight] (2.72,0.95) -- (3.22,0.95);
+    \draw[-{Stealth[length=1.3mm,width=1.0mm]},zbGrayLight] (4.16,0.95) -- (4.66,0.95);
+    \node[anchor=west,inner sep=0,text=zbGray,font=\zbmicro,text width=7.0cm] at (5.75,0.95) {旧证据 v2 保留；旧结论标 stale。};
+  \end{tikzpicture}
+  \end{center}
+
+  \vspace{1.4mm}
+  \pause
+  \noindent
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    {\zbaccent{只重检受影响项}}\par\vspace{0.8mm}
+    {\zbtiny\color{zbInkSoft}依赖被替换材料的核验项重新计算；不相关的项不动。}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    {\zbaccent{失败不留脏数据}}\par\vspace{0.8mm}
+    {\zbtiny\color{zbInkSoft}损坏图片在模型调用前失败：版本不变、不产生新结论。}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    {\zbaccent{真实跑过}}\par\vspace{0.8mm}
+    {\zbtiny\color{zbInkSoft}证书换 v4\ensuremath{\rightarrow}v5、合同新增 v5\ensuremath{\rightarrow}v6；四项均 current / 待复核。}
+  \end{minipage}
+
+
+\end{frame}
+
+% ---------------------------------------------------------------- 2.5
+\begin{frame}{人机边界：AI 只提议，责任在人}{BOUNDARY \zbdot{} 为什么不做“自动投标决定”}
+  {\zbsmall\color{zbGray}系统把“谁做了什么”拆成四层，任何一层都不能越权替代下一层。}\par\vspace{1.2mm}
+
+  \noindent
+  \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
+    {\color{zbBlue}\faIcon{robot}}\hspace{1.4mm}{\zbtiny\bfseries\color{zbInk}AI 提议}\par\vspace{0.6mm}
+    {\zbtiny\color{zbInkSoft}\hspace{6.2mm}只输出候选字段 / 结论 / 引用，不改业务状态}\par\vspace{2.0mm}
+    {\color{zbGold}\faIcon{shield-alt}}\hspace{1.4mm}{\zbtiny\bfseries\color{zbInk}程序校验}\par\vspace{0.6mm}
+    {\zbtiny\color{zbInkSoft}\hspace{6.2mm}来源逐字命中、覆盖对账，不一致即失败}\par\vspace{2.0mm}
+    {\color{zbGreen}\faIcon{user-check}}\hspace{1.4mm}{\zbtiny\bfseries\color{zbInk}人来确认}\par\vspace{0.6mm}
+    {\zbtiny\color{zbInkSoft}\hspace{6.2mm}确认要求、材料边界与归组；财务 / 法务复核}\par\vspace{2.0mm}
+    {\color{zbViolet}\faIcon{fingerprint}}\hspace{1.4mm}{\zbtiny\bfseries\color{zbInk}系统留痕}\par\vspace{0.6mm}
+    {\zbtiny\color{zbInkSoft}\hspace{6.2mm}版本 / 租约 / 快照 / 复核记录 / 失败作业全保留}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
+    {\zbaccent{明确不做的事}}\par\vspace{1.2mm}
+    {\zbtiny\color{zbInkSoft}\faIcon{ban}\enspace 不输出整体资格结论、不输出总分；\par\vspace{0.9mm}\faIcon{ban}\enspace 不做自动报价、证书联网验真、信用爬取；\par\vspace{0.9mm}\faIcon{ban}\enspace 不做“继续投标 / 放弃”的自动决定；\par\vspace{0.9mm}\faIcon{ban}\enspace 不用知识库 / RAG 假装“全知”，按任务编排工作流。}\par\vspace{2.4mm}
+    {\zbaccent{答辩口径}}\par\vspace{1.2mm}
+    {\zbtiny\color{zbInkSoft}“为什么不是更自动的 Agent？”——开放式 Agent 难验证、难追责；受控工作流 + 程序守卫 + 人工节点，才能给出可复核的结论。}
+  \end{minipage}
+
+\end{frame}
