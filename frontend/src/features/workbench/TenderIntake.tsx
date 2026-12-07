@@ -1,105 +1,284 @@
-import { Alert, Button, Card, Checkbox, Progress, Space, Typography } from "antd";
+import { Alert, Button, Checkbox, Progress, Space } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { get, intentKey, write } from "../../api/client";
 import type { Bag, Capabilities } from "../../api/types";
 import { mutation, useMutation, useWorkspace } from "./shared";
+import { Status, userText } from "./presentation";
 
-/** One chosen file creates a durable backend intake. Retrying a failed HTTP
- * request reuses this same body/key; reading or remounting never starts work. */
+const ACCEPT = ".pdf,.doc,.docx,.png,.jpg,.jpeg";
+
+/** 上传招标文件后由后端创建持久处理任务；失败重试复用同一幂等键。
+ * 上传入口只负责“开始”，不在浏览器推断要求或核验结果。
+ */
 export function TenderStart({ refresh }: { refresh: () => Promise<void> }) {
-  const navigate = useNavigate(), locked = useRef(false);
+  const navigate = useNavigate();
   const action = useMutation(refresh);
   const [canConvert, setCanConvert] = useState(false);
   const [selected, setSelected] = useState<File>();
-  // This upload entry is also rendered on /projects, where no WorkspaceContext
-  // exists. Fetch the converter capability directly instead of requiring it.
+  const [layout, setLayout] = useState<File>();
+  const [dragging, setDragging] = useState(false);
+  const [localError, setLocalError] = useState("");
+  const locked = useRef(false);
+
   useEffect(() => {
     const controller = new AbortController();
     get<Capabilities>("/capabilities", controller.signal)
       .then((value) => setCanConvert(value.word_converter === "available"))
-      .catch(() => {
-        // Keep the conservative "unavailable" message; upload still works.
-      });
+      .catch(() => undefined);
     return () => controller.abort();
   }, []);
-  const [layout, setLayout] = useState<File>();
-  const word = /^.*\.docx?$/i.test(selected?.name || "");
+
+  const word = /\.docx?$/i.test(selected?.name || "");
+
   async function upload(file: File, companion?: File) {
     if (locked.current) return;
     locked.current = true;
-    const body = new FormData(); body.set("file", file);
+    setLocalError("");
+    const body = new FormData();
+    body.set("file", file);
     if (companion) body.set("layout_file", companion);
     const key = intentKey();
     try {
       await action.mutate(async () => {
         const result = await write<Bag>("/tender-intakes", body, key);
-        navigate(`/projects/${result.project_id}/requirements`);
+        navigate(`/projects/${result.project_id}/overview`);
         return result;
       });
-    } finally { locked.current = false; }
+    } finally {
+      locked.current = false;
+    }
   }
+
   function choose(file?: File) {
     if (!file) return;
-    setSelected(file); setLayout(undefined);
-    // PDFs and images already carry their own page identity.  Word can use a
-    // companion PDF, or the configured LibreOffice converter when available.
-    if (!/\.docx?$/i.test(file.name)) { setSelected(undefined); void upload(file); }
+    if (!new RegExp(`(${ACCEPT.replace(/\./g, "\\.").replace(/,/g, "|")})$`, "i").test(file.name)) {
+      setLocalError("暂不支持这种文件，请选择 PDF、Word 或图片。");
+      return;
+    }
+    setLocalError("");
+    setSelected(file);
+    setLayout(undefined);
+    // PDF/图片自带页码，选中后直接开始；Word 先让用户确认是否带配套 PDF。
+    if (!/\.docx?$/i.test(file.name)) {
+      setSelected(undefined);
+      void upload(file);
+    }
   }
-  return <Card className="tender-start">
-    <Typography.Title level={2}>上传招标文件，直接提取要求</Typography.Title>
-    <p>选择 PDF、Word 或图片，自动保存原件、解析并提取要求。无需先填写投标主体、负责人或截止时间。</p>
-    <label className="upload-button">
-      {action.busy ? "正在保存原件…" : selected ? "重新选择文件" : "选择招标文件并提取"}
-      <input aria-label="选择招标文件并提取" type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" disabled={action.busy}
-        onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; choose(file); }} />
-    </label>
-    {word && <div className="section-gap">
-      <p><strong>已选择 Word：{selected?.name}</strong></p>
-      <p className="muted">Word 本身没有稳定物理页码。上传同一文档导出的 PDF 最稳；没有配套 PDF 时，系统会{ canConvert ? "尝试用 LibreOffice 自动转成冻结 PDF，再按页解析" : "保留 Word 原文，当前环境未检测到 LibreOffice，不能按页引用" }。自动转换的字体和分页仍可能与 Word 略有差异。</p>
-      <label className="upload-button">
-        {layout ? `已选择配套 PDF：${layout.name}` : "选择配套冻结 PDF（推荐，页码最稳）"}
-        <input aria-label="选择配套冻结 PDF" type="file" accept=".pdf" disabled={action.busy}
-          onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; setLayout(file); }} />
-      </label>
-      <Button type="primary" className="section-gap" loading={action.busy}
-        onClick={() => selected && void upload(selected, layout)}>
-        {layout ? "上传 Word 和配套 PDF 并提取" : canConvert ? "上传 Word 并自动转 PDF" : "仅按 Word 原文解析（无可靠页码）"}
-      </Button>
-    </div>}
-    <p className="muted">后续核对材料时再补充必要信息；日期可选，不按系统当前时间限制上传或提取；配置后仍用于有效期等条款核对。</p>
-    {action.notice}
-  </Card>;
+
+  return (
+    <section className={`intake-card${dragging ? " is-dragging" : ""}`}>
+      <div className="intake-head">
+        <div>
+          <span className="eyebrow light">开始一个新项目</span>
+          <h2>上传招标文件</h2>
+          <p>自动识别原文、提取资格与商务要求；能定位的原文会保留页码，定位不到时会明确标注。</p>
+        </div>
+        <span className="intake-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <path d="M7 3.5h7l4 4V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z" />
+            <path d="M14 3.5V8h4M9 12h6M9 16h6" />
+          </svg>
+        </span>
+      </div>
+
+      {!word ? (
+        <label
+          className="intake-drop"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            choose(e.dataTransfer.files?.[0]);
+          }}
+        >
+          <input
+            type="file"
+            accept={ACCEPT}
+            disabled={action.busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              choose(file);
+            }}
+          />
+          <span className="drop-arrow" aria-hidden="true">↑</span>
+          <strong>{action.busy ? "正在保存招标文件…" : "选择或拖入招标文件"}</strong>
+          <span>支持 PDF、Word、JPG、PNG</span>
+        </label>
+      ) : (
+        <div className="intake-word">
+          <div className="selected-file">
+            <span className="file-badge">DOC</span>
+            <div>
+              <strong>{selected?.name}</strong>
+              <span>已选择 Word 文件</span>
+            </div>
+            <Button type="text" size="small" onClick={() => setSelected(undefined)} disabled={action.busy}>
+              更换
+            </Button>
+          </div>
+          <p className="intake-hint">
+            推荐同时上传由这份 Word 导出的 PDF，页码会更稳定。
+            {canConvert ? "如果没有 PDF，也可以自动转换后再识别。" : "当前环境没有自动转换能力，只能按 Word 原文识别。"}
+          </p>
+          <label className="intake-subdrop">
+            <input
+              type="file"
+              accept=".pdf"
+              disabled={action.busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                setLayout(file);
+              }}
+            />
+            {layout ? `已选择配套 PDF：${layout.name}` : "选择配套 PDF（推荐）"}
+          </label>
+          <Button
+            type="primary"
+            block
+            size="large"
+            loading={action.busy}
+            onClick={() => selected && void upload(selected, layout)}
+          >
+            {layout ? "上传并开始提取" : canConvert ? "上传 Word 并自动转换" : "按 Word 原文开始提取"}
+          </Button>
+        </div>
+      )}
+
+      <div className="intake-foot">
+        <span className="secure-dot" />
+        原件保存在本项目，识别和处理都在系统后台完成
+      </div>
+      {localError && <Alert className="section-gap" type="error" showIcon message={localError} />}
+      {action.notice}
+    </section>
+  );
 }
-const stages: Record<string,string> = { parsing:"解析招标文件", waiting_extraction:"解析完成，等待提取", extracting:"提取招标要求", completed:"要求提取完成", stale:"结果已过期，请查看任务与来源" };
+
+const stageText: Record<string, string> = {
+  parsing: "正在识别招标文件",
+  waiting_extraction: "文件已识别，准备提取要求",
+  extracting: "正在提取招标要求",
+  completed: "招标要求已提取",
+  stale: "招标要求基于较早版本",
+};
+
 function duration(seconds: number) {
-  return seconds >= 60 ? `${Math.floor(seconds / 60)}分${Math.round(seconds % 60)}秒` : `${Math.round(seconds)}秒`;
+  if (seconds >= 60) return `${Math.floor(seconds / 60)} 分 ${Math.round(seconds % 60)} 秒`;
+  return `${Math.round(seconds)} 秒`;
 }
+
+/** 招标提取进度卡片：只显示用户可理解的阶段、完成比例和可执行的恢复动作。 */
 export default function TenderProgress() {
-  const w = useWorkspace(); const r = w.intake;
-  const [confirmed,setConfirmed] = useState(false);
+  const w = useWorkspace();
+  const r = w.intake;
+  const [confirmed, setConfirmed] = useState(false);
   useEffect(() => setConfirmed(false), [w.project.input_revision, r?.advance_error?.code]);
   if (!r) return null;
-  const p = r.progress || {}; const failed = ["failed","interrupted"].includes(r.job_state) || !!r.advance_error;
+
+  const p = r.progress || {};
+  const failed = ["failed", "interrupted"].includes(r.job_state) || !!r.advance_error;
   const completed = r.stage === "completed";
-  const elapsed = r.started_at ? Math.max(0, ((r.ended_at ? new Date(r.ended_at).valueOf() : Date.now()) - new Date(r.started_at).valueOf())/1000) : 0;
-  const phase = completed ? "要求提取完成" : r.stage === "stale" ? stages.stale : r.job_state === "queued" ? "排队等待处理" : p.stage === "reconciling" ? "合并跨章节关系" : p.stage === "publishing" ? "保存要求清单" : stages[r.stage] || r.stage;
-  return <Card className="section-gap" title={failed ? "处理暂停，请查看原因后恢复" : phase}>
-    <Space wrap><span>原件已保存</span><span>本任务累计耗时 {duration(elapsed)}</span>
-      {p.planned > 0 && <span>已完成 {p.completed || 0} / {p.planned} 批</span>}
-      {!completed && !failed && r.job_state === "running" && p.in_flight > 0 && <span>{p.in_flight} 批模型处理中</span>}
-    </Space>
-    {p.planned > 0 && <Progress percent={completed ? 100 : Math.floor(100*(p.completed || 0)/p.planned)} status={failed ? "exception" : completed ? "success" : r.job_state === "running" ? "active" : "normal"} />}
-    {p.stage === "extracting" && p.estimated_remaining_seconds != null && !completed && !failed && <p>预计还需约 {duration(p.estimated_remaining_seconds)}，根据已完成批次估算；模型响应与跨章节合并会影响实际耗时。</p>}
-    {!completed && !failed && r.stage !== "stale" && <p>可离开或刷新，后台继续处理。此页面只读取进度，不会重复发起模型请求。</p>}
-    {failed && <Alert type="error" message={r.error?.message || r.advance_error?.message || "任务已中断"} description="原件与已验证检查点保留。恢复会继续同一策略，不覆盖其他更新。" />}
-    {completed && <Alert type="success" message="要求已列在下方，可直接查看原文、条件和疑问" description="处理完成不代表语义准确或完整覆盖，请同时查看提取范围与未解决来源。" />}
-    {r.performance?.extraction_wall_seconds != null && <p>提取耗时 {duration(r.performance.extraction_wall_seconds)}；{r.performance.reconciliation_seconds != null ? `跨章节合并耗时 ${duration(r.performance.reconciliation_seconds)}` : "跨章节合并尚未结束"}。</p>}
-    {failed && <Space direction="vertical">
-      {r.advance_error && <><Alert type="warning" message="请先刷新并核对高级设置和文件版本，再确认按当前输入继续；不会静默使用新的输入。" />
-        <Button onClick={() => {setConfirmed(false); void w.refresh();}}>刷新并核对当前输入</Button>
-        <Checkbox checked={confirmed} onChange={e => setConfirmed(e.target.checked)}>已核对输入版本 {w.project.input_revision}，按此版本恢复提取</Checkbox></>}
-      <Button loading={w.busy} disabled={!!r.advance_error && !confirmed} onClick={() => void w.mutate(mutation(`/projects/${w.project.project_id}/tender-intake/resume`, r.advance_error ? {expected_input_revision:w.project.input_revision} : {}))}>恢复此任务</Button>
-    </Space>}
-  </Card>;
+  const stale = r.stage === "stale";
+  const percent = p.planned > 0 ? Math.min(100, Math.floor((100 * (p.completed || 0)) / p.planned)) : undefined;
+  const title = failed
+    ? "招标文件处理没有完成"
+    : stale
+      ? "招标要求基于较早版本"
+      : stageText[String(r.stage)] || "正在处理招标文件";
+
+  if (completed && !failed && !stale) {
+    return (
+      <div className="intake-done">
+        <span className="intake-done-mark">✓</span>
+        <div>
+          <strong>招标文件已识别，要求已整理</strong>
+          <p>
+            已提取 {w.requirements.length} 条要求。提取完成不代表每条都准确，请继续核对清单和原文。
+          </p>
+        </div>
+        <Status value="succeeded" meta={{ label: "已完成", tone: "success" }} />
+      </div>
+    );
+  }
+
+  return (
+    <section className={`intake-progress${failed || stale ? " is-warning" : ""}`}>
+      <div className="intake-progress-head">
+        <div>
+          <span className="eyebrow">招标文件处理</span>
+          <h3>{title}</h3>
+          <p>
+            {failed
+              ? "原件和已经完成的结果都已保留，不会因为这次中断而丢失。"
+              : stale
+                ? "原文件和现有清单都保留。旧结果不会被当作当前结论，确认前请对照最新原件。"
+                : "可以离开或刷新页面，后台会继续处理。"}
+            {!failed && !stale && r.started_at && (
+              <span className="muted"> 已用时约 {duration(Math.max(0, ((r.ended_at ? new Date(r.ended_at).valueOf() : Date.now()) - new Date(r.started_at).valueOf()) / 1000))}。</span>
+            )}
+          </p>
+        </div>
+        <Status value={failed ? "failed" : stale ? "stale" : "running"} />
+      </div>
+
+      {!failed && !stale && (
+        <>
+          <Progress percent={percent} showInfo={percent != null} status="active" strokeColor="#245ee8" />
+          <p className="muted">
+            {p.planned > 0 ? `已完成 ${p.completed || 0} / ${p.planned} 组原文。` : "正在准备原文分组。"}
+            系统会先识别页面，再合并跨章节的重复要求。
+          </p>
+        </>
+      )}
+
+      {failed && (
+        <div className="intake-failure">
+          <Alert
+            type="error"
+            showIcon
+            message={r.advance_error?.message ? "需要确认后才能继续" : "这次处理中断了"}
+            description={cleanError(r.error?.message || r.advance_error?.message)}
+          />
+          {r.advance_error && (
+            <label className="confirm-line">
+              <Checkbox checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)}>
+                我已核对当前项目内容，确认按当前版本继续
+              </Checkbox>
+            </label>
+          )}
+          <Space wrap>
+            <Button onClick={() => void w.refresh()}>刷新查看</Button>
+            <Button
+              type="primary"
+              loading={w.busy}
+              disabled={!!r.advance_error && !confirmed}
+              onClick={() =>
+                void w.mutate(
+                  mutation(
+                    `/projects/${w.project.project_id}/tender-intake/resume`,
+                    r.advance_error ? { expected_input_revision: w.project.input_revision } : {},
+                  ),
+                )
+              }
+            >
+              继续处理
+            </Button>
+          </Space>
+        </div>
+      )}
+
+    </section>
+  );
+}
+
+function cleanError(message?: string): string {
+  const text = userText(message);
+  return text || "处理过程中遇到问题，请稍后重试；如果多次失败，请换一份清晰的文件。";
 }

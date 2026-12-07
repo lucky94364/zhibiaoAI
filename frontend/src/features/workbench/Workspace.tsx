@@ -7,10 +7,11 @@ import {
   useLocation,
   useParams,
 } from "react-router-dom";
-import { Alert, Button, Card, Modal, Space, Spin, Tag, Typography } from "antd";
+import { Alert, Button, Modal, Space } from "antd";
 import { ApiError, get } from "../../api/client";
 import type {
   Activity,
+  Bag,
   Capabilities,
   ChecklistProjection,
   FileRecord,
@@ -19,15 +20,11 @@ import type {
   Project,
   Ref,
   Requirement,
-  Bag,
 } from "../../api/types";
-import {
-  Details,
-  useMutation,
-  WorkspaceContext,
-  type WorkspaceData,
-} from "./shared";
+import { useMutation, WorkspaceContext, type WorkspaceData } from "./shared";
 import { ProjectForm } from "./Projects";
+import { formatDate, friendlyError, projectStatus, Status } from "./presentation";
+import Overview from "./Overview";
 import Requirements from "./Requirements";
 import Materials from "./Materials";
 import EvidenceManifest from "./EvidenceManifest";
@@ -36,26 +33,36 @@ import Checks from "./Checks";
 import Tasks from "./Tasks";
 import Source from "./Source";
 import Supplement from "./Supplement";
-/** Every refresh reads authoritative backend state. Old reads are aborted and
- * generation-fenced; a late response from a previous page cannot replace data.
- * Polling reads only, stops on terminal tasks, unmount, error or 720 iterations.
- */
+
+const TABS = [
+  ["overview", "概览"],
+  ["requirements", "招标要求"],
+  ["materials", "材料库"],
+  ["checks", "核验结果"],
+  ["evidence", "业绩证据"],
+  ["classification", "材料对照"],
+  ["records", "处理记录"],
+] as const;
+
+/** 每次刷新都读取后端权威状态；旧请求被中止并按代次隔离，迟到的响应
+ * 不能覆盖当前页面。轮询只读，遇到终态/离页/错误/上限即停止。 */
 export default function Workspace() {
-  const { id = "" } = useParams(),
-    location = useLocation(),
-    [data, setData] = useState<WorkspaceData>(),
-    [readError, setReadError] = useState(""),
-    [pollStopped, setPollStopped] = useState(false),
-    [citation, setCitation] = useState<Ref>(),
-    [supplement, setSupplement] = useState<{ id?: string }>(),
-    [edit, setEdit] = useState<Project>();
-  const generation = useRef(0),
-    controller = useRef<AbortController | undefined>(undefined),
-    live = useRef(true),
-    latest = useRef<WorkspaceData | undefined>(undefined),
-    halted = useRef(false),
-    polls = useRef(0),
-    inflight = useRef(false);
+  const { id = "" } = useParams();
+  const location = useLocation();
+  const [data, setData] = useState<WorkspaceData>();
+  const [readError, setReadError] = useState("");
+  const [pollStopped, setPollStopped] = useState(false);
+  const [citation, setCitation] = useState<Ref>();
+  const [supplement, setSupplement] = useState<{ id?: string }>();
+  const [edit, setEdit] = useState<Project>();
+  const generation = useRef(0);
+  const controller = useRef<AbortController | undefined>(undefined);
+  const live = useRef(true);
+  const latest = useRef<WorkspaceData | undefined>(undefined);
+  const halted = useRef(false);
+  const polls = useRef(0);
+  const inflight = useRef(false);
+
   const refresh = useCallback(async () => {
     controller.current?.abort();
     const c = new AbortController();
@@ -64,41 +71,22 @@ export default function Workspace() {
     inflight.current = true;
     try {
       const path = `/projects/${encodeURIComponent(id)}`;
-      const [
-        project,
-        files,
-        requirements,
-        materials,
-        matrix,
-        activity,
-        capabilities,
-        intake,
-        checklist,
-      ] = await Promise.all([
-        get<Project>(path, c.signal),
-        get<{ items: FileRecord[] }>(path + "/files", c.signal),
-        get<{ items: Requirement[]; extraction: Bag | null }>(
-          path + "/requirements",
-          c.signal,
-        ),
-        get<{ items: Material[] }>(
-          path + "/materials?include_history=true",
-          c.signal,
-        ),
-        get<Matrix>(path + "/checks", c.signal),
-        get<Activity>(path + "/activity", c.signal),
-        get<Capabilities>("/capabilities", c.signal),
-        get<Bag>(path + "/tender-intake", c.signal),
-        get<ChecklistProjection>(path + "/checklist", c.signal).catch(
-          (error) => {
-            // A still-running older backend has no checklist route. Keep the
-            // rest of the workbench usable and explain the missing projection
-            // instead of blanking the whole project page.
+      const [project, files, requirements, materials, matrix, activity, capabilities, intake, checklist] =
+        await Promise.all([
+          get<Project>(path, c.signal),
+          get<{ items: FileRecord[] }>(path + "/files", c.signal),
+          get<{ items: Requirement[]; extraction: Bag | null }>(path + "/requirements", c.signal),
+          get<{ items: Material[] }>(path + "/materials?include_history=true", c.signal),
+          get<Matrix>(path + "/checks", c.signal),
+          get<Activity>(path + "/activity", c.signal),
+          get<Capabilities>("/capabilities", c.signal),
+          get<Bag>(path + "/tender-intake", c.signal),
+          get<ChecklistProjection>(path + "/checklist", c.signal).catch((error) => {
+            // 旧后端可能还没有清单投影；保留其他工作区功能，不把整个项目页打空。
             if (error instanceof ApiError && error.status === 404) return null;
             throw error;
-          },
-        ),
-      ]);
+          }),
+        ]);
       if (!live.current || c.signal.aborted || n !== generation.current) return;
       const result = {
         project,
@@ -117,7 +105,7 @@ export default function Workspace() {
       setReadError("");
     } catch (e) {
       if (!c.signal.aborted && live.current) {
-        setReadError((e as Error).message);
+        setReadError(friendlyError(e));
         setPollStopped(true);
         halted.current = true;
       }
@@ -125,6 +113,7 @@ export default function Workspace() {
       if (n === generation.current) inflight.current = false;
     }
   }, [id]);
+
   useEffect(() => {
     live.current = true;
     void refresh();
@@ -132,9 +121,7 @@ export default function Workspace() {
       if (inflight.current || halted.current) return;
       if (
         !["parsing", "waiting_extraction", "extracting"].includes(latest.current?.intake?.stage) &&
-        !latest.current?.activity.jobs.some((j) =>
-          ["queued", "running"].includes(j.state),
-        )
+        !latest.current?.activity.jobs.some((j) => ["queued", "running"].includes(j.state))
       )
         return;
       if (polls.current >= 720) {
@@ -152,6 +139,7 @@ export default function Workspace() {
       clearInterval(timer);
     };
   }, [refresh]);
+
   const manual = useCallback(async () => {
     polls.current = 0;
     halted.current = false;
@@ -159,22 +147,34 @@ export default function Workspace() {
     await refresh();
   }, [refresh]);
   const action = useMutation(manual);
-  if (!data || data.project.project_id !== id)
+
+  if (!data || data.project.project_id !== id) {
     return readError ? (
-      <Alert
-        type="error"
-        message="工作区加载失败"
-        description={readError}
-        action={<Button onClick={() => void manual()}>重新读取</Button>}
-      />
+      <div className="page-state">
+        <span className="page-state-mark">!</span>
+        <h1>项目暂时打不开</h1>
+        <p>{readError}</p>
+        <Space wrap>
+          <Button type="primary" onClick={() => void manual()}>
+            重新加载
+          </Button>
+          <Link to="/projects" className="secondary-link">
+            返回项目列表
+          </Link>
+        </Space>
+      </div>
     ) : (
-      <Spin tip="读取后端工作区">
-        <div style={{ minHeight: 200 }} />
-      </Spin>
+      <div className="workspace-loading">
+        <span className="loading-orbit" />
+        <strong>正在加载项目</strong>
+        <span>读取招标要求、材料和核验结果…</span>
+      </div>
     );
-  const active = data.activity.jobs.filter((j) =>
-    ["queued", "running"].includes(j.state),
-  );
+  }
+
+  const active = data.activity.jobs.filter((j) => ["queued", "running"].includes(j.state));
+  const tabActive = (path: string) => location.pathname.endsWith(`/${path}`);
+
   return (
     <WorkspaceContext.Provider
       value={{
@@ -187,96 +187,115 @@ export default function Workspace() {
         operation: (id) => setSupplement({ id }),
       }}
     >
-      <div className="project-bar">
-        <div>
-          <Link to="/projects">← 全部项目</Link>
-          <Typography.Title level={2}>{data.project.name}</Typography.Title>
-          <p>
-            {data.project.context.bidder_name || "投标主体未配置"} · 负责人{" "}
-            {data.project.context.project_leader || "未配置"} ·{" "}
-            <Tag>输入版本 {data.project.input_revision}</Tag>
-          </p>
+      <div className="workspace-page">
+        <Link to="/projects" className="back-link">
+          <span aria-hidden="true">←</span> 全部项目
+        </Link>
+
+        <header className="project-head">
+          <div className="project-head-main">
+            <div className="project-badges">
+              <Status value={data.project.state} meta={projectStatus(data.project.state)} />
+              <span className="project-scope-chip">{data.project.scope?.label || "供应商资格与商务要求"}</span>
+            </div>
+            <h1>{data.project.name}</h1>
+            <div className="project-facts">
+              {data.project.context.bidder_name && (
+                <span><b>投标主体</b>{data.project.context.bidder_name}</span>
+              )}
+              {data.project.context.project_leader && (
+                <span><b>项目负责人</b>{data.project.context.project_leader}</span>
+              )}
+              {data.project.context.deadline && (
+                <span>
+                  <b>投标截止</b>
+                  {formatDate(data.project.context.deadline, data.project.context.timezone)}
+                </span>
+              )}
+              {!data.project.context.bidder_name &&
+                !data.project.context.project_leader &&
+                !data.project.context.deadline && (
+                  <button type="button" className="project-facts-empty" onClick={() => setEdit(data.project)}>
+                    补充投标主体、负责人和截止时间
+                  </button>
+                )}
+            </div>
+          </div>
+          <div className="project-actions">
+            <Button onClick={() => setEdit(data.project)}>项目设置</Button>
+            <Button type="text" onClick={() => void manual()}>
+              刷新
+            </Button>
+          </div>
+        </header>
+
+        <nav className="workspace-tabs" aria-label="项目页面">
+          {TABS.map(([path, title]) => (
+            <Link
+              key={path}
+              className={tabActive(path) ? "active" : ""}
+              to={`/projects/${id}/${path}`}
+            >
+              {title}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="workspace-notices">
+          {readError && (
+            <Alert
+              type="warning"
+              showIcon
+              message="数据没有更新成功，页面保留上一次读取的内容"
+              description={readError}
+              action={<Button size="small" onClick={() => void manual()}>重试</Button>}
+            />
+          )}
+          {data.capabilities.is_simulated && (
+            <Alert
+              type="warning"
+              showIcon
+              message="当前是模拟 AI 演示模式"
+              description="页面上的识别和核验结果由模拟服务生成，不能作为真实投标结论。原件、页码和人工确认记录仍会保留。"
+            />
+          )}
+          {pollStopped && !readError && (
+            <div className="auto-refresh-note">
+              <span>自动更新已暂停，以免持续占用资源。</span>
+              <Button size="small" type="link" onClick={() => void manual()}>
+                刷新继续
+              </Button>
+            </div>
+          )}
+          {active.length > 0 && (
+            <div className="running-strip">
+              <span className="running-pulse" />
+              <span>正在处理 {active.length} 项任务，页面会自动更新</span>
+            </div>
+          )}
+          {action.notice}
         </div>
-        <Space wrap>
-          <Button disabled={action.busy} onClick={() => setEdit(data.project)}>
-            高级设置（可选）
-          </Button>
-          <Button onClick={() => void manual()}>刷新后端数据</Button>
-        </Space>
+
+        <div className="workspace-content">
+          <Routes>
+            <Route path="overview" element={<Overview />} />
+            <Route path="requirements" element={<Requirements />} />
+            <Route path="materials" element={<Materials />} />
+            <Route path="evidence" element={<EvidenceManifest />} />
+            <Route path="classification" element={<MaterialClassification />} />
+            <Route path="checks" element={<Checks />} />
+            <Route path="records" element={<Tasks />} />
+            <Route path="tasks" element={<Navigate to={`/projects/${id}/records`} replace />} />
+            <Route path="*" element={<Navigate to={`/projects/${id}/overview`} replace />} />
+          </Routes>
+        </div>
+
+        <p className="workspace-footnote">
+          当前只覆盖供应商资格与商务要求。系统给出的是材料核对线索，不替代最终投标决策。
+        </p>
       </div>
-      <div className="scope-strip">
-        本次范围：{data.project.scope.label} · 截止时间{" "}
-        {data.project.context.deadline ? new Date(data.project.context.deadline).toLocaleString("zh-CN") : "未配置（不限制操作）"} · 时区 {data.project.context.timezone}
-        <Details
-          value={{ context: data.project.context, scope: data.project.scope }}
-          title="完整上下文与范围"
-        />
-      </div>
-      <Alert
-        className="section-gap"
-        type={data.capabilities.is_simulated ? "warning" : "info"}
-        message={
-          data.capabilities.is_simulated
-            ? "当前后端为模拟AI模式"
-            : `后端模型模式：${data.capabilities.ai_provider}`
-        }
-        description={`材料图像能力：${data.capabilities.material_multimodal}。任务模式与每条结果来源另行保留；连通不等于业务准确率或真实性认证。`}
-      />
-      {readError && (
-        <Alert
-          type="error"
-          message="数据读取失败，当前页面保留上次读取内容"
-          description={readError}
-        />
-      )}
-      {action.notice}
-      {pollStopped && (
-        <Alert
-          type="warning"
-          message="自动读取已暂停，请手动刷新继续观察任务"
-        />
-      )}
-      {active.length > 0 && (
-        <Alert
-          type="info"
-          message={`${active.length} 个任务排队或执行中 · 每5秒读取，最多720轮`}
-          description="刷新/重启后从持久任务恢复；后台任务不会因离页而取消。"
-        />
-      )}
-      <nav className="workspace-tabs">
-        {[
-          ["requirements", "要求清单"],
-          ["materials", "文件与材料"],
-          ["evidence", "证据清单"],
-          ["classification", "材料归类"],
-          ["checks", "核验与待办"],
-          ["tasks", "任务记录"],
-        ].map(([path, title]) => (
-          <Link
-            key={path}
-            className={location.pathname.endsWith(path) ? "active" : ""}
-            to={`/projects/${id}/${path}`}
-          >
-            {title}
-          </Link>
-        ))}
-      </nav>
-      <Routes>
-        <Route path="requirements" element={<Requirements />} />
-        <Route path="materials" element={<Materials />} />
-        <Route path="evidence" element={<EvidenceManifest />} />
-        <Route path="classification" element={<MaterialClassification />} />
-        <Route path="checks" element={<Checks />} />
-        <Route path="tasks" element={<Tasks />} />
-        <Route path="*" element={<Navigate to="requirements" replace />} />
-      </Routes>
-      {citation && (
-        <Source
-          pid={id}
-          refValue={citation}
-          close={() => setCitation(undefined)}
-        />
-      )}
+
+      {citation && <Source pid={id} refValue={citation} close={() => setCitation(undefined)} />}
       {supplement && (
         <Supplement
           key={supplement.id || "new"}
@@ -285,11 +304,11 @@ export default function Workspace() {
         />
       )}
       <Modal
-        title="高级设置（可选）"
+        title="项目设置"
         open={!!edit}
         onCancel={() => setEdit(undefined)}
         footer={null}
-        width={720}
+        width={680}
         destroyOnHidden
       >
         {edit && (
@@ -301,9 +320,6 @@ export default function Workspace() {
           />
         )}
       </Modal>
-      <Card className="footnote">
-        仅展示本范围的要求、证据与待办；未实现整体资格决定、总评分、导出或响应编写。
-      </Card>
     </WorkspaceContext.Provider>
   );
 }

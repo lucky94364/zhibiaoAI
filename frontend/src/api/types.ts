@@ -313,6 +313,7 @@ export interface Material {
 export interface Job {
   job_id: string;
   project_id: string;
+  created_at?: string;
   kind: string;
   state: string;
   attempt: number;

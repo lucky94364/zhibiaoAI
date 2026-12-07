@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Button,
-  Card,
   Checkbox,
+  Collapse,
   Drawer,
   Form,
   Input,
@@ -11,24 +11,31 @@ import {
   Select,
   Space,
   Table,
-  Tabs,
-  Typography,
-  message,
+  Tag,
 } from "antd";
 import { get, intentKey, write } from "../../api/client";
 import type { Bag, FileRecord, Material } from "../../api/types";
 import Source from "./Source";
 import FileTree from "./FileTree";
+import { mutation, References, useWorkspace } from "./shared";
 import {
-  Details,
+  cleanText,
+  factValue,
+  fieldLabel,
+  fileStatus,
+  friendlyError,
   label,
-  mutation,
-  References,
+  materialFacts,
+  materialStatus,
+  materialSubject,
+  materialSummary,
+  materialType,
+  readable,
   Status,
-  useWorkspace,
-  words,
-} from "./shared";
-export const materialTypes = [
+  userNotes,
+} from "./presentation";
+
+const TYPES = [
   "business_license",
   "qualification_certificate",
   "personnel_certificate",
@@ -48,40 +55,88 @@ export const materialTypes = [
   "id_card",
   "unknown",
 ];
-const options = materialTypes.map((value) => ({ value, label: words[value] }));
+const typeOptions = TYPES.map((value) => ({ value, label: label(value) }));
+
+type ConfirmRow = {
+  fact_id: string;
+  source_block_id: string;
+  field: string;
+  value: string;
+  text: string;
+  normalized: unknown;
+  checked: boolean;
+};
+
+/** 材料库把后端识别结果翻译成可核对的材料卡片。
+ * 所有确认、订正和归组仍调用原接口；页面只隐藏 ID、JSON 和内部状态字段。
+ */
 export default function Materials() {
-  const w = useWorkspace(), canConvert = w.capabilities.word_converter === "available",
-    [fileIds, setFileIds] = useState<React.Key[]>([]),
-    [mids, setMids] = useState<React.Key[]>([]),
-    [kind, setKind] = useState<"tender" | "material">("tender"),
-    [viewFile, setViewFile] = useState<FileRecord>(),
-    [selected, setSelected] = useState<Material>(),
-    [mode, setMode] = useState<"classification" | "corrections">(),
-    [group, setGroup] = useState(false),
-    [history, setHistory] = useState(false),
-    [tag, setTag] = useState("all"),
-    [relation, setRelation] = useState("same_document"),
-    [editRevision, setEditRevision] = useState(w.project.input_revision),
-    [layoutFile, setLayoutFile] = useState<File>(),
-    [packageMode, setPackageMode] = useState(false),
-    [packageTitle, setPackageTitle] = useState(""),
-    [confirmRows, setConfirmRows] = useState<
-      {
-        fact_id: string;
-        source_block_id: string;
-        text: string;
-        normalized: string;
-        checked: boolean;
-      }[]
-    >([]),
-    [acceptQuestions, setAcceptQuestions] = useState(false),
-    [ignoredSuggestions, setIgnoredSuggestions] = useState<string[]>([]),
-    [profile, setProfile] = useState<Bag>(),
-    [memberRoles, setMemberRoles] = useState<Record<string, string>>({}),
-    [profileLoading, setProfileLoading] = useState(false);
-  const [form] = Form.useForm(),
-    [groupForm] = Form.useForm(),
-    [confirmForm] = Form.useForm();
+  const w = useWorkspace();
+  const [tab, setTab] = useState<"materials" | "files">("materials");
+  const [query, setQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [stateFilter, setStateFilter] = useState("all");
+  const [history, setHistory] = useState(false);
+  const [visible, setVisible] = useState(12);
+  const [mids, setMids] = useState<React.Key[]>([]);
+  const [fileIds, setFileIds] = useState<React.Key[]>([]);
+  const [fileKind, setFileKind] = useState("all");
+  const [viewFile, setViewFile] = useState<FileRecord>();
+  const [selected, setSelected] = useState<Material>();
+  const [panel, setPanel] = useState<"class" | "correct" | "confirm">();
+  const [correctFact, setCorrectFact] = useState<Bag>();
+  const [confirmRows, setConfirmRows] = useState<ConfirmRow[]>([]);
+  const [acceptQuestions, setAcceptQuestions] = useState(false);
+  const [editRevision, setEditRevision] = useState(w.project.input_revision);
+  const [error, setError] = useState("");
+  const [group, setGroup] = useState(false);
+  const [relation, setRelation] = useState("same_document");
+  const [memberRoles, setMemberRoles] = useState<Record<string, string>>({});
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [kind, setKind] = useState<"material" | "tender">("material");
+  const [pending, setPending] = useState<File[]>([]);
+  const [layoutFile, setLayoutFile] = useState<File>();
+  const [uploadIssue, setUploadIssue] = useState("");
+  const [packageMode, setPackageMode] = useState(false);
+  const [packageTitle, setPackageTitle] = useState("");
+  const [profile, setProfile] = useState<Bag>();
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [ignoredSuggestions, setIgnoredSuggestions] = useState<string[]>([]);
+  const [classForm] = Form.useForm();
+  const [correctForm] = Form.useForm();
+  const [confirmForm] = Form.useForm();
+  const [groupForm] = Form.useForm();
+
+  useEffect(() => setVisible(12), [query, typeFilter, stateFilter, history]);
+  useEffect(() => {
+    setPanel(undefined);
+    setCorrectFact(undefined);
+    setConfirmRows([]);
+    setError("");
+  }, [selected]);
+
+  const current = w.materials.filter((m) => m.artifact_state === "current");
+  const usable = current.filter((m) => m.extraction_state === "usable").length;
+  const needsCheck = current.filter((m) => m.extraction_state !== "usable").length;
+  const types = Array.from(new Set(current.map((m) => m.material_type))).filter(Boolean);
+  const catalog = w.materials
+    .filter((m) => (history ? true : m.artifact_state === "current"))
+    .filter((m) => typeFilter === "all" || m.material_type === typeFilter)
+    .filter((m) => {
+      if (stateFilter === "all") return true;
+      if (stateFilter === "usable") return m.extraction_state === "usable";
+      if (stateFilter === "needs_review") return m.extraction_state === "needs_review";
+      if (stateFilter === "partial") return m.extraction_state === "partial";
+      return m.extraction_state === stateFilter;
+    })
+    .filter((m) => {
+      if (!query.trim()) return true;
+      const text = [m.title, m.entity_name, m.person_name, m.material_type, ...(m.facts || []).map(factValue)]
+        .join(" ")
+        .toLowerCase();
+      return text.includes(query.trim().toLowerCase());
+    });
+  const visibleMaterials = catalog.slice(0, visible);
   const latestExtraction = [...w.activity.jobs]
     .reverse()
     .find(
@@ -90,23 +145,76 @@ export default function Materials() {
         j.state === "succeeded" &&
         Array.isArray(j.output?.group_suggestions),
     );
-  const pageProfile = profile || latestExtraction?.output?.page_profile;
   const suggestions = (latestExtraction?.output?.group_suggestions || []).filter(
     (s: Bag) =>
-      !ignoredSuggestions.includes(String(s.reason)) &&
-      (s.member_material_ids || []).length >= 2,
+      !ignoredSuggestions.includes(String(s.reason)) && (s.member_material_ids || []).length >= 2,
   );
-  const catalog = w.materials.filter(
-    (m) =>
-      (history || m.artifact_state === "current") &&
-      (tag === "all" || m.labels.includes(tag) || m.material_type === tag),
+  const materialMap = new Map(w.materials.map((m) => [m.material_id, m]));
+  const fileMap = new Map(w.files.map((f) => [f.file_id, f]));
+
+  const selectedFiles = w.files.filter((f) => fileIds.includes(f.file_id));
+  const selectedKinds = new Set(selectedFiles.map((f) => f.source_kind));
+  const extractKind = selectedKinds.size === 1 ? [...selectedKinds][0] : undefined;
+  const extracting = w.activity.jobs.some(
+    (j) =>
+      ["extract_requirements", "extract_materials"].includes(j.kind) &&
+      ["queued", "running"].includes(j.state),
   );
-  async function upload(list: FileList | null) {
-    if (!list) return;
-    const files = Array.from(list);
-    // A companion PDF is only unambiguous for a single Word upload.  Batch
-    // uploads keep the fallback text instead of guessing which PDF belongs to
-    // which Word file.
+  const filteredFiles = w.files.filter((f) => fileKind === "all" || f.source_kind === fileKind);
+
+  function beginPanel(next: "class" | "correct" | "confirm") {
+    if (!selected) return;
+    setError("");
+    setEditRevision(w.project.input_revision);
+    if (next === "class") {
+      classForm.setFieldsValue({
+        material_type: selected.material_type,
+        labels: selected.labels,
+        reason: "",
+      });
+    }
+    if (next === "correct") {
+      const facts = (selected.facts || []).filter((f) => f.source_refs?.length);
+      const first = facts[0];
+      setCorrectFact(first);
+      correctForm.resetFields();
+      if (first) fillCorrection(first, correctForm);
+    }
+    if (next === "confirm") {
+      const rows = (selected.facts || [])
+        .filter((f) => f.source_refs?.length)
+        .map((f) => {
+          const ref = f.source_refs[0];
+          return {
+            fact_id: f.fact_id,
+            source_block_id: ref.block_id,
+            field: fieldLabel(f.field_key),
+            value: factValue(f),
+            text: String(f.raw_value ?? ref.quote ?? factValue(f)),
+            normalized: f.normalized_value ?? f.raw_value,
+            checked: true,
+          };
+        });
+      setConfirmRows(rows);
+      setAcceptQuestions(false);
+      confirmForm.resetFields();
+    }
+    setPanel(next);
+  }
+
+  function fillCorrection(fact: Bag, form: typeof correctForm) {
+    form.setFieldsValue({
+      fact_id: fact.fact_id,
+      transcription_text: String(fact.raw_value ?? fact.source_refs?.[0]?.quote ?? factValue(fact)),
+      value: factValue(fact),
+      unit: fact.unit || "",
+      reason: "",
+    });
+  }
+
+  async function uploadPending() {
+    if (!pending.length) return;
+    const files = pending;
     const companion = files.length === 1 && /\.docx?$/i.test(files[0].name) ? layoutFile : undefined;
     const requests = files.map((file) => {
       const body = new FormData();
@@ -114,311 +222,192 @@ export default function Materials() {
       body.set("source_kind", kind);
       body.set("relative_path", file.webkitRelativePath || "");
       if (companion) body.set("layout_file", companion);
-      const key = intentKey();
-      return () => write(`/projects/${w.project.project_id}/files`, body, key);
+      return { key: intentKey(), body };
     });
-    await w.mutate(async () => {
-      for (const request of requests) await request();
+    const result = await w.mutate(async () => {
+      for (const request of requests) {
+        await write(`/projects/${w.project.project_id}/files`, request.body, request.key);
+      }
       return true;
     });
-    setLayoutFile(undefined);
+    if (result) {
+      setUploadOpen(false);
+      setPending([]);
+      setLayoutFile(undefined);
+      setUploadIssue("");
+      setTab("files");
+    }
   }
-  const files = (
+
+  async function parseFile(file: FileRecord) {
+    await w.mutate(mutation(`/files/${file.file_id}/parse`, {}));
+  }
+
+  async function extractSelected() {
+    if (!selectedFiles.length || !extractKind) return;
+    const body: Bag = {
+      file_ids: selectedFiles.map((f) => f.file_id),
+      expected_input_revision: w.project.input_revision,
+    };
+    if (extractKind === "tender") body.strategy = "semantic_v2";
+    if (extractKind === "material" && packageMode) {
+      body.package = {
+        title: packageTitle.trim() || `材料包（${selectedFiles.length} 份）`,
+        relation_hint: "evidence_set",
+      };
+    }
+    const result = await w.mutate(
+      mutation(
+        `/projects/${w.project.project_id}/${extractKind === "tender" ? "requirement" : "material"}-extractions`,
+        body,
+      ),
+    );
+    if (result) {
+      setFileIds([]);
+      setPackageMode(false);
+      setPackageTitle("");
+    }
+  }
+
+  async function loadProfile() {
+    setProfileLoading(true);
+    setError("");
+    try {
+      setProfile(await get<Bag>(`/projects/${w.project.project_id}/material-profile`));
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setProfileLoading(false);
+    }
+  }
+
+  function openGroup(ids: React.Key[], title = "", nextRelation = "same_document") {
+    if (ids.length < 2) return;
+    setMids(ids);
+    setGroup(true);
+    setEditRevision(w.project.input_revision);
+    setMemberRoles({});
+    setRelation(nextRelation);
+    groupForm.resetFields();
+    groupForm.setFieldsValue({
+      title,
+      material_type: "performance_package",
+      relation_kind: nextRelation,
+    });
+  }
+
+  const materialPanel = (
     <>
-      <div className="toolbar">
+      <div className="summary-strip">
+        <SummaryPill value={current.length} label="当前材料" />
+        <SummaryPill value={usable} label="识别完整" tone={usable ? "success" : undefined} />
+        <SummaryPill value={needsCheck} label="待核对" tone={needsCheck ? "warning" : undefined} />
+        <SummaryPill value={types.length} label="材料类型" />
+      </div>
+
+      <div className="soft-note">
+        <span className="soft-note-mark">i</span>
+        <p>
+          材料卡片展示系统从原件中读到的信息。标签和归类只用于整理，不代表证明材料已经可用；
+          识别不清、空白或未加载都会保留为待核对，不会自动算作材料齐全。
+        </p>
+      </div>
+
+      <div className="filter-bar">
+        <Input.Search
+          allowClear
+          placeholder="搜索材料名称、主体或识别内容"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="search-input"
+        />
         <Select
-          aria-label="上传文件用途"
-          value={kind}
-          onChange={(value) => {
-            setKind(value);
-            setFileIds([]);
-          }}
+          value={typeFilter}
+          onChange={setTypeFilter}
+          options={[{ value: "all", label: "全部类型" }, ...types.map((t) => ({ value: t, label: label(t) }))]}
+        />
+        <Select
+          value={stateFilter}
+          onChange={setStateFilter}
           options={[
-            { value: "tender", label: "招标文件" },
-            { value: "material", label: "材料文件" },
+            { value: "all", label: "全部状态" },
+            { value: "usable", label: "识别完整" },
+            { value: "needs_review", label: "待核对" },
+            { value: "partial", label: "部分识别" },
+            { value: "failed", label: "识别失败" },
           ]}
         />
-        <label className="upload-button">
-          上传文件
-          <input
-            aria-label="上传文件"
-            disabled={w.busy}
-            type="file"
-            multiple
-            accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
-            onChange={(e) => {
-              void upload(e.target.files);
-              e.target.value = "";
-            }}
-          />
-        </label>
-        <label className="upload-button secondary">
-          {layoutFile ? `配套 PDF：${layoutFile.name}` : canConvert ? "配套冻结 PDF（单个 Word 可选，不选则自动转换）" : "配套冻结 PDF（单个 Word 可选）"}
-          <input
-            aria-label="配套冻结 PDF（单个 Word 可选）"
-            disabled={w.busy}
-            type="file"
-            accept=".pdf"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              setLayoutFile(file);
-            }}
-          />
-        </label>
-        <label className="upload-button secondary">
-          上传目录
-          <input
-            aria-label="上传目录"
-            disabled={w.busy}
-            type="file"
-            multiple
-            {...({ webkitdirectory: "" } as Bag)}
-            onChange={(e) => {
-              void upload(e.target.files);
-              e.target.value = "";
-            }}
-          />
-        </label>
-        {kind === "material" && (
-          <>
-            <Checkbox
-              checked={packageMode}
-              onChange={(e) => setPackageMode(e.target.checked)}
-            >
-              按一个材料包提取（同一文档 / 证据集）
-            </Checkbox>
-            {packageMode && (
-              <Input
-                aria-label="材料包标题"
-                placeholder="材料包标题，例如：某项目合同+发票+验收"
-                value={packageTitle}
-                onChange={(e) => setPackageTitle(e.target.value)}
-                style={{ width: 280 }}
-              />
-            )}
-          </>
-        )}
-        <Button
-          disabled={w.busy || !fileIds.length || w.activity.jobs.some(j => j.kind === "extract_requirements" && ["queued","running"].includes(j.state))}
-          onClick={() =>
-            void w.mutate(
-              mutation(
-                `/projects/${w.project.project_id}/${kind === "tender" ? "requirement" : "material"}-extractions`,
-                {
-                  file_ids: fileIds,
-                  ...(kind === "tender" ? {strategy:"semantic_v2"} : {}),
-                  ...(kind === "material" && packageMode
-                    ? {
-                        package: {
-                          title:
-                            packageTitle.trim() ||
-                            `材料包（${fileIds.length} 份）`,
-                          relation_hint: "evidence_set",
-                        },
-                      }
-                    : {}),
-                  expected_input_revision: w.project.input_revision,
-                },
-              ),
-            )
-          }
-        >
-          提取所选{kind === "tender" ? "招标要求" : "材料"}
-        </Button>
-        <Button onClick={() => w.operation()}>补材 / 替换</Button>
-      </div>
-      <Alert
-        type="info"
-        message="上传只保存原件；请先解析，再选择相同用途文件提取。Word 未选配套 PDF 时，单个文件会在转换器可用时自动转 PDF；批量上传不会猜测 PDF 归属。pending材料不会立即成为有效证据。"
-      />
-      <div className="file-browser">
-        <aside>
-          <h4>原目录</h4>
-          <FileTree files={w.files} open={setViewFile} />
-        </aside>
-        <div className="file-table">
-          <Table
-            dataSource={w.files}
-            rowKey="file_id"
-            scroll={{ x: 950 }}
-            pagination={{ pageSize: 12 }}
-            rowSelection={{
-              selectedRowKeys: fileIds,
-              onChange: setFileIds,
-              getCheckboxProps: (f) => ({
-                disabled:
-                  f.source_kind !== kind ||
-                  !!f.supplement_operation_id ||
-                  f.active_state === "superseded" ||
-                  f.parse_state !== "succeeded",
-              }),
-            }}
-            columns={[
-              {
-                title: "原目录 / 文件",
-                width: 310,
-                render: (_, f) => (
-                  <>
-                    <strong>{f.relative_path || f.original_name}</strong>
-                    <div className="muted">{f.file_id}</div>
-                    <span>
-                      v{f.version_no} ·{" "}
-                      {f.source_kind === "tender" ? "招标" : "材料"} ·{" "}
-                      {f.page_count ?? "?"}页
-                    </span>
-                    {f.replaces_file_id && (
-                      <div>替换自 {f.replaces_file_id}</div>
-                    )}
-                  </>
-                ),
-              },
-              {
-                title: "有效 / 解析状态",
-                render: (_, f) => (
-                  <>
-                    <Status value={f.active_state} />
-                    <Status value={f.parse_state} />
-                    {f.error && <p className="error-text">{f.error.message}</p>}
-                  </>
-                ),
-              },
-              {
-                title: "所属补材操作",
-                render: (_, f) =>
-                  f.supplement_operation_id ? (
-                    <Button
-                      type="link"
-                      onClick={() => w.operation(f.supplement_operation_id!)}
-                    >
-                      {f.supplement_operation_id}
-                    </Button>
-                  ) : (
-                    "普通上传"
-                  ),
-              },
-              {
-                title: "操作",
-                render: (_, f) => (
-                  <Space wrap>
-                    <Button size="small" onClick={() => setViewFile(f)}>
-                      原文与页面
-                    </Button>
-                    <Button
-                      size="small"
-                      disabled={
-                        w.busy ||
-                        !!f.supplement_operation_id ||
-                        f.active_state === "superseded" ||
-                        f.parse_state === "processing"
-                      }
-                      onClick={() =>
-                        void w.mutate(mutation(`/files/${f.file_id}/parse`, {}))
-                      }
-                    >
-                      {f.parse_state === "succeeded" ? "重新解析" : "解析"}
-                    </Button>
-                  </Space>
-                ),
-              },
-            ]}
-            locale={{ emptyText: "尚无文件" }}
-          />
-        </div>
-      </div>
-    </>
-  );
-  const materials = (
-    <>
-      <Space wrap className="section-gap">
-        <Select
-          aria-label="材料标签筛选"
-          value={tag}
-          onChange={setTag}
-          options={[{ value: "all", label: "全部材料 / 混放" }, ...options]}
-          style={{ width: 210 }}
-        />
-        <Checkbox
-          checked={history}
-          onChange={(e) => setHistory(e.target.checked)}
-        >
-          包含历史 / 暂存
+        <Checkbox checked={history} onChange={(e) => setHistory(e.target.checked)}>
+          包含历史版本
         </Checkbox>
-        <Button
-          disabled={w.busy || mids.length < 2}
-          onClick={() => {
-            setGroup(true);
-            setEditRevision(w.project.input_revision);
-            groupForm.resetFields();
-            setMemberRoles({});
-            setRelation("same_document");
-          }}
-        >
-          归组所选材料（{mids.length}）
+        <span className="filter-count">共 {catalog.length} 项</span>
+      </div>
+
+      <div className="group-bar">
+        <div>
+          <b>整理材料</b>
+          <span>把同一份文件的多页，或同一事项的合同、发票、验收材料合成一组。</span>
+        </div>
+        <Select
+          mode="multiple"
+          allowClear
+          maxTagCount="responsive"
+          placeholder="选择要归组的材料"
+          value={mids}
+          onChange={setMids}
+          options={current.map((m) => ({ value: m.material_id, label: cleanText(m.title) }))}
+          className="group-select"
+        />
+        <Button disabled={mids.length < 2 || w.busy} onClick={() => openGroup(mids)}>
+          归组所选（{mids.length}）
         </Button>
-      </Space>
-      <Alert
-        type="warning"
-        message="分类、标签和归组只表达组织关系，不认证真实性或可用性。待复核材料继续保持待复核。"
-      />
+      </div>
+
       {suggestions.length > 0 && (
-        <Card size="small" className="section-gap" title="AI 归组建议（必须人工确认）">
-          <Alert
-            type="info"
-            showIcon
-            message="建议来自当前 WF02 的页面/资产引用，不自动建组，也不把截图数量当业绩数量。"
-          />
+        <details className="suggestion-block">
+          <summary>
+            系统发现 {suggestions.length} 组可能相关的材料
+            <span className="muted">需要人工核对</span>
+          </summary>
+          <p className="muted">
+            这些只是根据页面和材料内容给出的整理建议，不会自动建立关系，也不代表材料真实或齐全。
+          </p>
           {suggestions.map((s: Bag, index: number) => (
-            <div className="source-block" key={`${s.reason}-${index}`}>
-              <strong>{label(s.relation_kind)}</strong>
-              <p>{s.reason}</p>
-              <Space wrap>
-                {(s.member_material_ids || []).map((id: string) => (
-                  <span key={id}>
-                    {w.materials.find((m) => m.material_id === id)?.title || id}
-                  </span>
-                ))}
-              </Space>
-              <Space wrap className="section-gap">
+            <div className="suggestion-item" key={`${s.reason}-${index}`}>
+              <div>
+                <strong>{suggestionTitle(s.relation_kind)}</strong>
+                <p>{cleanText(s.reason)}</p>
+                <span className="muted">
+                  {(s.member_material_ids || [])
+                    .map((id: string) => materialMap.get(id)?.title)
+                    .filter(Boolean)
+                    .join("、")}
+                </span>
+              </div>
+              <Space>
                 <Button
                   size="small"
                   type="primary"
+                  disabled={w.busy}
                   onClick={() => {
-                    const members = (s.member_material_ids || []).filter(
-                      (id: string) =>
-                        w.materials.some(
-                          (m) =>
-                            m.material_id === id &&
-                            m.artifact_state === "current",
-                        ),
-                    );
-                    if (members.length < 2) return;
-                    setMids(members);
-                    setGroup(true);
-                    setEditRevision(w.project.input_revision);
-                    setMemberRoles({});
-                    setRelation(
-                      s.relation_kind === "duplicate_views"
-                        ? "duplicate_views"
-                        : s.relation_kind,
-                    );
-                    groupForm.setFieldsValue({
-                      title: `AI建议：${s.relation_kind}`,
-                      material_type: "performance_package",
-                      relation_kind: s.relation_kind,
-                      reason: s.reason,
+                    const ids = (s.member_material_ids || []).filter((id: string) => {
+                      const m = materialMap.get(id);
+                      return m && m.artifact_state === "current";
                     });
+                    if (ids.length < 2) return;
+                    openGroup(
+                      ids,
+                      suggestionTitle(s.relation_kind),
+                      s.relation_kind === "duplicate_views" ? "duplicate_views" : "same_document",
+                    );
                   }}
                 >
-                  采用建议并核对
+                  核对并归组
                 </Button>
                 <Button
                   size="small"
                   onClick={() =>
-                    setIgnoredSuggestions((old) => [
-                      ...old,
-                      String(s.reason),
-                    ])
+                    setIgnoredSuggestions((old) => [...old, String(s.reason)])
                   }
                 >
                   忽略
@@ -426,825 +415,947 @@ export default function Materials() {
               </Space>
             </div>
           ))}
-        </Card>
+        </details>
       )}
-      <Card
-        size="small"
-        className="section-gap"
-        title="页级画像 / 疑似水印 / 缺页与重复提示"
-        extra={
-          <Button
-            size="small"
-            loading={profileLoading}
-            disabled={w.busy}
-            onClick={async () => {
-              setProfileLoading(true);
-              try {
-                setProfile(
-                  await get<Bag>(
-                    `/projects/${w.project.project_id}/material-profile`,
-                  ),
-                );
-              } finally {
-                setProfileLoading(false);
-              }
-            }}
-          >
-            重新读取
-          </Button>
-        }
-      >
-        <Alert
-          type="info"
-          showIcon
-          message="只读画像：水印字样、缺页和重复均是提示，不修改材料，也不作为事实或删除依据。"
-        />
-        {!pageProfile ? (
-          <p className="muted">
-            尚无画像。完成材料提取后自动生成，也可点击“重新读取”。
+
+      {visibleMaterials.length ? (
+        <div className="material-grid">
+          {visibleMaterials.map((m) => (
+            <MaterialCard key={m.material_id} material={m} files={m.file_ids.map((id) => fileMap.get(id)).filter(Boolean) as FileRecord[]} open={() => setSelected(m)} />
+          ))}
+        </div>
+      ) : (
+        <div className="empty-panel">
+          <div className="empty-illustration" aria-hidden="true">▤</div>
+          <h3>{current.length ? "没有符合筛选条件的材料" : "还没有材料"}</h3>
+          <p>
+            {current.length
+              ? "可以清除筛选，或切换到“原件与识别”查看上传的文件。"
+              : "先上传营业执照、资质证书、合同等原件，再识别成材料。"}
           </p>
-        ) : pageProfile.error ? (
-          <Alert type="warning" message={`画像生成失败：${pageProfile.error}`} />
-        ) : (
-          <>
-            <p>
-              {(pageProfile.files || []).length} 份文件 ·{" "}
-              {(pageProfile.group_candidates || []).length} 条分组提示 ·{" "}
-              {(pageProfile.duplicate_candidates || []).length} 条重复提示 ·{" "}
-              {(pageProfile.continuity || []).filter((c: Bag) => c.question)
-                .length}{" "}
-              份存在页码疑问
-            </p>
-            {pageProfile.quality_summary && (
-              <p className="muted">
-                {pageProfile.quality_summary.pages} 页 · 低文字{" "}
-                {pageProfile.quality_summary.low_text_pages} 页 · 缺图{" "}
-                {pageProfile.quality_summary.missing_image_pages} 页 · 疑似水印{" "}
-                {pageProfile.quality_summary.watermark_suspected_pages} 页
-              </p>
-            )}
-            {(pageProfile.group_candidates || []).map((g: Bag, i: number) => (
-              <div key={`group-${i}`} className="source-block">
-                <strong>分组提示：{label(g.relation_hint)}（需人工建组）</strong>
-                <p>{g.reason}</p>
-                <small>
-                  {(g.members || [])
-                    .map(
-                      (m: Bag) =>
-                        `${m.original_name} 第${m.page_index}页${
-                          m.printed_page_no ? `（印刷页码 ${m.printed_page_no}）` : ""
-                        }`,
-                    )
-                    .join(" · ")}
-                </small>
+          <Button type="primary" onClick={() => (current.length ? resetFilters() : setUploadOpen(true))}>
+            {current.length ? "清除筛选" : "上传原件"}
+          </Button>
+        </div>
+      )}
+      {visibleMaterials.length < catalog.length && (
+        <div className="load-more">
+          <Button onClick={() => setVisible((n) => n + 12)}>显示更多（还有 {catalog.length - visibleMaterials.length} 项）</Button>
+        </div>
+      )}
+    </>
+  );
+
+  function resetFilters() {
+    setQuery("");
+    setTypeFilter("all");
+    setStateFilter("all");
+    setHistory(false);
+  }
+
+  const filePanel = (
+    <>
+      <div className="step-guide">
+        <div className={w.files.length ? "done" : "active"}>
+          <span>1</span>
+          <div><b>上传原件</b><small>招标文件、证书、合同等</small></div>
+        </div>
+        <div className={w.files.some((f) => f.parse_state === "succeeded") ? "done" : w.files.length ? "active" : ""}>
+          <span>2</span>
+          <div><b>识别文件</b><small>读取文字和页面</small></div>
+        </div>
+        <div className={w.materials.length ? "done" : ""}>
+          <span>3</span>
+          <div><b>整理成材料</b><small>选择文件后提取</small></div>
+        </div>
+      </div>
+
+      <div className="file-toolbar">
+        <div>
+          <Button type="primary" onClick={() => setUploadOpen(true)}>上传原件</Button>
+          <span className="muted">支持 PDF、图片和 Word；Word 建议同时提供 PDF。</span>
+        </div>
+        <div className="file-kind-filter">
+          {[
+            ["all", `全部 ${w.files.length}`],
+            ["material", `材料 ${w.files.filter((f) => f.source_kind === "material").length}`],
+            ["tender", `招标文件 ${w.files.filter((f) => f.source_kind === "tender").length}`],
+          ].map(([key, text]) => (
+            <button key={key} className={fileKind === key ? "active" : ""} onClick={() => setFileKind(key)}>
+              {text}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {fileIds.length > 0 && (
+        <div className={`extract-bar${!extractKind ? " is-warning" : ""}`}>
+          <div>
+            <b>已选 {selectedFiles.length} 份文件</b>
+            <span>
+              {!extractKind
+                ? "招标文件和材料文件不能一起提取，请只选择同一用途。"
+                : extractKind === "tender"
+                  ? "将从中提取招标要求。"
+                  : "将识别为材料，并保留原页和来源。"}
+            </span>
+            {extractKind === "material" && (
+              <div className="package-line">
+                <Checkbox checked={packageMode} onChange={(e) => setPackageMode(e.target.checked)}>
+                  这些文件是同一套材料
+                </Checkbox>
+                {packageMode && (
+                  <Input
+                    value={packageTitle}
+                    onChange={(e) => setPackageTitle(e.target.value)}
+                    placeholder="给这套材料起个名字，例如：某项目合同、发票与验收"
+                    className="package-title"
+                  />
+                )}
               </div>
-            ))}
-            {(pageProfile.continuity || [])
-              .filter((c: Bag) => c.question)
-              .map((c: Bag, i: number) => (
-                <Alert
-                  key={`${c.file_id}-${i}`}
-                  type="warning"
-                  message={c.question}
-                  description={`文件 ${c.file_id} · 缺页 ${(c.missing || []).join("、") || "无"}`}
-                />
-              ))}
-            {(pageProfile.duplicate_candidates || []).map(
-              (d: Bag, i: number) => (
-                <div key={i} className="source-block">
-                  <strong>重复提示</strong>
-                  <p>{d.reason}</p>
-                  <small>
-                    {d.left?.file_id} 第{d.left?.page_index}页 ↔{" "}
-                    {d.right?.file_id} 第{d.right?.page_index}页
-                    {d.text_similarity != null
-                      ? ` · 文字相似度 ${d.text_similarity}`
-                      : ""}
-                  </small>
-                </div>
-              ),
             )}
-            {(pageProfile.files || []).map((f: Bag) => (
-              <details key={f.file_id} className="json-detail">
-                <summary>
-                  {f.original_name} · {f.page_count ?? "?"}页 ·{" "}
-                  {(f.pages || []).filter((p: Bag) => p.watermark_suspected)
-                    .length}{" "}
-                  页疑似水印
-                </summary>
-                <Table
-                  size="small"
-                  pagination={false}
-                  rowKey={(p: Bag) => `${p.file_id}-${p.page_index}`}
-                  dataSource={f.pages || []}
-                  columns={[
-                    { title: "物理页", dataIndex: "page_index" },
-                    { title: "印刷页码", dataIndex: "printed_page_no" },
-                    {
-                      title: "类别提示",
-                      dataIndex: "likely_doc_type",
-                      render: (v) => (v ? label(v) : "未判断"),
-                    },
-                    {
-                      title: "疑似水印",
-                      dataIndex: "watermark_hints",
-                      render: (v: string[]) =>
-                        (v || []).join("、") || "未检测到字样",
-                    },
-                    {
-                      title: "质量",
-                      render: (_, p: Bag) => (
-                        <Space>
-                          {p.low_text && <Status value="partial" />}
-                          {p.image_state !== "ready" && (
-                            <Status value="needs_review" />
-                          )}
-                        </Space>
-                      ),
-                    },
-                  ]}
-                />
-              </details>
-            ))}
-          </>
-        )}
-      </Card>
+          </div>
+          <Button
+            type="primary"
+            loading={w.busy}
+            disabled={!extractKind || extracting}
+            onClick={() => void extractSelected()}
+          >
+            {extractKind === "tender" ? "提取招标要求" : "识别所选材料"}
+          </Button>
+        </div>
+      )}
+
       <Table
-        rowKey="material_id"
-        dataSource={catalog}
+        rowKey="file_id"
+        dataSource={filteredFiles}
+        scroll={{ x: 900 }}
+        pagination={{ pageSize: 12, showSizeChanger: false }}
         rowSelection={{
-          selectedRowKeys: mids,
-          onChange: setMids,
-          getCheckboxProps: (m) => ({
-            disabled: m.artifact_state !== "current",
+          selectedRowKeys: fileIds,
+          onChange: setFileIds,
+          getCheckboxProps: (f: FileRecord) => ({
+            disabled:
+              !!f.supplement_operation_id ||
+              f.active_state === "superseded" ||
+              f.parse_state !== "succeeded",
           }),
         }}
-        pagination={{ pageSize: 12 }}
         columns={[
           {
-            title: "材料 / 标签",
-            render: (_, m) => (
-              <>
-                <Button type="link" onClick={() => setSelected(m)}>
-                  {m.title}
-                </Button>
-                <div>
-                  {m.labels.map((v) => (
-                    <Status key={v} value={v} />
-                  ))}
+            title: "文件",
+            width: 330,
+            render: (_: unknown, f: FileRecord) => (
+              <div className="file-name-cell">
+                <strong>{cleanText(f.original_name)}</strong>
+                {f.relative_path && f.relative_path !== f.original_name && (
+                  <span className="muted">{cleanText(f.relative_path)}</span>
+                )}
+                <div className="mini-tags">
+                  <Tag bordered={false} className="mini-tag">
+                    {f.source_kind === "tender" ? "招标文件" : "材料"}
+                  </Tag>
+                  {f.version_no > 1 && <Tag bordered={false} className="mini-tag">第 {f.version_no} 版</Tag>}
+                  {f.supplement_operation_id && <Tag bordered={false} className="mini-tag is-muted">补充上传</Tag>}
                 </div>
-                <small>{m.material_id}</small>
-              </>
+              </div>
             ),
           },
           {
-            title: "主体 / 人员",
-            render: (_, m) => (
-              <>
-                {m.entity_name || "主体未知"}
-                <br />
-                {m.person_name}
-              </>
+            title: "页数",
+            width: 80,
+            render: (_: unknown, f: FileRecord) => (f.page_count != null ? `${f.page_count} 页` : "—"),
+          },
+          {
+            title: "处理状态",
+            width: 150,
+            render: (_: unknown, f: FileRecord) => (
+              <div className="status-stack">
+                <Status value={f.parse_state} meta={fileStatus(f)} />
+                {f.parse_state === "failed" && <span className="tiny-warning">可以重新识别</span>}
+              </div>
             ),
           },
           {
-            title: "版本 / 提取",
-            render: (_, m) => (
-              <>
-                <Status value={m.artifact_state} />
-                <Status value={m.extraction_state} />
-                <Status
-                  value={
-                    m.provenance.call?.is_simulated
-                      ? "模拟AI材料"
-                      : m.provenance.call?.provider ||
-                        m.provenance.origin_kind ||
-                        "来源待核对"
-                  }
-                />
-                <Status value={m.relation_kind} />
-              </>
-            ),
-          },
-          {
-            title: "文件说明",
-            render: (_, m) => (
-              <Typography.Paragraph
-                ellipsis={{ rows: 2 }}
-                style={{ marginBottom: 0, maxWidth: 320 }}
-              >
-                {m.provenance.description || "未生成文件说明"}
-              </Typography.Paragraph>
-            ),
-          },
-          {
-            title: "疑问",
-            render: (_, m) => m.questions.join("；") || "未记录疑问",
-          },
-          {
-            title: "来源文件",
-            render: (_, m) => (
-              <Space direction="vertical">
-                {m.file_ids.map((fid) => (
-                  <Button
-                    size="small"
-                    key={fid}
-                    onClick={() =>
-                      setViewFile(w.files.find((f) => f.file_id === fid))
-                    }
-                  >
-                    {w.files.find((f) => f.file_id === fid)?.original_name ||
-                      fid}
-                  </Button>
-                ))}
+            title: "操作",
+            width: 220,
+            render: (_: unknown, f: FileRecord) => (
+              <Space wrap size={4}>
+                <Button size="small" onClick={() => setViewFile(f)}>查看原文</Button>
+                <Button
+                  size="small"
+                  disabled={w.busy || !!f.supplement_operation_id || f.active_state === "superseded" || f.parse_state === "processing"}
+                  onClick={() => void parseFile(f)}
+                >
+                  {f.parse_state === "succeeded" ? "重新识别" : "识别文件"}
+                </Button>
               </Space>
             ),
           },
         ]}
-        expandable={{
-          expandedRowRender: (m) => (
-            <Details
-              value={{
-                members: m.group_members,
-                canonical: m.canonical_member_id,
-                coverage: m.provenance.coverage,
-                questions: m.questions,
-              }}
-              title="归组 / canonical / 覆盖"
-            />
-          ),
-        }}
+        locale={{ emptyText: "还没有文件。先上传原件，再识别文件。" }}
       />
+
+      <div className="profile-block">
+        <div>
+          <b>原件检查</b>
+          <span>检查缺页、重复页和疑似水印，不会修改或删除文件。</span>
+        </div>
+        <Button size="small" loading={profileLoading} onClick={() => void loadProfile()}>
+          检查页面完整性
+        </Button>
+      </div>
+      {error && <p className="form-error">{error}</p>}
+      {profile && <ProfileSummary profile={profile} files={w.files} />}
+
+      {w.files.length > 0 && (
+        <details className="tree-block">
+          <summary>按原目录查看</summary>
+          <FileTree files={w.files} open={setViewFile} />
+        </details>
+      )}
     </>
   );
+
   return (
-    <>
-      <div className="page-heading">
+    <div className="materials-page">
+      <div className="page-head">
         <div>
-          <Typography.Title level={3}>文件与材料</Typography.Title>
-          <p>保留原目录、文件版本、识别来源与处理缺口。</p>
+          <span className="eyebrow">材料库</span>
+          <h1>把原件整理成可核验的材料</h1>
+          <p>保留原目录和页码；识别、分类和归组只帮助整理，不代替对原件和签章的核对。</p>
         </div>
-        <span>
-          {w.files.length} 份原件 ·{" "}
-          {w.materials.filter((m) => m.artifact_state === "current").length}{" "}
-          项当前目录
-        </span>
+        <Button type="primary" size="large" onClick={() => setUploadOpen(true)}>
+          上传原件
+        </Button>
       </div>
-      <Card>
-        <Tabs
-          items={[
-            { key: "files", label: "原目录与上传", children: files },
-            { key: "materials", label: "材料 / 标签视图", children: materials },
-          ]}
-        />
-      </Card>
+
+      <div className="view-switch">
+        <button className={tab === "materials" ? "active" : ""} onClick={() => setTab("materials")}>
+          材料 <span>{current.length}</span>
+        </button>
+        <button className={tab === "files" ? "active" : ""} onClick={() => setTab("files")}>
+          原件与识别 <span>{w.files.length}</span>
+        </button>
+      </div>
+
+      {tab === "materials" ? materialPanel : filePanel}
+
       {viewFile && (
-        <Source
-          pid={w.project.project_id}
-          file={viewFile}
-          close={() => setViewFile(undefined)}
-        />
+        <Source pid={w.project.project_id} file={viewFile} close={() => setViewFile(undefined)} />
       )}
+
       <Drawer
-        title="材料字段与来源"
-        width={760}
+        width={740}
         open={!!selected}
-        onClose={() => {
-          setSelected(undefined);
-          setMode(undefined);
-        }}
+        onClose={() => setSelected(undefined)}
+        title={selected ? cleanText(selected.title) : "材料详情"}
+        className="detail-drawer"
       >
-        {w.notice}
         {selected && (
-          <>
-            <Typography.Title level={4}>{selected.title}</Typography.Title>
-            <Typography.Paragraph>
-              {selected.provenance.description || "未生成文件说明"}
-            </Typography.Paragraph>
-            <Status value={selected.extraction_state} />
-            <Status
-              value={
-                selected.provenance.call?.is_simulated
-                  ? "模拟AI材料"
-                  : selected.provenance.call?.provider ||
-                    selected.provenance.origin_kind ||
-                    "来源待核对"
-              }
-            />
-            <Status value={selected.artifact_state} />
-            <p>{selected.questions.join("；")}</p>
-            <Space>
-              <Button
-                disabled={w.busy || selected.artifact_state !== "current"}
-                onClick={() => {
-                  setMode("classification");
-                  setEditRevision(w.project.input_revision);
-                  form.setFieldsValue({
-                    material_type: selected.material_type,
-                    labels: selected.labels,
-                    reason: "",
-                  });
-                }}
-              >
-                订正分类 / 标签
+          <div className="detail-content">
+            <div className="mini-tags">
+              <Tag bordered={false} className="mini-tag">{label(selected.material_type)}</Tag>
+              <Status value={selected.extraction_state} meta={materialStatus(selected.extraction_state)} />
+              {selected.artifact_state !== "current" && (
+                <Tag bordered={false} className="mini-tag is-muted">历史版本</Tag>
+              )}
+              {selected.provenance?.call?.is_simulated && (
+                <Tag bordered={false} className="mini-tag is-warning">模拟识别</Tag>
+              )}
+            </div>
+            <p className="detail-lead">{materialSummary(selected)}</p>
+            <p className="muted">主体：{materialSubject(selected)}</p>
+
+            <Space wrap className="detail-actions">
+              <Button disabled={w.busy || selected.artifact_state !== "current"} onClick={() => beginPanel("class")}>
+                订正分类
               </Button>
               <Button
-                disabled={
-                  w.busy ||
-                  selected.artifact_state !== "current" ||
-                  !selected.facts.length
-                }
-                onClick={() => {
-                  setMode("corrections");
-                  setEditRevision(w.project.input_revision);
-                  form.resetFields();
-                }}
+                disabled={w.busy || selected.artifact_state !== "current" || !selected.facts.some((f) => f.source_refs?.length)}
+                onClick={() => beginPanel("correct")}
               >
-                人工字段订正
+                修改识别结果
               </Button>
               <Button
-                disabled={
-                  w.busy ||
-                  selected.artifact_state !== "current" ||
-                  !selected.facts.some((f) => f.source_refs?.length)
-                }
-                onClick={() => {
-                  setConfirmRows(
-                    selected.facts
-                      .filter((f) => f.source_refs?.length)
-                      .map((f) => ({
-                        fact_id: f.fact_id,
-                        source_block_id: f.source_refs[0].block_id,
-                        text: String(
-                          f.raw_value ?? f.source_refs[0].quote ?? "",
-                        ),
-                        normalized: JSON.stringify(
-                          f.normalized_value ?? f.raw_value ?? "",
-                        ),
-                        checked: true,
-                      })),
-                  );
-                  setAcceptQuestions(false);
-                  confirmForm.resetFields();
-                }}
+                disabled={w.busy || selected.artifact_state !== "current" || !selected.facts.some((f) => f.source_refs?.length)}
+                onClick={() => beginPanel("confirm")}
               >
-                逐字段看图确认
+                逐项核对
               </Button>
             </Space>
-            {selected.facts.map((f) => (
-              <div className="source-block" key={f.fact_id}>
-                <strong>{f.field_key}</strong>
-                <p>
-                  原始值：{String(f.raw_value ?? "未知")}
-                  <br />
-                  规范值：{JSON.stringify(f.normalized_value)} {f.unit}
-                </p>
-                <Status value={f.extraction_state} />
-                <References refs={f.source_refs} open={w.source} />
-                <Details value={f} title="字段、原文与来源方法" />
+
+            <section className="detail-section">
+              <h3>识别到的信息</h3>
+              <div className="fact-list">
+                {materialFacts(selected, 6).map((fact, i) => (
+                  <div className="fact-row" key={`${fact.key}-${i}`}>
+                    <span>{fact.label}</span>
+                    <strong>{fact.value}</strong>
+                    {fact.ref && <References refs={[fact.ref]} open={w.source} compact />}
+                  </div>
+                ))}
               </div>
-            ))}
-            {selected.material_type === "credit_query" && (
-              <Card
-                className="section-gap"
-                size="small"
-                title="信用查询逐项核对（空白/未加载 ≠ 无记录）"
-              >
-                <Table
-                  size="small"
-                  pagination={false}
-                  rowKey={(f: Bag) => String(f.fact_id)}
-                  dataSource={selected.facts}
-                  columns={[
-                    {
-                      title: "字段",
-                      dataIndex: "field_key",
-                      render: (v) => <code>{v}</code>,
-                    },
-                    {
-                      title: "原文 / 规范值",
-                      render: (_, f: Bag) => (
-                        <>
-                          <div>{String(f.raw_value ?? "—")}</div>
-                          <small className="muted">
-                            {JSON.stringify(f.normalized_value)}
-                          </small>
-                        </>
-                      ),
-                    },
-                    {
-                      title: "状态",
-                      dataIndex: "extraction_state",
-                      render: (v) => <Status value={v} />,
-                    },
-                  ]}
-                />
-                <p className="muted">
-                  主体、事项、网站、查询时间、结果五项分别核对；网页空白、验证码/登录阻断或主体被裁切时不得写成“没有记录”。查询日期未显示时保留疑问，不能补造日期。
-                </p>
-              </Card>
+              {selected.facts.length > 6 && (
+                <details className="more-facts">
+                  <summary>查看全部 {selected.facts.length} 项信息</summary>
+                  {selected.facts.map((f, i) => (
+                    <div className="fact-row" key={`${f.fact_id}-${i}`}>
+                      <span>{fieldLabel(f.field_key)}</span>
+                      <strong>{factValue(f)}</strong>
+                      <Status value={f.extraction_state} meta={materialStatus(f.extraction_state)} />
+                      <References refs={f.source_refs || []} open={w.source} compact />
+                    </div>
+                  ))}
+                </details>
+              )}
+              {!selected.facts.length && <p className="muted">没有识别到结构化信息，请直接查看原件。</p>}
+            </section>
+
+            {userNotes(selected.questions).length > 0 && (
+              <section className="detail-section">
+                <h3>需要核对的地方</h3>
+                <ul className="plain-list warning-list">
+                  {userNotes(selected.questions).map((q, i) => (
+                    <li key={i}>{q}</li>
+                  ))}
+                </ul>
+              </section>
             )}
-            {confirmRows.length > 0 && (
-              <Card
-                className="section-gap"
-                title="逐字段看图确认（生成人工来源并递增版本）"
-              >
+
+            <section className="detail-section">
+              <h3>来源文件</h3>
+              <div className="source-file-list">
+                {selected.file_ids.map((id) => {
+                  const file = fileMap.get(id);
+                  return file ? (
+                    <Button key={id} size="small" onClick={() => setViewFile(file)}>
+                      {cleanText(file.original_name)}
+                    </Button>
+                  ) : null;
+                })}
+              </div>
+            </section>
+
+            {selected.group_members?.length > 0 && (
+              <section className="detail-section">
+                <h3>材料关系</h3>
+                <p>{label(selected.relation_kind)}</p>
+                <ul className="plain-list">
+                  {selected.group_members.map((member: Bag, i: number) => {
+                    const m = memberMap(member, materialMap);
+                    return (
+                      <li key={i}>
+                        {m?.title || cleanText(member.title) || "材料"}
+                        {member.member_role ? ` · ${label(member.member_role)}` : ""}
+                        {m?.material_id === selected.canonical_member_id ? " · 主材料" : ""}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
+            {panel === "class" && (
+              <section className="inline-panel">
+                <h3>订正分类</h3>
+                <Form form={classForm} layout="vertical" onFinish={async (values) => {
+                  const result = await w.mutate(
+                    mutation(`/materials/${selected.material_id}/classification`, {
+                      expected_input_revision: editRevision,
+                      material_type: values.material_type,
+                      labels: values.labels,
+                      reason: values.reason,
+                    }),
+                  );
+                  if (result) {
+                    setSelected(result as Material);
+                    setPanel(undefined);
+                  }
+                }}>
+                  <Form.Item label="主类别" name="material_type" rules={[{ required: true }]}>
+                    <Select showSearch optionFilterProp="label" options={typeOptions} />
+                  </Form.Item>
+                  <Form.Item label="标签" name="labels" rules={[{ required: true }]}>
+                    <Select mode="multiple" options={typeOptions} />
+                  </Form.Item>
+                  <Form.Item label="修改理由" name="reason" rules={[{ required: true }]}>
+                    <Input.TextArea placeholder="例如：系统把合同归成了产品资料，实际是业绩合同。" />
+                  </Form.Item>
+                  <PanelActions w={w} close={() => setPanel(undefined)} />
+                </Form>
+              </section>
+            )}
+
+            {panel === "correct" && (
+              <section className="inline-panel">
+                <h3>修改识别结果</h3>
+                {(() => {
+                  const facts = (selected.facts || []).filter((f) => f.source_refs?.length);
+                  const complex = correctFact && typeof correctFact.normalized_value === "object" && correctFact.normalized_value !== null;
+                  return (
+                    <>
+                      <Form.Item label="选择需要校正的信息">
+                        <Select
+                          value={correctFact?.fact_id}
+                          placeholder="选择一项"
+                          options={facts.map((f) => ({
+                            value: f.fact_id,
+                            label: `${fieldLabel(f.field_key)}：${factValue(f)}`,
+                          }))}
+                          onChange={(value) => {
+                            const fact = facts.find((f) => f.fact_id === value);
+                            setCorrectFact(fact);
+                            correctForm.resetFields();
+                            if (fact) fillCorrection(fact, correctForm);
+                          }}
+                        />
+                      </Form.Item>
+                      {complex ? (
+                        <Alert
+                          type="info"
+                          showIcon
+                          message="这项信息包含多个值，暂不支持在页面直接校正"
+                          description="请保留原样并在复核意见中说明，避免误改结构化内容。"
+                        />
+                      ) : (
+                        <Form form={correctForm} layout="vertical" onFinish={async (values) => {
+                          if (!correctFact) return;
+                          const normalized = correctedValue(correctFact, values.value);
+                          const result = await w.mutate(
+                            mutation(`/materials/${selected.material_id}/corrections`, {
+                              expected_input_revision: editRevision,
+                              reason: values.reason,
+                              corrections: [{
+                                fact_id: correctFact.fact_id,
+                                source_block_id: correctFact.source_refs[0].block_id,
+                                transcription_text: values.transcription_text,
+                                normalized_value: normalized,
+                                unit: values.unit || null,
+                              }],
+                            }),
+                          );
+                          if (result) {
+                            setSelected(result as Material);
+                            setPanel(undefined);
+                          }
+                        }}>
+                          <div className="current-value">
+                            <span>当前识别</span>
+                            <strong>{correctFact ? factValue(correctFact) : "—"}</strong>
+                          </div>
+                          <Form.Item
+                            label="原件上的原文"
+                            name="transcription_text"
+                            rules={[{ required: true }]}
+                            extra="按原件逐字录入，不要补造看不到的内容。"
+                          >
+                            <Input.TextArea rows={2} placeholder="按原件逐字录入" />
+                          </Form.Item>
+                          <Form.Item
+                            label="核验用的标准值"
+                            name="value"
+                            rules={[{ required: true }]}
+                            extra="核验时使用的写法；没有特别格式时与原文一致即可。"
+                          >
+                            <Input placeholder="例如：企业全称、证书编号或日期" />
+                          </Form.Item>
+                          <Form.Item label="单位（没有就留空）" name="unit">
+                            <Input placeholder="例如：万元、天" />
+                          </Form.Item>
+                          <Form.Item label="修改理由" name="reason" rules={[{ required: true }]}>
+                            <Input.TextArea placeholder="说明原件上实际写的是什么，以及为什么要改。" />
+                          </Form.Item>
+                          <PanelActions w={w} close={() => setPanel(undefined)} />
+                        </Form>
+                      )}
+                    </>
+                  );
+                })()}
+              </section>
+            )}
+
+            {panel === "confirm" && (
+              <section className="inline-panel">
+                <h3>逐项核对</h3>
                 <Alert
                   type="info"
                   showIcon
-                  message="请点开右侧原页逐字段核对；确认只证明你看到了该值，不认证签章、网站或材料真实性。"
+                  message="只确认你亲眼看到的原文"
+                  description="确认会记录人工来源；它不认证签章、网站或材料真实性。签章、网页状态和材料完整性仍需另行核对。"
                 />
-                <p>
-                  当前材料仍为 <Status value={selected.extraction_state} />
-                  。只有全部字段都有人工来源、覆盖完整、非模拟调用且疑问已处理时才会转为可用；否则继续待复核。
-                </p>
-                {confirmRows.map((row, index) => (
-                  <div className="source-block" key={row.fact_id}>
-                    <Checkbox
-                      checked={row.checked}
-                      onChange={(e) =>
-                        setConfirmRows((old) =>
-                          old.map((item, i) =>
-                            i === index
-                              ? { ...item, checked: e.target.checked }
-                              : item,
-                          ),
-                        )
-                      }
-                    >
-                      <strong>
-                        {
-                          selected.facts.find((f) => f.fact_id === row.fact_id)
-                            ?.field_key
+                {confirmRows.map((row, index) => {
+                  const fact = selected.facts.find((f) => f.fact_id === row.fact_id);
+                  return (
+                    <div className="confirm-row" key={row.fact_id}>
+                      <Checkbox
+                        checked={row.checked}
+                        onChange={(e) =>
+                          setConfirmRows((old) =>
+                            old.map((item, i) => (i === index ? { ...item, checked: e.target.checked } : item)),
+                          )
                         }
-                      </strong>
-                    </Checkbox>
-                    <Input
-                      addonBefore="确认原文"
-                      value={row.text}
-                      onChange={(e) =>
-                        setConfirmRows((old) =>
-                          old.map((item, i) =>
-                            i === index
-                              ? { ...item, text: e.target.value }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <Input
-                      addonBefore="规范值 JSON"
-                      value={row.normalized}
-                      onChange={(e) =>
-                        setConfirmRows((old) =>
-                          old.map((item, i) =>
-                            i === index
-                              ? { ...item, normalized: e.target.value }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                ))}
-                <Form
-                  form={confirmForm}
-                  layout="vertical"
-                  onFinish={async (values) => {
-                    const selectedRows = confirmRows.filter((r) => r.checked);
-                    if (!selectedRows.length) {
-                      message.error("至少选择一个已核对的字段");
-                      return;
-                    }
-                    const confirmations = [];
-                    for (const row of selectedRows) {
-                      let normalized;
-                      try {
-                        normalized = JSON.parse(row.normalized);
-                      } catch {
-                        message.error(
-                          `字段 ${row.fact_id} 的规范值不是合法 JSON；文本请加双引号`,
-                        );
-                        return;
-                      }
-                      confirmations.push({
+                      >
+                        <strong>{row.field}</strong>
+                      </Checkbox>
+                      <div className="confirm-value">{row.value}</div>
+                      <Input
+                        addonBefore="你看到的原文"
+                        value={row.text}
+                        onChange={(e) =>
+                          setConfirmRows((old) =>
+                            old.map((item, i) => (i === index ? { ...item, text: e.target.value } : item)),
+                          )
+                        }
+                      />
+                      {(fact?.source_refs?.length || 0) > 0 && <References refs={fact?.source_refs || []} open={w.source} compact />}
+                    </div>
+                  );
+                })}
+                {selected.facts.length > confirmRows.length && (
+                  <p className="muted">
+                    有 {selected.facts.length - confirmRows.length} 项信息没有可定位的原文，不能在这里确认。
+                  </p>
+                )}
+                <Form form={confirmForm} layout="vertical" onFinish={async (values) => {
+                  const selectedRows = confirmRows.filter((r) => r.checked);
+                  if (!selectedRows.length) {
+                    setError("至少选择一项已经核对的信息。");
+                    return;
+                  }
+                  const result = await w.mutate(
+                    mutation(`/materials/${selected.material_id}/confirmations`, {
+                      expected_input_revision: editRevision,
+                      reason: values.reason,
+                      accept_questions: acceptQuestions,
+                      confirmations: selectedRows.map((row) => ({
                         fact_id: row.fact_id,
                         source_block_id: row.source_block_id,
                         transcription_text: row.text,
-                        normalized_value: normalized,
-                      });
-                    }
-                    const result = await w.mutate(
-                      mutation(`/materials/${selected.material_id}/confirmations`, {
-                        expected_input_revision: editRevision,
-                        reason: values.reason,
-                        accept_questions: acceptQuestions,
-                        confirmations,
-                      }),
-                    );
-                    if (result) {
-                      setSelected(result as Material);
-                      setConfirmRows([]);
-                    }
-                  }}
-                >
-                  <Form.Item
-                    label="确认理由 / 核对说明"
-                    name="reason"
-                    rules={[{ required: true }]}
-                  >
-                    <Input.TextArea />
+                        normalized_value: row.normalized,
+                      })),
+                    }),
+                  );
+                  if (result) {
+                    setSelected(result as Material);
+                    setPanel(undefined);
+                    setConfirmRows([]);
+                  }
+                }}>
+                  <Form.Item label="核对说明" name="reason" rules={[{ required: true }]}>
+                    <Input.TextArea placeholder="例如：已对照原件逐项核对，证书在有效期内。" />
                   </Form.Item>
-                  <Checkbox
-                    checked={acceptQuestions}
-                    onChange={(e) => setAcceptQuestions(e.target.checked)}
-                  >
-                    我已核对并接受当前疑问（仅清除本材料疑问标记，不认证真实性）
+                  <Checkbox checked={acceptQuestions} onChange={(e) => setAcceptQuestions(e.target.checked)}>
+                    我已逐项核对，并确认当前记录的疑问已经处理
                   </Checkbox>
-                  <div className="section-gap">
-                    <Button htmlType="submit" type="primary" loading={w.busy}>
-                      保存人工确认来源
-                    </Button>
-                  </div>
+                  {error && <p className="form-error">{error}</p>}
+                  <PanelActions w={w} close={() => setPanel(undefined)} />
                 </Form>
-              </Card>
+              </section>
             )}
-            <Details
-              value={selected.provenance}
-              title="完整覆盖、视觉观察及人工来源"
-            />
-            {mode && (
-              <Card
-                className="section-gap"
-                title={
-                  mode === "classification" ? "分类订正" : "字段誊写与订正"
-                }
-              >
-                <Form
-                  form={form}
-                  layout="vertical"
-                  onFinish={async (values) => {
-                    let body: Bag = {
-                      expected_input_revision: editRevision,
-                      reason: values.reason,
-                    };
-                    if (mode === "classification")
-                      body = {
-                        ...body,
-                        material_type: values.material_type,
-                        labels: values.labels,
-                      };
-                    else {
-                      let normalized;
-                      try {
-                        normalized = JSON.parse(values.normalized);
-                      } catch {
-                        form.setFields([
-                          {
-                            name: "normalized",
-                            errors: ["请输入合法JSON；文本加双引号"],
-                          },
-                        ]);
-                        return;
-                      }
-                      body.corrections = [
-                        {
-                          fact_id: values.fact_id,
-                          source_block_id: values.source_block_id,
-                          transcription_text: values.transcription_text,
-                          normalized_value: normalized,
-                          unit: values.unit || null,
-                        },
-                      ];
-                    }
-                    if (
-                      await w.mutate(
-                        mutation(
-                          `/materials/${selected.material_id}/${mode}`,
-                          body,
-                        ),
-                      )
-                    ) {
-                      setSelected(undefined);
-                      setMode(undefined);
-                    }
-                  }}
-                >
-                  {mode === "classification" ? (
-                    <>
-                      <Form.Item
-                        label="主类别"
-                        name="material_type"
-                        rules={[{ required: true }]}
-                      >
-                        <Select
-                          showSearch
-                          optionFilterProp="label"
-                          options={options}
-                        />
-                      </Form.Item>
-                      <Form.Item
-                        label="标签"
-                        name="labels"
-                        rules={[{ required: true }]}
-                      >
-                        <Select mode="multiple" options={options} />
-                      </Form.Item>
-                    </>
-                  ) : (
-                    <>
-                      <Form.Item
-                        label="字段"
-                        name="fact_id"
-                        rules={[{ required: true }]}
-                      >
-                        <Select
-                          onChange={(v) => {
-                            const fact = selected.facts.find(
-                              (f) => f.fact_id === v,
-                            );
-                            form.setFieldsValue({
-                              source_block_id: fact?.source_refs?.[0]?.block_id,
-                              normalized: JSON.stringify(
-                                fact?.normalized_value,
-                              ),
-                              transcription_text: "",
-                            });
-                          }}
-                          options={selected.facts.map((f) => ({
-                            value: f.fact_id,
-                            label: `${f.field_key} · ${f.fact_id}`,
-                          }))}
-                        />
-                      </Form.Item>
-                      <Form.Item
-                        label="原文块ID（对照右侧原页）"
-                        name="source_block_id"
-                        rules={[{ required: true }]}
-                      >
-                        <Input />
-                      </Form.Item>
-                      <Form.Item
-                        label="人工誊写"
-                        name="transcription_text"
-                        rules={[{ required: true }]}
-                      >
-                        <Input.TextArea />
-                      </Form.Item>
-                      <Form.Item
-                        label="规范值（JSON）"
-                        name="normalized"
-                        rules={[{ required: true }]}
-                      >
-                        <Input />
-                      </Form.Item>
-                      <Form.Item label="单位（无则留空）" name="unit">
-                        <Input />
-                      </Form.Item>
-                    </>
-                  )}
-                  <Form.Item
-                    label="修改理由"
-                    name="reason"
-                    rules={[{ required: true }]}
-                  >
-                    <Input.TextArea />
-                  </Form.Item>
-                  <Button htmlType="submit" type="primary" loading={w.busy}>
-                    保存新材料版本
-                  </Button>
-                </Form>
-              </Card>
-            )}
-          </>
+
+            <div className="drawer-actions">
+              <Button onClick={() => setSelected(undefined)}>关闭</Button>
+            </div>
+          </div>
         )}
       </Drawer>
+
       <Modal
-        title="人工确认材料关系"
-        width={650}
+        title="归组材料"
         open={group}
         onCancel={() => setGroup(false)}
         footer={null}
+        width={620}
+        destroyOnHidden
       >
-        {w.notice}
-        <p>
-          请先对照成员原页和主体，未确认关系不应归组。重复视图必须指定
-          canonical。
+        <p className="review-help">
+          归组只表达这些材料属于同一份文件或同一事项，不会把材料自动变成可用，也不会认证真实性。
         </p>
-        {mids.map((id) => {
-          const m = w.materials.find((m) => m.material_id === id);
-          return (
-            <div key={id} className="source-block">
-              <p>
-                {m?.title} · {m?.entity_name || "未知主体"} · {id}
-              </p>
-              <Select
-                aria-label={`成员角色 ${id}`}
-                allowClear
-                placeholder="成员角色（可选）"
-                value={memberRoles[String(id)]}
-                onChange={(value) =>
-                  setMemberRoles((old) => {
-                    const next = { ...old };
-                    if (value) next[String(id)] = value;
-                    else delete next[String(id)];
-                    return next;
-                  })
-                }
-                options={[
-                  "contract",
-                  "acceptance",
-                  "invoice",
-                  "announcement",
-                  "certificate",
-                  "query",
-                  "supporting",
-                  "other",
-                ].map((value) => ({ value, label: label(value) }))}
-                style={{ width: 220 }}
-              />
-            </div>
+        <div className="group-members">
+          {mids.map((id) => {
+            const m = materialMap.get(String(id));
+            return (
+              <div className="group-member" key={id}>
+                <span>{cleanText(m?.title) || "材料"}</span>
+                <Select
+                  allowClear
+                  placeholder="这份材料在组里的作用（可选）"
+                  value={memberRoles[String(id)]}
+                  onChange={(value) =>
+                    setMemberRoles((old) => {
+                      const next = { ...old };
+                      if (value) next[String(id)] = value;
+                      else delete next[String(id)];
+                      return next;
+                    })
+                  }
+                  options={[
+                    ["contract", "合同"],
+                    ["acceptance", "验收材料"],
+                    ["invoice", "发票"],
+                    ["announcement", "公告"],
+                    ["certificate", "证书"],
+                    ["query", "查询结果"],
+                    ["supporting", "辅助材料"],
+                    ["other", "其他"],
+                  ].map(([value, text]) => ({ value, label: text }))}
+                />
+              </div>
+            );
+          })}
+        </div>
+        <Form form={groupForm} layout="vertical" onFinish={async (values) => {
+          const result = await w.mutate(
+            mutation(`/projects/${w.project.project_id}/material-groups`, {
+              ...values,
+              member_material_ids: mids,
+              member_roles: memberRoles,
+              expected_input_revision: editRevision,
+            }),
           );
-        })}
-        <Form
-          form={groupForm}
-          layout="vertical"
-          initialValues={{
-            relation_kind: "same_document",
-            material_type: "performance_package",
-          }}
-          onFinish={async (values) => {
-            if (
-              await w.mutate(
-                mutation(`/projects/${w.project.project_id}/material-groups`, {
-                  ...values,
-                  member_material_ids: mids,
-                  member_roles: memberRoles,
-                  expected_input_revision: editRevision,
-                }),
-              )
-            ) {
-              setGroup(false);
-              setMids([]);
-            }
-          }}
-        >
-          <Form.Item
-            label="材料组标题"
-            name="title"
-            rules={[{ required: true }]}
-          >
-            <Input />
+          if (result) {
+            setGroup(false);
+            setMids([]);
+          }
+        }}>
+          <Form.Item label="这组材料的名称" name="title" rules={[{ required: true }]}>
+            <Input placeholder="例如：某项目合同、发票与验收材料" />
           </Form.Item>
-          <Form.Item
-            label="组类别"
-            name="material_type"
-            rules={[{ required: true }]}
-          >
-            <Select showSearch optionFilterProp="label" options={options} />
-          </Form.Item>
-          <Form.Item
-            label="关系"
-            name="relation_kind"
-            rules={[{ required: true }]}
-          >
-            <Select
-              onChange={(v) => {
-                setRelation(v);
-                if (v !== "duplicate_views")
-                  groupForm.setFieldValue("canonical_member_id", undefined);
-              }}
-              options={["same_document", "evidence_set", "duplicate_views"].map(
-                (v) => ({ value: v, label: label(v) }),
-              )}
-            />
-          </Form.Item>
+          <div className="two-cols">
+            <Form.Item label="组类别" name="material_type" rules={[{ required: true }]}>
+              <Select showSearch optionFilterProp="label" options={typeOptions} />
+            </Form.Item>
+            <Form.Item label="这些材料是什么关系" name="relation_kind" rules={[{ required: true }]}>
+              <Select
+                onChange={(value) => {
+                  setRelation(value);
+                  if (value !== "duplicate_views") groupForm.setFieldValue("canonical_member_id", undefined);
+                }}
+                options={[
+                  { value: "same_document", label: "同一份文件的多页或多个视图" },
+                  { value: "evidence_set", label: "同一事项的一套证明材料" },
+                  { value: "duplicate_views", label: "内容重复的多个视图" },
+                ]}
+              />
+            </Form.Item>
+          </div>
           {relation === "duplicate_views" && (
-            <Form.Item
-              label="主视图 canonical"
-              name="canonical_member_id"
-              rules={[{ required: true }]}
-            >
+            <Form.Item label="以哪一份为主材料" name="canonical_member_id" rules={[{ required: true }]}>
               <Select
                 options={mids.map((id) => ({
                   value: id,
-                  label: `${w.materials.find((m) => m.material_id === id)?.title || "材料"} · ${id}`,
+                  label: cleanText(materialMap.get(String(id))?.title) || "材料",
                 }))}
               />
             </Form.Item>
           )}
-          <Form.Item
-            label="关联理由"
-            name="reason"
-            rules={[{ required: true }]}
-          >
-            <Input.TextArea />
+          <Form.Item label="归组理由" name="reason" rules={[{ required: true }]}>
+            <Input.TextArea placeholder="说明你核对过哪些页面或内容，为什么它们是同一份材料或同一事项。" />
           </Form.Item>
-          <Button type="primary" loading={w.busy} htmlType="submit">
-            确认来源关系
-          </Button>
+          <PanelActions w={w} close={() => setGroup(false)} submitText="确认关系" />
         </Form>
       </Modal>
-    </>
+
+      <UploadDialog
+        open={uploadOpen}
+        close={() => setUploadOpen(false)}
+        kind={kind}
+        setKind={setKind}
+        pending={pending}
+        setPending={setPending}
+        layoutFile={layoutFile}
+        setLayoutFile={setLayoutFile}
+        issue={uploadIssue}
+        setIssue={setUploadIssue}
+        upload={() => void uploadPending()}
+        busy={w.busy}
+      />
+    </div>
+  );
+}
+
+function MaterialCard({
+  material,
+  files,
+  open,
+}: {
+  material: Material;
+  files: FileRecord[];
+  open: () => void;
+}) {
+  const facts = materialFacts(material, 3);
+  const questions = userNotes(material.questions);
+  return (
+    <button type="button" className="material-card" onClick={open}>
+      <div className="material-card-head">
+        <span className="material-glyph" aria-hidden="true">▤</span>
+        <div>
+          <h3>{cleanText(material.title)}</h3>
+          <span>{materialSubject(material)}</span>
+        </div>
+      </div>
+      <div className="mini-tags">
+        <Tag bordered={false} className="mini-tag">{materialType(material.material_type)}</Tag>
+        <Status value={material.extraction_state} meta={materialStatus(material.extraction_state)} />
+        {material.artifact_state !== "current" && <Tag bordered={false} className="mini-tag is-muted">历史版本</Tag>}
+      </div>
+      <p className="material-summary">{materialSummary(material)}</p>
+      {facts.length > 0 && (
+        <div className="material-facts">
+          {facts.map((fact, i) => (
+            <div key={`${fact.key}-${i}`}>
+              <span>{fact.label}</span>
+              <strong>{fact.value}</strong>
+            </div>
+          ))}
+        </div>
+      )}
+      {questions.length > 0 && (
+        <p className="material-question">
+          <span>?</span>
+          {questions[0]}
+        </p>
+      )}
+      <div className="material-card-foot">
+        <span>{files.map((f) => cleanText(f.original_name)).slice(0, 2).join("、") || "来源文件待核对"}</span>
+        <span>查看 →</span>
+      </div>
+    </button>
+  );
+}
+
+function PanelActions({ w, close, submitText = "保存" }: { w: ReturnType<typeof useWorkspace>; close: () => void; submitText?: string }) {
+  return (
+    <div className="form-actions">
+      <Button onClick={close}>取消</Button>
+      <Button type="primary" htmlType="submit" loading={w.busy}>{submitText}</Button>
+    </div>
+  );
+}
+
+function SummaryPill({ value, label: text, tone }: { value: number; label: string; tone?: string }) {
+  return (
+    <div className={`summary-pill${tone ? ` is-${tone}` : ""}`}>
+      <strong>{value}</strong>
+      <span>{text}</span>
+    </div>
+  );
+}
+
+function suggestionTitle(relation: unknown) {
+  if (relation === "duplicate_views") return "可能是重复的多个视图";
+  if (relation === "evidence_set") return "可能是同一事项的一套材料";
+  return "可能是同一份材料的多页";
+}
+
+function memberMap(member: Bag, map: Map<string, Material>) {
+  return map.get(String(member.material_id || member.id || ""));
+}
+
+function correctedValue(fact: Bag, text: string): unknown {
+  const base = fact.normalized_value;
+  if (typeof base === "number") {
+    const number = Number(text.replace(/[^\d.-]/g, ""));
+    return Number.isFinite(number) ? number : text;
+  }
+  if (typeof base === "boolean") return text === "是" || text.toLowerCase() === "true";
+  return text;
+}
+
+function ProfileSummary({ profile, files }: { profile: Bag; files: FileRecord[] }) {
+  if (profile.error) {
+    return <p className="form-error">页面检查暂时不可用，请稍后再试。</p>;
+  }
+  const quality = profile.quality_summary;
+  const continuity = (profile.continuity || []).filter((c: Bag) => c.question);
+  const groups = profile.group_candidates || [];
+  const duplicates = profile.duplicate_candidates || [];
+  const watermarks = (profile.files || []).reduce((sum: number, f: Bag) => {
+    return sum + (f.pages || []).filter((p: Bag) => p.watermark_suspected).length;
+  }, 0);
+  const fileMap = new Map(files.map((f) => [f.file_id, f]));
+  if (!continuity.length && !groups.length && !duplicates.length && !watermarks && !quality?.low_text_pages) {
+    return <p className="profile-ok">没有发现明显的缺页、重复页或水印提示。</p>;
+  }
+  return (
+    <div className="profile-summary">
+      <div className="profile-stats">
+        <span><b>{quality?.pages ?? files.reduce((sum, f) => sum + (f.page_count || 0), 0)}</b> 页</span>
+        {watermarks > 0 && <span><b>{watermarks}</b> 页疑似水印</span>}
+        {quality?.low_text_pages > 0 && <span><b>{quality.low_text_pages}</b> 页文字很少</span>}
+        {duplicates.length > 0 && <span><b>{duplicates.length}</b> 条重复提示</span>}
+      </div>
+      {continuity.map((c: Bag, i: number) => (
+        <div className="profile-warning" key={i}>
+          <strong>{cleanText(c.question)}</strong>
+          <span>{fileMap.get(c.file_id)?.original_name || "文件"} · 缺页 {c.missing?.join("、") || "待核对"}</span>
+        </div>
+      ))}
+      {groups.map((g: Bag, i: number) => (
+        <div className="profile-note" key={`group-${i}`}>
+          <strong>可能是同一套材料</strong>
+          <p>{cleanText(g.reason)}</p>
+          <span className="muted">
+            {(g.members || [])
+              .map((m: Bag) => `${cleanText(m.original_name)} 第 ${m.page_index} 页`)
+              .join(" · ")}
+          </span>
+        </div>
+      ))}
+      {duplicates.map((d: Bag, i: number) => (
+        <div className="profile-note" key={`dup-${i}`}>
+          <strong>可能有重复页</strong>
+          <p>{cleanText(d.reason)}</p>
+          <span className="muted">
+            {fileMap.get(d.left?.file_id)?.original_name || "文件"} 第 {d.left?.page_index} 页 ↔{" "}
+            {fileMap.get(d.right?.file_id)?.original_name || "文件"} 第 {d.right?.page_index} 页
+          </span>
+        </div>
+      ))}
+      <p className="muted">这些都只是提示，不会修改材料，也不能反过来当作材料缺失。</p>
+    </div>
+  );
+}
+
+function UploadDialog({
+  open,
+  close,
+  kind,
+  setKind,
+  pending,
+  setPending,
+  layoutFile,
+  setLayoutFile,
+  issue,
+  setIssue,
+  upload,
+  busy,
+}: {
+  open: boolean;
+  close: () => void;
+  kind: "material" | "tender";
+  setKind: (kind: "material" | "tender") => void;
+  pending: File[];
+  setPending: (files: File[] | ((old: File[]) => File[])) => void;
+  layoutFile?: File;
+  setLayoutFile: (file?: File) => void;
+  issue: string;
+  setIssue: (text: string) => void;
+  upload: () => void;
+  busy: boolean;
+}) {
+  function add(list: FileList | null) {
+    if (!list) return;
+    const incoming = Array.from(list);
+    const allowed = incoming.filter((f) => /\.(pdf|png|jpe?g|docx?)$/i.test(f.name));
+    if (allowed.length !== incoming.length) setIssue("只支持 PDF、图片和 Word 文件，其他格式没有加入。");
+    else setIssue("");
+    setPending((old) => {
+      const seen = new Set(old.map((f) => `${f.name}-${f.size}-${f.lastModified}`));
+      return [...old, ...allowed.filter((f) => !seen.has(`${f.name}-${f.size}-${f.lastModified}`))];
+    });
+  }
+  return (
+    <Modal title="上传原件" open={open} onCancel={close} footer={null} width={620} destroyOnHidden>
+      <div className="kind-choice">
+        {[
+          ["material", "材料文件", "营业执照、证书、合同、发票等"],
+          ["tender", "招标文件", "招标公告、采购文件；通常也可在首页上传"],
+        ].map(([value, title, hint]) => (
+          <button
+            key={value}
+            className={kind === value ? "active" : ""}
+            onClick={() => setKind(value as "material" | "tender")}
+          >
+            <b>{title}</b>
+            <span>{hint}</span>
+          </button>
+        ))}
+      </div>
+
+      <label
+        className="upload-drop"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          add(e.dataTransfer.files);
+        }}
+      >
+        <span className="upload-mark">↑</span>
+        <b>把文件拖到这里，或点击选择</b>
+        <span>支持 PDF、PNG、JPG、Word；可以一次选择多份</span>
+        <input
+          type="file"
+          multiple
+          accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+          onChange={(e) => {
+            add(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      </label>
+
+      {pending.length > 0 && (
+        <ul className="pending-files">
+          {pending.map((file, i) => (
+            <li key={`${file.name}-${file.size}-${i}`}>
+              <span>{file.name}</span>
+              <small>{Math.max(1, Math.round(file.size / 1024))} KB</small>
+              <button onClick={() => setPending((old) => old.filter((_, index) => index !== i))}>移除</button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Collapse
+        ghost
+        className="advanced-collapse"
+        items={[{
+          key: "advanced",
+          label: "高级选项",
+          children: (
+            <div className="advanced-fields">
+              <label className="file-pick">
+                <span>上传整个文件夹</span>
+                <input
+                  type="file"
+                  multiple
+                  {...({ webkitdirectory: "" } as Bag)}
+                  onChange={(e) => {
+                    add(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              <label className="file-pick">
+                <span>Word 的配套 PDF（可选）</span>
+                <small>只有一个 Word 时生效；转换效果不好时再提供。</small>
+                <input
+                  type="file"
+                  accept=".pdf"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    setLayoutFile(file);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              {layoutFile && (
+                <p className="muted">已选择配套 PDF：{layoutFile.name} <button onClick={() => setLayoutFile(undefined)}>移除</button></p>
+              )}
+            </div>
+          ),
+        }]}
+      />
+
+      {issue && <p className="form-error">{issue}</p>}
+      <div className="form-actions">
+        <Button onClick={close}>取消</Button>
+        <Button type="primary" loading={busy} disabled={!pending.length} onClick={upload}>
+          上传 {pending.length || ""} 个文件
+        </Button>
+      </div>
+    </Modal>
   );
 }

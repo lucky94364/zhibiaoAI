@@ -1,31 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  Button,
-  Card,
-  Col,
-  Empty,
-  Row,
-  Space,
-  Spin,
-  Statistic,
-  Table,
-  Tag,
-  Typography,
-} from "antd";
+import { Alert, Button, Tag } from "antd";
 import { get } from "../../api/client";
 import type {
   EvidenceManifestPreview,
   ResolvedManifestInstance,
   ResolvedManifestMaterial,
 } from "../../api/types";
-import { Details, label, Status, useWorkspace } from "./shared";
+import { useWorkspace } from "./shared";
+import {
+  cleanText,
+  friendlyError,
+  label,
+  materialStatus,
+  Status,
+} from "./presentation";
 
 const roleText: Record<string, string> = {
-  contract: "合同文档",
+  contract: "合同",
   invoice: "发票",
   acceptance: "验收报告",
-  announcement: "中标/成交公告",
+  announcement: "中标 / 成交公告",
   certificate: "证书",
   query: "查询结果",
   supporting: "辅助材料",
@@ -33,19 +27,20 @@ const roleText: Record<string, string> = {
 };
 const roleLabel = (value: string) => roleText[value] || label(value);
 
-/** Read-only c02 manifest preview. It explains the proposed hierarchy and
- * highlights missing roles; it is not an eligibility or scoring decision. */
+/** 业绩证据页只组织“近三年同类业绩”这一清单项的证明材料。
+ * 它帮助看清一个业绩项目下合同、发票、验收和公告是否齐全，不给出资格结论。
+ */
 export default function EvidenceManifest() {
   const w = useWorkspace();
   const pid = w.project.project_id;
   const [data, setData] = useState<EvidenceManifestPreview>();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error>();
+  const [error, setError] = useState("");
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
       setLoading(true);
-      setError(undefined);
+      setError("");
       try {
         const result = await get<EvidenceManifestPreview>(
           `/projects/${encodeURIComponent(pid)}/evidence-manifest/c02`,
@@ -53,7 +48,7 @@ export default function EvidenceManifest() {
         );
         if (!signal?.aborted) setData(result);
       } catch (e) {
-        if (!signal?.aborted) setError(e as Error);
+        if (!signal?.aborted) setError(friendlyError(e));
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
@@ -67,325 +62,214 @@ export default function EvidenceManifest() {
     return () => controller.abort();
   }, [load, w.project.input_revision]);
 
-  if (loading && !data)
+  if (loading && !data) {
     return (
-      <Card className="section-gap">
-        <Spin tip="读取 c02 证据清单预览">
-          <div style={{ minHeight: 120 }} />
-        </Spin>
-      </Card>
+      <div className="workspace-loading">
+        <span className="loading-orbit" />
+        <strong>正在整理业绩证据</strong>
+        <span>按业绩项目归集合同、发票、验收和公告…</span>
+      </div>
     );
-  if (error)
-    return (
-      <>
-        <div className="page-heading">
-          <div>
-            <Typography.Title level={3}>证据清单（原型）</Typography.Title>
-            <p>c02 近三年同类业绩 · 只读 JSON 层级预览</p>
-          </div>
-        </div>
-        <Alert
-          type="error"
-          showIcon
-          message="证据清单预览读取失败"
-          description={
-            <div>
-              {error.message}
-              <div className="muted" style={{ marginTop: 6 }}>
-                若后端刚升级，请重启 API 服务后重试；本页不写数据库。
-              </div>
-            </div>
-          }
-          action={<Button onClick={() => void load()}>重新读取</Button>}
-        />
-      </>
-    );
-  if (!data)
-    return (
-      <Card className="section-gap">
-        <Empty description="暂无可显示的 c02 证据清单" />
-      </Card>
-    );
+  }
 
+  if (error && !data) {
+    return (
+      <div className="page-state">
+        <span className="page-state-mark">!</span>
+        <h1>业绩证据暂时打不开</h1>
+        <p>{error}</p>
+        <Button type="primary" onClick={() => void load()}>重新读取</Button>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="empty-panel">
+        <h3>暂无可显示的业绩证据</h3>
+        <p>先上传并识别近三年同类项目的合同、发票或验收材料。</p>
+      </div>
+    );
+  }
+
+  const summary = data.summary;
   const quantity = data.manifest.quantity;
   const scoreText =
     quantity.score_each != null && quantity.score_max != null
-      ? `每个 ${quantity.score_each} 分，最高 ${quantity.score_max} 分`
-      : "分值见清单原文";
-  const issues = data.issues || [];
-  const columns = [
-    {
-      title: "材料角色",
-      width: 155,
-      render: (_: unknown, material: ResolvedManifestMaterial) => (
-        <>
-          <strong>{roleLabel(material.role)}</strong>
-          <div>
-            {material.required ? (
-              <Tag color="blue">必需</Tag>
-            ) : (
-              <Tag>可选</Tag>
-            )}
-          </div>
-        </>
-      ),
-    },
-    {
-      title: "材料 / 文件",
-      width: 330,
-      render: (_: unknown, material: ResolvedManifestMaterial) => (
-        <>
-          <div>
-            {material.titles.slice(0, 2).join("；") ||
-              material.material_ids.join("；")}
-            {material.titles.length > 2
-              ? ` 等 ${material.titles.length} 份`
-              : ""}
-          </div>
-          <small className="muted">
-            {material.material_ids.length} 个材料 ·{" "}
-            {material.file_ids.length} 个文件 · {material.fact_count} 条事实
-          </small>
-        </>
-      ),
-    },
-    {
-      title: "类型 / 状态",
-      width: 190,
-      render: (_: unknown, material: ResolvedManifestMaterial) => (
-        <Space wrap>
-          {[...new Set(material.material_types)].map((type) => (
-            <Tag key={`${material.role}-${type}`}>{label(type)}</Tag>
-          ))}
-          <Status value={material.extraction_state} />
-        </Space>
-      ),
-    },
-    {
-      title: "展开查看",
-      width: 110,
-      render: (_: unknown, material: ResolvedManifestMaterial) => (
-        <span className="muted">
-          {material.material_ids.length > 1 || material.titles.length > 1
-            ? "材料与文件明细"
-            : "单份材料"}
-        </span>
-      ),
-    },
-  ];
+      ? `每个项目 ${quantity.score_each} 分，最高 ${quantity.score_max} 分`
+      : "分值以招标原文为准";
+  const missingTotal = summary.missing_required_roles;
 
   return (
-    <>
-      <div className="page-heading">
+    <div className="evidence-page">
+      <div className="page-head">
         <div>
-          <Typography.Title level={3}>证据清单（原型）</Typography.Title>
-          <p>
-            c02 近三年同类业绩 · 清单项 → 项目实例 → 材料节点 → 文件/事实
-          </p>
+          <span className="eyebrow">业绩证据</span>
+          <h1>近三年同类业绩，材料是否成套</h1>
+          <p>按业绩项目归集合同、发票、验收报告和公告，便于核对一个业绩是否形成完整证据链。</p>
         </div>
-        <Space>
-          <Button onClick={() => void load()} loading={loading}>
-            重新读取
-          </Button>
-        </Space>
+        <Button onClick={() => void load()} loading={loading}>刷新业绩</Button>
       </div>
 
-      <Alert
-        className="section-gap"
-        type={data.valid ? "info" : "error"}
-        showIcon
-        message={
-          data.valid
-            ? "manifest 结构校验通过，但这不是资格或评分结论"
-            : "manifest 结构校验未通过，请先核对引用"
-        }
-        description={
-          <div>
-            由当前材料实时生成，只读、不写库、不递增输入版本、不运行 WF03。
-            输入版本 {w.project.input_revision}；合同多页在本页合并为一个合同文档节点，
-            发票/验收报告/公告各自独立。数量提示 {quantity.min}–{quantity.max} 个，
-            {scoreText}；验收报告只影响每项满分（1→2 分），不影响合同业绩成立，
-            也不是资格门槛。
-          </div>
-        }
-      />
+      <div className="summary-strip">
+        <SummaryPill value={summary.instances} label="业绩项目" />
+        <SummaryPill value={summary.materials} label="引用材料" />
+        <SummaryPill
+          value={summary.score_points ?? 0}
+          label={summary.score_max != null ? `原文预估（满分 ${summary.score_max}）` : "原文预估分"}
+          tone={summary.score_points != null && summary.score_max != null && summary.score_points < summary.score_max ? "warning" : "success"}
+        />
+        <SummaryPill value={missingTotal} label="缺合同项目" tone={missingTotal ? "danger" : undefined} />
+      </div>
 
-      <Row gutter={16} className="section-gap">
-        <Col xs={12} sm={6}>
-          <Card size="small">
-            <Statistic title="项目实例" value={data.summary.instances} />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card size="small">
-            <Statistic title="引用材料" value={data.summary.materials} />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card size="small">
-            <Statistic
-              title="按原文预计得分"
-              value={
-                data.summary.score_points == null
-                  ? "-"
-                  : `${data.summary.score_points}`
-              }
-              suffix={
-                data.summary.score_max == null
-                  ? ""
-                  : `/ ${data.summary.score_max}`
-              }
-              valueStyle={
-                data.summary.score_points != null &&
-                data.summary.score_max != null &&
-                data.summary.score_points < data.summary.score_max
-                  ? { color: "#ad6800" }
-                  : undefined
-              }
-            />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card size="small">
-            <Statistic
-              title="缺合同实例"
-              value={data.summary.missing_required_roles}
-              valueStyle={
-                data.summary.missing_required_roles > 0
-                  ? { color: "#ad6800" }
-                  : undefined
-              }
-            />
-          </Card>
-        </Col>
-      </Row>
+      <div className="soft-note">
+        <span className="soft-note-mark">i</span>
+        <p>
+          本页只组织“近三年同类业绩”这一类证明材料，不是资格或评分结论。
+          原文数量提示 {quantity.min}–{quantity.max} 个项目，{scoreText}；
+          这里的预估分只按原文口径计算，最终以评标结果为准。
+        </p>
+      </div>
 
-      {data.manifest.notes.length > 0 && (
+      {!data.valid && (
         <Alert
-          className="section-gap"
-          type="info"
+          type="warning"
           showIcon
-          message="清单口径"
-          description={data.manifest.notes.join("；")}
+          message="这份业绩清单的引用关系还需要核对"
+          description="有些材料或业绩项目之间没有形成完整对应，请以原件和核验结果为准。"
         />
       )}
 
-      {issues.length > 0 && (
-        <Card size="small" title="校验提示" className="section-gap">
-          <Space direction="vertical" style={{ width: "100%" }}>
-            {issues.map((issue, index) => (
-              <Alert
-                key={`${issue.code}-${issue.path || index}`}
-                type={issue.severity === "error" ? "error" : "warning"}
-                showIcon
-                message={`${issue.code} · ${issue.severity === "error" ? "错误" : "提示"}`}
-                description={issue.message}
-              />
-            ))}
-          </Space>
-        </Card>
+      {data.manifest.notes.length > 0 && (
+        <details className="manifest-notes">
+          <summary>评分口径与材料归并说明</summary>
+          <p>
+            {data.manifest.notes
+              .map((note) => cleanText(note).replace(/\bc02\b\s*/gi, "本项"))
+              .join("；")}
+          </p>
+        </details>
       )}
 
-      {data.instances.map((instance: ResolvedManifestInstance) => {
-        const missing = instance.missing_required_roles || [];
-        return (
-          <Card
-            key={instance.instance_key}
-            className="section-gap"
-            title={
-              <Space wrap>
-                <span>{instance.title}</span>
-                <Tag>{instance.instance_key}</Tag>
-              </Space>
-            }
-            extra={
-              <Space wrap>
-                {instance.score_state === "full" ? (
-                  <Tag color="green">按原文每项 2 分</Tag>
-                ) : instance.score_state === "partial" ? (
-                  <Tag color="gold">按原文每项 1 分</Tag>
-                ) : (
-                  <Tag>未计分</Tag>
-                )}
-                {missing.length > 0 && (
-                  <Tag color="red">缺合同</Tag>
-                )}
-              </Space>
-            }
-          >
-            {instance.score_state === "partial" && (
-              <Alert
-                className="section-gap"
-                type="info"
-                showIcon
-                message="评分说明：只有合同，按原文每项得 1 分"
-                description="合同业绩已经成立；验收报告只影响每项从 1 分提高到 2 分，不影响这项业绩是否存在，也不是资格门槛。"
-              />
-            )}
-            {missing.length > 0 && (
-              <Alert
-                className="section-gap"
-                type="warning"
-                showIcon
-                message={`缺合同：${missing.map(roleLabel).join("、")}`}
-                description="当前项目实例没有可识别的合同材料，无法证明该项目业绩；需人工核对，不等于资格失败。"
-              />
-            )}
-            <Table
-              rowKey={(material) =>
-                `${instance.instance_key}-${material.role}-${material.material_ids.join(",")}`
-              }
-              size="small"
-              pagination={false}
-              dataSource={instance.materials}
-              columns={columns}
-              expandable={{
-                expandedRowRender: (material: ResolvedManifestMaterial) => (
+      {data.issues.length > 0 && (
+        <section className="issue-section">
+          <h2>需要核对的地方</h2>
+          {data.issues.map((issue, index) => (
+            <div className={`issue-row ${issue.severity === "error" ? "is-error" : ""}`} key={index}>
+              <Tag bordered={false} className={`mini-tag ${issue.severity === "error" ? "is-danger" : "is-warning"}`}>
+                {issue.severity === "error" ? "需要修正" : "提示"}
+              </Tag>
+              <p>{cleanText(issue.message)}</p>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section className="instance-section">
+        <div className="section-head">
+          <div>
+            <h2>按业绩项目查看</h2>
+            <p>一个业绩项目是一段可以作为同类业绩的合同项目，下面的材料共同说明它。</p>
+          </div>
+          <span className="count-pill">{data.instances.length} 个业绩项目</span>
+        </div>
+
+        <div className="instance-list">
+          {data.instances.map((instance: ResolvedManifestInstance) => {
+            const missing = instance.missing_required_roles || [];
+            return (
+              <article className="instance-card" key={instance.instance_key}>
+                <div className="instance-head">
                   <div>
-                    <b>材料 ID</b>
-                    <ul>
-                      {material.material_ids.map((id) => (
-                        <li key={id}>
-                          <code>{id}</code>
-                        </li>
-                      ))}
-                    </ul>
-                    <b>文件 ID</b>
-                    <ul>
-                      {material.file_ids.map((id) => (
-                        <li key={id}>
-                          <code>{id}</code>
-                        </li>
-                      ))}
-                    </ul>
-                    {material.titles.length > 0 && (
-                      <>
-                        <b>材料标题</b>
-                        <ul>
-                          {material.titles.map((title, index) => (
-                            <li key={`${title}-${index}`}>{title}</li>
-                          ))}
-                        </ul>
-                      </>
-                    )}
+                    <h3>{cleanText(instance.title) || "未命名业绩项目"}</h3>
+                    <div className="mini-tags">
+                      <Tag bordered={false} className="mini-tag">
+                        {instance.score_state === "full"
+                          ? "材料较完整"
+                          : instance.score_state === "partial"
+                            ? "只有部分材料"
+                            : "尚未形成计分材料"}
+                      </Tag>
+                      {instance.score_points != null && (
+                        <Tag bordered={false} className="mini-tag is-success">
+                          按原文预估 {instance.score_points} 分
+                        </Tag>
+                      )}
+                      {missing.length > 0 && (
+                        <Tag bordered={false} className="mini-tag is-danger">
+                          缺 {missing.map(roleLabel).join("、")}
+                        </Tag>
+                      )}
+                    </div>
                   </div>
-                ),
-              }}
-            />
-          </Card>
-        );
-      })}
+                </div>
 
-      <Card size="small" className="section-gap" title="范围说明">
-        <p style={{ margin: 0 }}>
-          本页只展示 c02（近三年同类业绩）。另有{" "}
-          {data.unreferenced_current_material_ids.length}{" "}
-          个当前材料未直接引用，属于其他资格、人员或信用要求；这不是材料缺失，
-          也不代表它们已经满足对应要求。
-        </p>
-      </Card>
+                {missing.length > 0 && (
+                  <div className="instance-warning">
+                    这个业绩项目缺少合同材料，暂时无法证明该项目业绩。需要人工核对，不等于资格失败。
+                  </div>
+                )}
+                {instance.score_state === "partial" && (
+                  <p className="instance-note">
+                    合同已经可以证明这项业绩；缺少验收材料只影响加分，不代表业绩不存在。
+                  </p>
+                )}
+                {instance.score_note && instance.score_state !== "partial" && (
+                  <p className="instance-note">{cleanText(instance.score_note)}</p>
+                )}
 
-      <Details value={data} title="查看 manifest 原始 JSON（只读）" />
-    </>
+                <div className="evidence-rows">
+                  {instance.materials.map((material: ResolvedManifestMaterial, index: number) => (
+                    <div className="evidence-row" key={`${instance.instance_key}-${material.role}-${index}`}>
+                      <div className="evidence-role">
+                        <strong>{roleLabel(material.role)}</strong>
+                        <span>{material.required ? "必需" : "可选"}</span>
+                      </div>
+                      <div className="evidence-main">
+                        <p>
+                          {material.titles.length
+                            ? cleanText(material.titles[0])
+                            : material.material_types.map(label).join("、") || "材料名称待核对"}
+
+                        </p>
+                        <span>
+                          {Array.from(new Set(material.material_types.map(label))).join("、") ||
+                            "类型待核对"}{" "}
+                          · {material.file_ids.length} 个文件 · {material.fact_count} 项信息
+                        </span>
+                      </div>
+                      <Status value={material.extraction_state} meta={materialStatus(material.extraction_state)} />
+                    </div>
+                  ))}
+                  {!instance.materials.length && (
+                    <p className="mapping-empty">这个业绩项目还没有关联到材料。</p>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+          {!data.instances.length && (
+            <div className="empty-panel compact">
+              <h3>还没有形成业绩项目</h3>
+              <p>上传并识别合同、发票或验收材料后，系统会尝试按项目归集。</p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <p className="page-footnote">
+        另有 {data.unreferenced_current_material_ids.length} 份当前材料没有直接用于这项业绩说明。
+        它们可能对应其他资格、人员或信用要求，不是材料缺失。
+      </p>
+    </div>
+  );
+}
+
+function SummaryPill({ value, label: text, tone }: { value: number; label: string; tone?: string }) {
+  return (
+    <div className={`summary-pill${tone ? ` is-${tone}` : ""}`}>
+      <strong>{value}</strong>
+      <span>{text}</span>
+    </div>
   );
 }

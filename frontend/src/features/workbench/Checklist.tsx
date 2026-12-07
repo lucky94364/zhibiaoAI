@@ -1,287 +1,318 @@
-import { Alert, Card, Col, Empty, Row, Space, Statistic, Table, Tag, Typography } from "antd";
-import type {
-  ChecklistExcluded,
-  ChecklistItem,
-  ChecklistProjection,
-  Ref,
-} from "../../api/types";
-import { Details, References, Status } from "./shared";
+import { useState } from "react";
+import { Alert, Button, Tag } from "antd";
+import type { ChecklistExcluded, ChecklistItem, ChecklistProjection, Ref } from "../../api/types";
+import { References, useWorkspace } from "./shared";
+import { checkStatus, cleanText, label, metaOf, Status, userNotes } from "./presentation";
 
 const reasonText: Record<ChecklistExcluded["reason"], string> = {
   technical: "技术评审（本次不纳入）",
-  procedural: "程序性/递交类",
+  procedural: "程序性 / 递交事项",
   unprojected: "清单外条款",
   out_of_scope: "其他领域",
 };
 
-/** Render the read-only checklist projection. Every item still exposes the
- * requirement IDs and page-labelled refs that produced it; the projection is
- * a reviewer aid, not a second source of truth. */
+function itemStatus(item: ChecklistItem) {
+  if (item.status === "missing") return { label: "缺少对应条款", tone: "danger" as const };
+  if (item.status === "not_applicable") return { label: "不适用", tone: "neutral" as const };
+  return { label: "待确认", tone: "warning" as const };
+}
+
+/** 核验清单是给人看的整理视图，不是第二套要求。
+ * 每一项保留原文页码和关联要求，但页面不展示数据库 ID 或内部投影字段。
+ */
 export default function Checklist({
   data,
   open,
+  onShowClauses,
 }: {
   data: ChecklistProjection | null;
   open: (ref: Ref) => void;
+  onShowClauses: () => void;
 }) {
-  if (!data)
+  const w = useWorkspace();
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  if (!data) {
     return (
-      <Card className="section-gap">
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="后端尚未提供核验清单接口（如刚升级代码，请重启后端服务）"
-        />
-      </Card>
+      <div className="empty-panel section-gap">
+        <div className="empty-illustration" aria-hidden="true">▤</div>
+        <h3>核验清单还没有生成</h3>
+        <p>可能需要求还没有提取完成，或当前项目还没有已发布的要求。</p>
+        <Button type="primary" onClick={onShowClauses}>查看全部要求</Button>
+      </div>
     );
-  if (data.status === "no_requirements")
+  }
+  if (data.status === "no_requirements") {
     return (
-      <Card className="section-gap">
-        <Alert
-          type="info"
-          showIcon
-          message="暂无已发布要求，无法生成核验清单"
-          description="请先解析招标文件并发布要求提取结果。"
-        />
-      </Card>
+      <div className="empty-panel section-gap">
+        <div className="empty-illustration" aria-hidden="true">▤</div>
+        <h3>还没有可整理的要求</h3>
+        <p>先完成招标文件识别和提取，清单会自动生成。</p>
+        <Button onClick={onShowClauses}>查看全部要求</Button>
+      </div>
     );
-  const allRefs = data.items.flatMap((item) => item.source_refs);
-  const locatedRefs = allRefs.filter((ref) => ref.page_index != null).length;
-  const columns = [
-    {
-      title: "编号 / 状态",
-      width: 150,
-      render: (_: unknown, item: ChecklistItem) => (
-        <>
-          <strong>{item.item_no}</strong>
-          <div>
-            <Status value={item.status} />
-          </div>
-        </>
+  }
+
+  const allRefs = data.items.flatMap((item) => item.source_refs || []);
+  const located = allRefs.filter((ref) => ref.page_index != null).length;
+  const unlocated = allRefs.length - located;
+  const pendingItems = data.items.filter((item) => item.status === "needs_review").length;
+  const qualification = data.groups.find((g) => g.stage === "qualification")?.items.length || 0;
+  const commercial = data.groups.find((g) => g.stage === "commercial")?.items.length || 0;
+  const excludedByReason = data.excluded.reduce<Record<string, ChecklistExcluded[]>>((acc, row) => {
+    (acc[row.reason] ||= []).push(row);
+    return acc;
+  }, {});
+  const toggle = (key: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  // 同一句疑问可能被投影到多个审查项；集中展示一次，避免每张卡片重复同一句话。
+  const questionCounts = new Map<string, number>();
+  data.groups.forEach((group) =>
+    group.items.forEach((item) =>
+      userNotes(item.questions).forEach((question) =>
+        questionCounts.set(question, (questionCounts.get(question) || 0) + 1),
       ),
-    },
-    {
-      title: "审查内容 / 证明材料",
-      width: 390,
-      render: (_: unknown, item: ChecklistItem) => (
-        <>
-          <strong>{item.title}</strong>
-          <p style={{ margin: "4px 0" }}>{item.review_content}</p>
-          <small className="muted">
-            证明材料：
-            {item.status === "not_applicable"
-              ? "不适用"
-              : item.evidence_required.join("；") || "待确认"}
-          </small>
-          {item.questions.length > 0 && (
-            <p style={{ marginBottom: 0 }}>
-              <Tag color="gold">待确认</Tag>
-              {item.questions[0]}
-              {item.questions.length > 1 ? ` 等 ${item.questions.length} 项` : ""}
-            </p>
-          )}
-        </>
-      ),
-    },
-    {
-      title: "核验结果",
-      width: 180,
-      render: (_: unknown, item: ChecklistItem) => {
-        const verification = item.verification;
-        if (!verification) return <Status value="not_verified" />;
-        return (
-          <>
-            <Status value={verification.status} />
-            <div className="muted">{verification.note}</div>
-            <div className="muted">
-              支持 {verification.counts.supported || 0} · 缺失{" "}
-              {verification.counts.missing || 0} · 待复核{" "}
-              {verification.counts.needs_review || 0}
-            </div>
-          </>
-        );
-      },
-    },
-    {
-      title: "来源 / 页码",
-      width: 330,
-      render: (_: unknown, item: ChecklistItem) => (
-        <>
-          <References refs={item.source_refs} open={open} limit={3} />
-          <div className="muted" style={{ marginTop: 4 }}>
-            {item.status === "not_applicable"
-              ? `不适用依据 · ${item.source_refs.length} 处来源`
-              : `关联 ${item.requirement_ids.length} 条要求 · ${item.source_refs.length} 处来源`}
-          </div>
-        </>
-      ),
-    },
-    {
-      title: "分值（原文候选）",
-      width: 185,
-      render: (_: unknown, item: ChecklistItem) => {
-        if (!item.score)
-          return (
-            <span className="muted">
-              {item.stage === "qualification" ? "资格审查项，不计分" : "未识别分值，见原文"}
-            </span>
-          );
-        const points = item.score.points;
-        return (
-          <Space wrap>
-            {points != null ? (
-              <Tag color="blue">{points} 分</Tag>
-            ) : (
-              <Tag>分值见原文</Tag>
-            )}
-            {item.score.candidates
-              .filter((candidate) => candidate.value !== points)
-              .map((candidate) => (
-                <Tag
-                  key={`${item.item_key}-${candidate.value}-${candidate.text}`}
-                  title={candidate.text}
-                >
-                  {candidate.value} 分
-                </Tag>
-              ))}
-            {item.score.text && (
-              <Details value={item.score} title="分值原文与候选" />
-            )}
-          </Space>
-        );
-      },
-    },
-  ];
+    ),
+  );
+  const sharedQuestions = [...questionCounts.entries()]
+    .filter(([, count]) => count > 1)
+    .sort((a, b) => b[1] - a[1]);
+  const sharedSet = new Set(sharedQuestions.map(([question]) => question));
+
   return (
-    <>
-      <Alert
-        className="section-gap"
-        type="info"
-        showIcon
-        message="核验清单是只读投影，不是第二套要求"
-        description={
-          <div>
-            由当前已发布要求实时生成；不写数据库、不改变要求或核验状态。技术评审内容按本次决定暂不纳入，相关条款只出现在下方排除清单中。页码为物理 PDF 页；P 为页脚印刷页签，二者不一致时以 PDF 页为准。
-            <div className="muted" style={{ marginTop: 4 }}>
-              来源物理页已定位 {locatedRefs} / {allRefs.length} 处；其余不猜页码，解析回填后自动更新。
-            </div>
+    <div className="checklist-view">
+      <div className="summary-strip">
+        <SummaryPill value={data.summary.checklist_items} label="审查项" />
+        <SummaryPill value={qualification} label="资格性" />
+        <SummaryPill value={commercial} label="商务" />
+        <SummaryPill value={pendingItems} label="待确认" tone={pendingItems ? "warning" : undefined} />
+        {!!data.summary.not_applicable_items && (
+          <SummaryPill value={data.summary.not_applicable_items} label="不适用" />
+        )}
+      </div>
+
+      <div className="soft-note">
+        <span className="soft-note-mark">i</span>
+        <p>
+          清单按资格与商务审查项归并，方便逐项准备材料；技术评审没有纳入本次清单。
+          清单是整理视图，不会改变原始要求，也不代表材料已经满足。
+          {unlocated > 0
+            ? ` 还有 ${unlocated} 处来源没有定位到页码，请人工对照原文。`
+            : allRefs.length > 0
+              ? " 每处来源都可以回到原文页码。"
+              : ""}
+        </p>
+      </div>
+
+      {sharedQuestions.length > 0 && (
+        <section className="shared-questions">
+          <div className="shared-questions-head">
+            <strong>多条要求都涉及的疑问</strong>
+            <span>建议先统一核对或向招标人澄清，避免逐条重复处理。</span>
           </div>
-        }
-      />
-      <Row gutter={16} className="section-gap">
-        <Col span={6}>
-          <Card size="small">
-            <Statistic title="清单项" value={data.summary.checklist_items} />
-          </Card>
-        </Col>
-        <Col span={6}>
-          <Card size="small">
-            <Statistic title="关联已发布要求" value={data.summary.included_requirements} />
-          </Card>
-        </Col>
-        <Col span={6}>
-          <Card size="small">
-            <Statistic
-              title="缺少对应条款"
-              value={data.summary.missing_items}
-              suffix={
-                data.summary.not_applicable_items
-                  ? `（不适用 ${data.summary.not_applicable_items}）`
-                  : undefined
-              }
-            />
-          </Card>
-        </Col>
-        <Col span={6}>
-          <Card size="small">
-            <Statistic title="技术评审已排除" value={data.summary.technical_excluded} />
-          </Card>
-        </Col>
-      </Row>
+          <ul className="plain-list warning-list">
+            {sharedQuestions.slice(0, 6).map(([question, count]) => (
+              <li key={question}>
+                {question}
+                <span className="shared-count">涉及 {count} 项</span>
+              </li>
+            ))}
+          </ul>
+          {sharedQuestions.length > 6 && (
+            <p className="muted">另有 {sharedQuestions.length - 6} 条共性疑问未展开。</p>
+          )}
+        </section>
+      )}
+
       {data.groups.map((group) => (
-        <Card
-          key={group.stage}
-          title={`${group.title}（${group.items.length} 项）`}
-          className="section-gap"
-        >
-          <Table
-            rowKey="item_key"
-            size="small"
-            dataSource={group.items}
-            pagination={false}
-            scroll={{ x: 1450 }}
-            columns={columns}
-            expandable={{
-              expandedRowRender: (item) => (
-                <>
-                  {item.questions.length > 0 && (
-                    <div>
-                      <b>待确认事项</b>
-                      <ul>
-                        {item.questions.map((question) => (
-                          <li key={question}>{question}</li>
-                        ))}
-                      </ul>
+        <section className="checklist-group" key={group.stage}>
+          <div className="group-head">
+            <div>
+              <span className="eyebrow">{group.stage === "qualification" ? "资格性审查" : "商务审查"}</span>
+              <h2>{group.title}</h2>
+            </div>
+            <span className="count-pill">{group.items.length} 项</span>
+          </div>
+
+          <div className="checklist-items">
+            {group.items.map((item) => {
+              const isOpen = expanded.has(item.item_key);
+              const verification = item.verification;
+              const verifiedCount =
+                (verification?.counts?.supported || 0) +
+                (verification?.counts?.missing || 0) +
+                (verification?.counts?.needs_review || 0) +
+                (verification?.counts?.partial || 0);
+              const allQuestions = userNotes(item.questions);
+              const questions = allQuestions.filter((question) => !sharedSet.has(question));
+              const sharedCount = allQuestions.length - questions.length;
+              const related = item.requirement_ids
+                .map((id) => w.requirements.find((r) => r.requirement_id === id))
+                .filter(Boolean);
+              return (
+                <article className={`checklist-item${isOpen ? " open" : ""}`} key={item.item_key}>
+                  <div className="item-main">
+                    <div className="item-no">{item.item_no}</div>
+                    <div className="item-body">
+                      <div className="item-title-row">
+                        <h3>{item.title}</h3>
+                        <div className="item-tags">
+                          <Status value={item.status} meta={itemStatus(item)} />
+                          <Status
+                            value={verification?.status || "not_verified"}
+                            meta={checkStatus(verification?.status || "not_verified")}
+                          />
+                        </div>
+                      </div>
+                      <p className="item-review">{cleanText(item.review_content)}</p>
+                      {item.evidence_required.length > 0 && item.status !== "not_applicable" && (
+                        <div className="evidence-line">
+                          <b>需要材料</b>
+                          <span>{item.evidence_required.map(cleanText).join("；")}</span>
+                        </div>
+                      )}
+                      {questions.length > 0 && (
+                        <div className="question-line">
+                          <span className="question-mark">?</span>
+                          <span>
+                            {questions[0]}
+                            {questions.length > 1 ? `（另有 ${questions.length - 1} 项疑问）` : ""}
+                          </span>
+                        </div>
+                      )}
+                      <div className="item-foot">
+                        <References refs={item.source_refs} open={open} limit={2} compact />
+                        {verification && verifiedCount > 0 && (
+                          <span className="verification-mini">
+                            支持 {verification.counts.supported || 0} · 缺少 {verification.counts.missing || 0} · 待复核{" "}
+                            {verification.counts.needs_review || 0}
+                          </span>
+                        )}
+                        <Button type="link" size="small" onClick={() => toggle(item.item_key)}>
+                          {isOpen ? "收起" : "查看要求与原文"}
+                        </Button>
+                      </div>
+
+                      {isOpen && (
+                        <div className="item-detail">
+                          {item.requirement_text && (
+                            <div className="detail-block">
+                              <h4>招标原文</h4>
+                              <blockquote>{cleanText(item.requirement_text)}</blockquote>
+                            </div>
+                          )}
+                          {questions.length > 0 && (
+                            <div className="detail-block">
+                              <h4>需要确认的地方</h4>
+                              <ul className="plain-list">
+                                {questions.map((question, i) => (
+                                  <li key={`${item.item_key}-q-${i}`}>{question}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {questions.length === 0 && sharedCount > 0 && (
+                            <div className="detail-block">
+                              <p className="muted">这条要求涉及上方“多条要求都涉及的疑问”，请一并核对。</p>
+                            </div>
+                          )}
+                          {item.score && (item.score.points != null || item.score.text) && (
+                            <div className="detail-block">
+                              <h4>原文分值</h4>
+                              <p>
+                                {item.score.points != null ? `${item.score.points} 分` : "分值见原文"}
+                                {item.score.text ? ` · ${cleanText(item.score.text)}` : ""}
+                              </p>
+                            </div>
+                          )}
+                          <div className="detail-block">
+                            <h4>关联的原文要求</h4>
+                            {related.length ? (
+                              <ul className="related-list">
+                                {related.map((req) => (
+                                  <li key={req!.requirement_id}>
+                                    <span>{cleanText(req!.title)}</span>
+                                    <Tag bordered={false} className="mini-tag">{label(req!.review_state)}</Tag>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="muted">这条审查项没有关联到具体原文要求。</p>
+                            )}
+                          </div>
+                          {verification && (
+                            <div className="detail-block">
+                              <h4>核验概况</h4>
+                              <p>{cleanText(verification.note)}</p>
+                              <div className="count-chips">
+                                {Object.entries(verification.counts || {})
+                                  .filter(([, value]) => value > 0)
+                                  .map(([key, value]) => (
+                                    <span className="count-chip" key={key}>
+                                      {checkStatus(key).label} {value}
+                                    </span>
+                                  ))}
+                              </div>
+                            </div>
+                          )}
+                          <Button size="small" onClick={onShowClauses}>
+                            到全部要求中确认
+                          </Button>
+                        </div>
+                      )}
                     </div>
-                  )}
-                  <div>
-                    <b>来源原文</b>
-                    <p>{item.requirement_text || "当前提取未提供原文摘录"}</p>
                   </div>
-                  <div>
-                    <b>关联要求 ID</b>
-                    <p>{item.requirement_ids.join("、") || "无"}</p>
-                  </div>
-                  {item.verification && (
-                    <div>
-                      <b>核验明细（只读）</b>
-                      <Table
-                        size="small"
-                        pagination={false}
-                        rowKey={(row) => `${row.requirement_id}-${row.check_id || "none"}`}
-                        dataSource={item.verification.requirement_results}
-                        columns={[
-                          { title: "要求", dataIndex: "requirement_id" },
-                          {
-                            title: "结论",
-                            dataIndex: "check_state",
-                            render: (value) => <Status value={value || "not_verified"} />,
-                          },
-                          { title: "有效性", dataIndex: "validity" },
-                          { title: "待办", dataIndex: "action_state" },
-                        ]}
-                      />
-                      <p className="muted">{item.verification.note}</p>
-                    </div>
-                  )}
-                  <Details value={item} title="清单项完整投影" />
-                </>
-              ),
-            }}
-          />
-        </Card>
+                </article>
+              );
+            })}
+          </div>
+        </section>
       ))}
-      <Card
-        title={`未纳入清单的当前条款（${data.excluded.length}）`}
-        className="section-gap"
-      >
-        <Alert
-          type="warning"
-          showIcon
-          message="这些条款仍保留在“全部条款”中，不是删除"
-          description="技术评审按本次范围排除；程序性、清单外和其他领域条款不进入资格/商务核验清单，但仍可按原文追溯。"
-        />
-        <Table
-          rowKey="requirement_id"
-          size="small"
-          dataSource={data.excluded}
-          pagination={{ pageSize: 10, showSizeChanger: false }}
-          columns={[
-            { title: "排除原因", width: 190, render: (_, row: ChecklistExcluded) => <Tag>{reasonText[row.reason]}</Tag> },
-            { title: "条款", render: (_, row: ChecklistExcluded) => <Typography.Text>{row.title}</Typography.Text> },
-            { title: "类别", width: 100, dataIndex: "category" },
-          ]}
-        />
-      </Card>
-    </>
+
+      {data.excluded.length > 0 && (
+        <details className="excluded-block">
+          <summary>
+            <span>未纳入本次清单的条款</span>
+            <span className="muted">{data.excluded.length} 条，仍保留在全部要求中</span>
+          </summary>
+          <p className="excluded-note">
+            技术评审按本次范围单独排除；程序性、清单外和其他领域条款不进入资格/商务核验清单，
+            但不是删除，也不会被算成材料缺失。
+          </p>
+          <div className="excluded-groups">
+            {Object.entries(excludedByReason).map(([reason, rows]) => (
+              <div className="excluded-group" key={reason}>
+                <div className="excluded-head">
+                  <Tag bordered={false} className="mini-tag">{reasonText[reason as ChecklistExcluded["reason"]] || "其他"}</Tag>
+                  <span>{rows.length} 条</span>
+                </div>
+                <ul>
+                  {rows.map((row) => (
+                    <li key={row.requirement_id}>
+                      <span>{cleanText(row.title)}</span>
+                      <span className="muted">{label(row.category)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function SummaryPill({ value, label: text, tone }: { value: number; label: string; tone?: string }) {
+  return (
+    <div className={`summary-pill${tone ? ` is-${tone}` : ""}`}>
+      <strong>{value}</strong>
+      <span>{text}</span>
+    </div>
   );
 }

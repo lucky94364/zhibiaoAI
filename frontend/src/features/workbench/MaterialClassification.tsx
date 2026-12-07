@@ -1,18 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  Button,
-  Card,
-  Col,
-  Empty,
-  Row,
-  Space,
-  Spin,
-  Statistic,
-  Table,
-  Tag,
-  Typography,
-} from "antd";
+import { Alert, Button, Tag } from "antd";
 import { get } from "../../api/client";
 import type {
   ClassifiedMaterialNode,
@@ -21,79 +8,61 @@ import type {
   MaterialClassificationPreview,
   MaterialBucket,
 } from "../../api/types";
-import { Details, label, Status, useWorkspace } from "./shared";
+import { useWorkspace } from "./shared";
+import {
+  checkStatus,
+  cleanText,
+  friendlyError,
+  label,
+  materialType,
+  Status,
+} from "./presentation";
 
 const coverageText: Record<CoverageState, string> = {
-  linked: "已关联材料",
-  missing: "无直接材料",
+  linked: "有相关材料",
+  missing: "暂无直接材料",
   not_applicable: "不适用",
-};
-const coverageColor: Record<CoverageState, string | undefined> = {
-  linked: "blue",
-  missing: "gold",
-  not_applicable: undefined,
 };
 
 function MaterialNodes({ materials }: { materials: ClassifiedMaterialNode[] }) {
   return (
-    <Table
-      rowKey="material_id"
-      size="small"
-      pagination={false}
-      dataSource={materials}
-      columns={[
-        {
-          title: "材料节点",
-          render: (_: unknown, material: ClassifiedMaterialNode) => (
-            <>
-              <strong>{material.title}</strong>
-              <div className="muted">
-                <code>{material.material_id}</code>
-              </div>
-            </>
-          ),
-        },
-        {
-          title: "类型 / 关系",
-          width: 190,
-          render: (_: unknown, material: ClassifiedMaterialNode) => (
-            <Space wrap>
-              <Tag>{label(material.material_type)}</Tag>
-              <Tag>{label(material.relation_kind)}</Tag>
-            </Space>
-          ),
-        },
-        {
-          title: "覆盖",
-          width: 110,
-          render: (_: unknown, material: ClassifiedMaterialNode) => (
+    <div className="node-list">
+      {materials.map((material) => (
+        <div className="node-card" key={material.material_id}>
+          <div>
+            <strong>{cleanText(material.title)}</strong>
             <span>
-              {material.member_count} 份材料
-              <div className="muted">
-                {material.file_count} 文件 · {material.fact_count} 事实
-              </div>
+              {materialType(material.material_type)}
+              {material.relation_kind !== "atomic" ? ` · ${label(material.relation_kind)}` : ""}
             </span>
-          ),
-        },
-      ]}
-      locale={{ emptyText: "没有可直接归入的材料节点" }}
-    />
+          </div>
+          <div className="node-counts">
+            <span>
+              {material.member_count > 1 ? `${material.member_count} 份材料 · ` : ""}
+              {material.file_count} 个文件
+            </span>
+            <span>{material.fact_count > 0 ? `${material.fact_count} 项信息` : "暂无可核对信息"}</span>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
-/** Read-only inventory view: every checklist item gets candidate nodes, while
- * certificates/quotes not tied to a required item stay in honest buckets. */
+/** 材料对照只回答“这个审查项手头有哪些相关材料”。
+ * 它不是核验结论：有候选不等于满足，没有候选也不等于确认缺失。
+ */
 export default function MaterialClassification() {
   const w = useWorkspace();
   const pid = w.project.project_id;
   const [data, setData] = useState<MaterialClassificationPreview>();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error>();
+  const [error, setError] = useState("");
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
       setLoading(true);
-      setError(undefined);
+      setError("");
       try {
         const result = await get<MaterialClassificationPreview>(
           `/projects/${encodeURIComponent(pid)}/material-classification`,
@@ -101,7 +70,7 @@ export default function MaterialClassification() {
         );
         if (!signal?.aborted) setData(result);
       } catch (e) {
-        if (!signal?.aborted) setError(e as Error);
+        if (!signal?.aborted) setError(friendlyError(e));
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
@@ -115,221 +84,174 @@ export default function MaterialClassification() {
     return () => controller.abort();
   }, [load, w.project.input_revision]);
 
-  if (loading && !data)
+  if (loading && !data) {
     return (
-      <Card className="section-gap">
-        <Spin tip="读取材料归类预览">
-          <div style={{ minHeight: 120 }} />
-        </Spin>
-      </Card>
+      <div className="workspace-loading">
+        <span className="loading-orbit" />
+        <strong>正在整理材料对照</strong>
+        <span>把审查项和相关材料放在一起…</span>
+      </div>
     );
-  if (error)
-    return (
-      <>
-        <div className="page-heading">
-          <div>
-            <Typography.Title level={3}>材料归类（原型）</Typography.Title>
-            <p>按核验清单项查看当前材料节点与缺口</p>
-          </div>
-        </div>
-        <Alert
-          type="error"
-          showIcon
-          message="材料归类预览读取失败"
-          description={
-            <div>
-              {error.message}
-              <div className="muted" style={{ marginTop: 6 }}>
-                若后端刚升级，请重启 API 服务后重试；本页不写数据库。
-              </div>
-            </div>
-          }
-          action={<Button onClick={() => void load()}>重新读取</Button>}
-        />
-      </>
-    );
-  if (!data)
-    return (
-      <Card className="section-gap">
-        <Empty description="暂无可显示的材料归类" />
-      </Card>
-    );
+  }
 
-  const columns = [
-    {
-      title: "清单项",
-      width: 270,
-      render: (_: unknown, item: ChecklistItemCoverage) => (
-        <>
-          <strong>
-            {item.item_no} {item.title}
-          </strong>
-          <div>
-            <Tag>{label(item.stage)}</Tag>
-            <Status value={item.status} />
-          </div>
-          <small className="muted">
-            证明材料：{item.evidence_required.join("；") || "待确认"}
-          </small>
-        </>
-      ),
-    },
-    {
-      title: "归类状态",
-      width: 150,
-      render: (_: unknown, item: ChecklistItemCoverage) => (
-        <>
-          <Tag color={coverageColor[item.coverage_state]}>
-            {coverageText[item.coverage_state]}
-          </Tag>
-          <div className="muted">{item.materials.length} 个节点</div>
-        </>
-      ),
-    },
-    {
-      title: "关联材料（候选）",
-      width: 295,
-      render: (_: unknown, item: ChecklistItemCoverage) => {
-        if (item.materials.length === 0) return <span className="muted">—</span>;
-        return (
-          <>
-            {item.materials.slice(0, 2).map((material) => (
-              <div key={material.material_id}>{material.title}</div>
-            ))}
-            {item.materials.length > 2 && (
-              <div className="muted">
-                另有 {item.materials.length - 2} 个节点
-              </div>
-            )}
-            <div className="muted">展开查看类型、文件数与事实数</div>
-          </>
-        );
-      },
-    },
-    {
-      title: "缺口 / 说明",
-      render: (_: unknown, item: ChecklistItemCoverage) => (
-        <span>{item.note}</span>
-      ),
-    },
-  ];
+  if (error && !data) {
+    return (
+      <div className="page-state">
+        <span className="page-state-mark">!</span>
+        <h1>材料对照暂时打不开</h1>
+        <p>{error}</p>
+        <Button type="primary" onClick={() => void load()}>重新读取</Button>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="empty-panel">
+        <h3>暂无可显示的材料对照</h3>
+        <p>先完成招标要求提取和材料识别，这里会自动整理。</p>
+      </div>
+    );
+  }
+
+  const materialMap = new Map(w.materials.map((m) => [m.material_id, m]));
+  const unclassified = data.unclassified_material_ids
+    .map((id) => materialMap.get(id)?.title)
+    .filter(Boolean);
 
   return (
-    <>
-      <div className="page-heading">
+    <div className="classification-page">
+      <div className="page-head">
         <div>
-          <Typography.Title level={3}>材料归类（原型）</Typography.Title>
-          <p>
-            清单项 → 候选材料节点；业绩包按项目实例展示，未绑定项单独归类
-          </p>
+          <span className="eyebrow">材料对照</span>
+          <h1>每个审查项，手头有哪些材料</h1>
+          <p>按核验清单项查看相关材料，提前发现“可能缺什么”；这里不判断是否满足要求。</p>
         </div>
-        <Button onClick={() => void load()} loading={loading}>
-          重新读取
-        </Button>
+        <Button onClick={() => void load()} loading={loading}>刷新对照</Button>
       </div>
 
-      <Alert
-        className="section-gap"
-        type="info"
-        showIcon
-        message="这是归类，不是核验结论"
-        description="“已关联”只表示当前材料看起来对应这个清单项；是否满足要求仍需核验。一个混合组可以同时关联多个清单项；“无直接材料”也可能是未上传或提取遗漏，不等于已确认缺失。"
-      />
+      <div className="summary-strip">
+        <SummaryPill value={data.summary.items} label="审查项" />
+        <SummaryPill value={data.summary.linked_items} label="有相关材料" tone="success" />
+        <SummaryPill value={data.summary.missing_items} label="暂无直接材料" tone={data.summary.missing_items ? "warning" : undefined} />
+        <SummaryPill value={data.summary.not_applicable_items} label="不适用" />
+      </div>
 
-      <Row gutter={16} className="section-gap">
-        <Col xs={12} sm={6}>
-          <Card size="small">
-            <Statistic title="清单项" value={data.summary.items} />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card size="small">
-            <Statistic title="已关联" value={data.summary.linked_items} />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card size="small">
-            <Statistic
-              title="无直接材料"
-              value={data.summary.missing_items}
-              valueStyle={
-                data.summary.missing_items > 0
-                  ? { color: "#ad6800" }
-                  : undefined
-              }
-            />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card size="small">
-            <Statistic
-              title="不适用"
-              value={data.summary.not_applicable_items}
-            />
-          </Card>
-        </Col>
-      </Row>
+      <div className="soft-note">
+        <span className="soft-note-mark">i</span>
+        <p>
+          “有相关材料”只表示材料看起来对应这个审查项，是否支持仍要看核验结果；
+          “暂无直接材料”可能是还没上传、还没识别出来，或材料没有归组，不能直接当成缺失。
+        </p>
+      </div>
 
-      <Alert
-        className="section-gap"
-        type="info"
-        showIcon
-        message={`${data.summary.current_materials} 个当前材料 → ${data.summary.represented_nodes} 个归类节点`}
-        description={`已关联 ${data.summary.linked_nodes} 个节点，其他桶 ${data.summary.other_nodes} 个，未归类 ${data.summary.unclassified_nodes} 个。包组按一个节点显示，成员页数计入“覆盖”，不重复列为独立节点。`}
-      />
+      {error && <Alert type="warning" showIcon message="刷新没有成功，下面保留上一次读取的对照" description={error} />}
 
-      <Card size="small" title="按核验清单项归类" className="section-gap">
-        <Table
-          rowKey="checklist_item_key"
-          size="small"
-          pagination={false}
-          dataSource={data.items}
-          columns={columns}
-          expandable={{
-            rowExpandable: (item: ChecklistItemCoverage) =>
-              item.materials.length > 0,
-            expandedRowRender: (item: ChecklistItemCoverage) => (
-              <MaterialNodes materials={item.materials} />
-            ),
-          }}
-          locale={{ emptyText: "后端尚未发布核验清单项" }}
-        />
-      </Card>
+      <section className="mapping-section">
+        <div className="section-head">
+          <div>
+            <h2>按审查项对照</h2>
+            <p>
+              {data.summary.current_materials} 份当前材料，可归为 {data.summary.represented_nodes} 组；
+              没有对应到审查项的材料单独列在下方。
+            </p>
+          </div>
+        </div>
+        <div className="mapping-list">
+          {data.items.map((item: ChecklistItemCoverage) => (
+            <article className="mapping-card" key={item.checklist_item_key}>
+              <div className="mapping-head">
+                <div>
+                  <span className="item-no">{item.item_no}</span>
+                  <h3>{cleanText(item.title)}</h3>
+                </div>
+                <div className="mapping-tags">
+                  <Tag bordered={false} className="mini-tag">{label(item.stage)}</Tag>
+                  <Status value={item.status} meta={checkStatus(item.status)} />
+                  <Tag
+                    bordered={false}
+                    className={`mini-tag ${item.coverage_state === "missing" ? "is-warning" : item.coverage_state === "linked" ? "is-success" : "is-muted"}`}
+                  >
+                    {coverageText[item.coverage_state]}
+                  </Tag>
+                </div>
+              </div>
+              {item.evidence_required.length > 0 && (
+                <p className="mapping-evidence">
+                  <b>通常需要</b>
+                  {item.evidence_required.map(cleanText).join("；")}
+                </p>
+              )}
+              {item.note && <p className="mapping-note">{cleanText(item.note)}</p>}
+              {item.materials.length ? (
+                <>
+                  <MaterialNodes materials={item.materials.slice(0, 3)} />
+                  {item.materials.length > 3 && (
+                    <details className="more-nodes">
+                      <summary>另外 {item.materials.length - 3} 份相关材料</summary>
+                      <MaterialNodes materials={item.materials.slice(3)} />
+                    </details>
+                  )}
+                </>
+              ) : (
+                <p className="mapping-empty">
+                  {item.coverage_state === "not_applicable"
+                    ? "这一项不适用，不需要准备材料。"
+                    : "还没有找到直接对应的材料。可以先去上传原件，或检查材料是否已经识别和归组。"}
+                </p>
+              )}
+            </article>
+          ))}
+          {!data.items.length && (
+            <div className="empty-panel compact">
+              <h3>还没有可对照的审查项</h3>
+              <p>先完成招标要求提取。</p>
+            </div>
+          )}
+        </div>
+      </section>
 
       {data.other_buckets.map((bucket: MaterialBucket) => (
-        <Card
-          key={bucket.bucket_key}
-          size="small"
-          className="section-gap"
-          title={
-            <Space wrap>
-              <span>{bucket.title}</span>
-              <Tag>{bucket.materials.length} 个节点</Tag>
-            </Space>
-          }
-        >
-          <Alert
-            className="section-gap"
-            type="info"
-            showIcon
-            message="这些材料不绑定清单项"
-            description={bucket.note}
-          />
+        <section className="other-section" key={bucket.bucket_key}>
+          <div className="section-head">
+            <div>
+              <h2>{cleanText(bucket.title)}</h2>
+              <p>{cleanText(bucket.note)}</p>
+            </div>
+            <span className="count-pill">{bucket.materials.length} 个节点</span>
+          </div>
           <MaterialNodes materials={bucket.materials} />
-        </Card>
+        </section>
       ))}
 
       {data.unclassified_material_ids.length > 0 && (
-        <Alert
-          className="section-gap"
-          type="warning"
-          showIcon
-          message={`${data.unclassified_material_ids.length} 个材料节点未归类`}
-          description={data.unclassified_material_ids.join("；")}
-        />
+        <section className="other-section">
+          <div className="section-head">
+            <div>
+              <h2>还没归入对照的材料</h2>
+              <p>这些材料暂时没有和具体审查项建立联系，不代表无用或不合格。</p>
+            </div>
+            <span className="count-pill">{data.unclassified_material_ids.length} 项</span>
+          </div>
+          <div className="tag-line">
+            {unclassified.map((title) => (
+              <Tag bordered={false} className="soft-tag" key={title}>{cleanText(title)}</Tag>
+            ))}
+            {unclassified.length < data.unclassified_material_ids.length && (
+              <span className="muted">另有 {data.unclassified_material_ids.length - unclassified.length} 项未显示名称</span>
+            )}
+          </div>
+        </section>
       )}
+    </div>
+  );
+}
 
-      <Details value={data} title="查看材料归类原始 JSON（只读）" />
-    </>
+function SummaryPill({ value, label: text, tone }: { value: number; label: string; tone?: string }) {
+  return (
+    <div className={`summary-pill${tone ? ` is-${tone}` : ""}`}>
+      <strong>{value}</strong>
+      <span>{text}</span>
+    </div>
   );
 }

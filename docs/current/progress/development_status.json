@@ -1,6 +1,6 @@
 {
   "baseline_version": "2.1",
-  "updated_on": "2026-12-06",
+  "updated_on": "2026-12-07",
   "application_implemented": false,
   "document_preparation": "complete",
   "external_workflow_api": "retired_by_decision_2026-11-23",
@@ -87,9 +87,9 @@
       "title": "前端工作台",
       "status": "integrated",
       "evidence_file": "S10.md",
-      "scope": "真实API工作台限定集成；新增来源抽屉页图/冻结PDF/本页Markdown三视图、Word配套PDF上传及Word-only自动转换入口；真实模拟材料上传/提取/核验/替换与失败恢复；全部needs_review，非完整覆盖或业务准确率",
-      "last_verified_on": "2026-12-05",
-      "verification": "229 passed; frontend typecheck/build通过; Word-only招标入口真实到completed 34页/304块/304覆盖/79条; 既有212项真实浏览器验收保留，未重复完整业务E2E"
+      "scope": "真实API工作台限定集成；新增来源抽屉页图/冻结PDF/本页Markdown三视图、Word配套PDF上传及Word-only自动转换入口；真实模拟材料上传/提取/核验/替换与失败恢复；2026-12-07完成面向用户的展示层整理，不改变后端；全部needs_review，非完整覆盖或业务准确率",
+      "last_verified_on": "2026-12-07",
+      "verification": "229 passed; frontend typecheck/build通过; Word-only招标入口真实到completed 34页/304块/304覆盖/79条; 既有212项真实浏览器验收保留; 2026-12-07展示层桌面1440/窄屏390逐页检查，无原始ID/JSON，未重跑后端完整E2E"
     },
     {
       "id": "S11",
@@ -247,6 +247,19 @@
       "cause": "TenderStart called useWorkspace outside WorkspaceContext on /projects; React unmounted the page",
       "fix": "TenderStart reads /capabilities directly; no workspace context required",
       "verification": "Vite 5173 clean load rendered upload panel and project table without the 工作区未加载 exception"
+    },
+    "presentation_overhaul": {
+      "date": "2026-12-07",
+      "status": "integrated",
+      "visual_verified": true,
+      "business_accuracy_verified": false,
+      "scope": "仅前端展示层：统一状态/字段/错误/进度/来源词典，隐藏ID、revision、JSON、provider、任务诊断与开发备注；共享疑问汇总一次；材料情况区分“没有可用材料/有材料但被排除”；保留待复核、解析失败、无页码和模拟标记",
+      "verification": "npm run typecheck与npm run build通过（1491 modules，CSS 54.22 kB，JS 1,270.72 kB）；桌面1440与窄屏390逐页检查首页及七个项目页、主要抽屉与项目设置，无原始ID/JSON、无横向溢出；未重跑后端回归",
+      "limits": [
+        "不改变needs_review与业务结论",
+        "未新增导出/材料包入口",
+        "移动端仅基本浏览与复核"
+      ]
     }
   },
   "s10_delivery_review": {

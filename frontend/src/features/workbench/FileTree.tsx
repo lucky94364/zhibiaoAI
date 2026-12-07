@@ -1,7 +1,7 @@
 import { Tree } from "antd";
 import type { DataNode } from "antd/es/tree";
 import type { FileRecord } from "../../api/types";
-import { label } from "./shared";
+import { fileStatus } from "./presentation";
 /** A display-only tree built from persisted relative paths and file IDs.
  * Identical names/versions never overwrite leaves. Selecting a leaf only opens
  * its real file preview; directory/label grouping does not change evidence.
@@ -37,7 +37,7 @@ export default function FileTree({
     }
     children.push({
       key: file.file_id,
-      title: `${file.original_name} · v${file.version_no} · ${label(file.active_state)}`,
+      title: `${file.original_name} · 第 ${file.version_no} 版 · ${fileStatus(file).label}`,
       isLeaf: true,
     });
   }
