@@ -243,6 +243,43 @@ export default function Materials() {
     await w.mutate(mutation(`/files/${file.file_id}/parse`, {}));
   }
 
+  // 材料页的“一键识别”只提交尚未完成/失败的当前材料文件；已识别、
+  // 正在识别、已替换/停用以及补材暂存文件都跳过，避免覆盖较新的解析任务。
+  const materialFiles = w.files.filter((f) => f.source_kind === "material");
+  const activeMaterialFiles = materialFiles.filter(
+    (f) => !f.supplement_operation_id && !["superseded", "disabled"].includes(f.active_state),
+  );
+  const parseTargets = activeMaterialFiles.filter(
+    (f) => !["succeeded", "processing", "queued", "running"].includes(f.parse_state),
+  );
+  const processingMaterials = activeMaterialFiles.filter((f) =>
+    ["processing", "queued", "running"].includes(f.parse_state),
+  ).length;
+
+  async function parseAllMaterials() {
+    if (!parseTargets.length) return;
+    // 同一批使用稳定键：网络中断后“重试这次操作”重放原键，
+    // 不会为已经受理的文件再创建一次解析任务。
+    const batchKey = intentKey();
+    const requests = parseTargets.map((file) => ({
+      file,
+      key: `${batchKey}:${file.file_id}`,
+    }));
+    await w.mutate(async () => {
+      try {
+        for (const request of requests) {
+          await write(`/files/${request.file.file_id}/parse`, {}, request.key);
+        }
+      } catch (error) {
+        // 中途失败也要刷新，让用户看到前面已经受理的文件；
+        // 原错误继续交给统一错误提示，不伪造整批成功。
+        await w.refresh();
+        throw error;
+      }
+      return requests.length;
+    });
+  }
+
   async function extractSelected() {
     if (!selectedFiles.length || !extractKind) return;
     const body: Bag = {
@@ -473,6 +510,22 @@ export default function Materials() {
       <div className="file-toolbar">
         <div>
           <Button type="primary" onClick={() => setUploadOpen(true)}>上传原件</Button>
+          <Button
+            onClick={() => void parseAllMaterials()}
+            loading={w.busy}
+            disabled={!parseTargets.length || w.busy}
+            title="只处理未识别/识别失败的材料；已识别、识别中、已替换/停用和补材暂存文件会跳过"
+          >
+            {parseTargets.length
+              ? `一键识别材料（${parseTargets.length}）`
+              : processingMaterials
+                ? `材料识别中（${processingMaterials}）`
+                : activeMaterialFiles.length
+                  ? "材料均已识别"
+                  : materialFiles.length
+                    ? "没有可识别的材料"
+                    : "还没有材料"}
+          </Button>
           <span className="muted">支持 PDF、图片和 Word；Word 建议同时提供 PDF。</span>
         </div>
         <div className="file-kind-filter">

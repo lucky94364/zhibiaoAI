@@ -87,9 +87,9 @@
       "title": "前端工作台",
       "status": "integrated",
       "evidence_file": "S10.md",
-      "scope": "真实API工作台限定集成；新增来源抽屉页图/冻结PDF/本页Markdown三视图、Word配套PDF上传及Word-only自动转换入口；真实模拟材料上传/提取/核验/替换与失败恢复；2026-12-07完成面向用户的展示层整理，不改变后端；全部needs_review，非完整覆盖或业务准确率",
+      "scope": "真实API工作台限定集成；新增来源抽屉页图/冻结PDF/本页Markdown三视图、Word配套PDF上传及Word-only自动转换入口；真实模拟材料上传/提取/核验/替换与失败恢复；2026-12-07完成面向用户的展示层整理，不改变后端；全部needs_review，非完整覆盖或业务准确率；2026-12-07新增材料页“一键识别材料”前端编排（顺序提交现有解析接口，跳过已识别/处理中，不新增后端API）",
       "last_verified_on": "2026-12-07",
-      "verification": "229 passed; frontend typecheck/build通过; Word-only招标入口真实到completed 34页/304块/304覆盖/79条; 既有212项真实浏览器验收保留; 2026-12-07展示层桌面1440/窄屏390逐页检查，无原始ID/JSON，未重跑后端完整E2E"
+      "verification": "229 passed; frontend typecheck/build通过; Word-only招标入口真实到completed 34页/304块/304覆盖/79条; 既有212项真实浏览器验收保留; 2026-12-07展示层桌面1440/窄屏390逐页检查，无原始ID/JSON，未重跑后端完整E2E；一键识别在隔离库+真实Vite中2文件入队2个queued parse任务，未跑47张全量完成"
     },
     {
       "id": "S11",
@@ -262,6 +262,18 @@
         "不改变needs_review与业务结论",
         "未新增导出/材料包入口",
         "移动端仅基本浏览与复核"
+      ]
+    },
+    "batch_parse": {
+      "date": "2026-12-07",
+      "status": "integrated",
+      "browser_verified": true,
+      "scope": "材料页“原件与识别”工具栏一键识别：按当前项目全部未识别/失败/部分识别材料顺序提交现有 POST /files/{file_id}/parse；跳过已识别、识别中、已替换/停用及补材暂存文件；无新后端接口、契约或迁移",
+      "verification": "npm run typecheck与npm run build通过；隔离复制数据库+临时API/Vite，上传2张材料后浏览器点击生成2个queued parse任务，按钮由“一键识别材料（2）”变为“材料识别中（2）”并禁用；既有48文件项目显示“材料均已识别”且不重复提交；未跑47张全量解析完成",
+      "limits": [
+        "前端顺序提交，不是后端单事务批量任务",
+        "未验证47张材料从入队到全部完成的总耗时",
+        "解析仍受串行worker和文件大小限制"
       ]
     }
   },
