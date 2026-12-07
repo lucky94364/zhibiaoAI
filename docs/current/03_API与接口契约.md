@@ -39,12 +39,15 @@
 | POST /projects/{project_id}/verifications | 对选定要求创建核验运行 | S08/S09 |
 | GET /projects/{project_id}/checks | 服务端组装的当前结果矩阵 | S08/S09 |
 | POST /projects/{project_id}/reviews | 确认确切要求版本或当前核验结果 | S06/S08 |
+| GET /projects/{project_id}/requirement-board | 材料核验/投标注意事项两类只读投影 | S11 |
+| POST /projects/{project_id}/requirement-board/export | 按当前投影导出 Excel 快照，可含待复核 | S11 |
+| POST /projects/{project_id}/reviews/batch | 整行材料项/注意事项关联要求批量确认 | S11 |
 | POST /projects/{project_id}/supplements | 上传新文件引用＋add/replace，完整补材操作 | S09 |
 | GET /supplements/{operation_id} | 补材提交和重检状态 | S09 |
-| POST /projects/{project_id}/exports | requirements_list、report、reviewed_bundle；annotated_tender 为 P1 | S11 |
-| GET /exports/{export_id} | 导出状态、范围和下载信息 | S11 |
-| GET /exports/{export_id}/content | 下载导出文件 | S11 |
-| POST /projects/{project_id}/decision | 用户明确放弃/归档，保留原因 | S11 |
+| POST /projects/{project_id}/exports | 设计：requirements_list、report、reviewed_bundle；annotated_tender 为 P1；本次未实现 | S11 设计 |
+| GET /exports/{export_id} | 设计：导出状态、范围和下载信息；本次未实现 | S11 设计 |
+| GET /exports/{export_id}/content | 设计：下载导出文件；本次未实现 | S11 设计 |
+| POST /projects/{project_id}/decision | 设计：用户明确放弃/归档，保留原因；本次未实现 | S11 设计 |
 | GET/POST /projects/{project_id}/responses | 简单商务响应版本记录；P1，P0 不开放 | S08/S10 后增强 |
 
 上传与补材分开：先上传 pending 新文件，supplements 传这些 file_id 及替换目标。普通首轮文件由解析/提取产物达到可发布状态后进入当前集合；pending 上传不直接污染核验快照。可用性结合图像/文字覆盖与未解决项判断（见 02/04），不以 OCR 是否非空作单一门槛，也不抹除原解析失败。
@@ -140,6 +143,16 @@ P0 capabilities 增加可选 export_kinds，按实际已实现能力返回；P1 
 - POST `/projects/{id}/reviews`：仅 target_kind=requirement，携带当前 target_revision/expected_input_revision；check 复核暂返回 FEATURE_NOT_AVAILABLE。confirm/request_changes 仅影响确认状态。
 
 Scope 对齐 requirement_domains 和 selection_mode。labels/chapters 作为模型范围提示，不据此删减来源；遍历所选招标文件全部当前块。已明确超出领域的候选记入任务 out_of_scope_candidates，unknown 保留，不能靠文件名/标签当证明。coverage 同时保留输入/已处理/未解决块及解析缺口；结构覆盖完整不证明语义提取完整。全部不可读/未解决时任务失败且保留旧清单。未实现要求导出、前端接线、材料提取或正式核验。
+
+## S11 本次实现子集（2026-12-07）
+
+以下路径均相对 `/api/v1`：
+
+- GET `/projects/{id}/requirement-board`：只读投影，返回 `material_items`（固定目录命中项）和 `attention_items`（未命中目录的其余已发布要求），附带目录版本、复核/核验聚合摘要。没有命中项时不生成模板缺失行。
+- POST `/projects/{id}/requirement-board/export`：请求体 `all_items` 或 `material_keys`/`attention_keys`；返回 `xlsx` 附件，不是 `exports` 表记录，也不跑提取/核验。空选择返回 422 `EXPORT_EMPTY`。
+- POST `/projects/{id}/reviews/batch`：`requirement_ids`（1–200，去重）、`expected_input_revision`、`decision`、`note`；一条材料项关联多条要求时一次写入多条 review_records，任一条过期则整批 `VERSION_CONFLICT`，不部分确认；复用 Idempotency-Key。
+
+本次只交付 Excel 快照和两类确认，未实现 `/exports` 任务、`exports` 记录、下载页、ZIP 材料包、JSON/CSV 报告或 decision API。S11 仍为 partial。
 
 ## S07 已实现子集（2026-11-23）
 

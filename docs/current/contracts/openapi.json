@@ -2219,6 +2219,176 @@
           }
         }
       }
+    },
+    "/projects/{project_id}/requirement-board": {
+      "get": {
+        "summary": "Project Requirement Board",
+        "description": "Material catalog rows plus all remaining published requirements.",
+        "operationId": "project_requirement_board",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequirementBoard"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "类型化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/requirement-board/export": {
+      "post": {
+        "summary": "Export Requirement Board",
+        "operationId": "export_requirement_board",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "只读 Excel 快照；该键不参与业务幂等，可省略"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequirementBoardExportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "当前要求板投影的 Excel 快照；允许包含待复核行",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "类型化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/reviews/batch": {
+      "post": {
+        "summary": "Review Requirements Batch",
+        "operationId": "review_requirements_batch",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "name": "X-Actor-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "default": "demo-user",
+              "title": "X-Actor-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchReviewResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "类型化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6548,6 +6718,422 @@
           "note"
         ],
         "additionalProperties": false
+      },
+      "MaterialBoardItem": {
+        "properties": {
+          "item_key": {
+            "type": "string",
+            "title": "Item Key"
+          },
+          "item_no": {
+            "type": "string",
+            "title": "Item No"
+          },
+          "catalog_code": {
+            "type": "string",
+            "title": "Catalog Code"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "qualification",
+              "commercial"
+            ],
+            "title": "Stage"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "standard_content": {
+            "type": "string",
+            "title": "Standard Content"
+          },
+          "project_content": {
+            "type": "string",
+            "title": "Project Content"
+          },
+          "requirement_text": {
+            "type": "string",
+            "title": "Requirement Text"
+          },
+          "evidence_required": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Required"
+          },
+          "source_refs": {
+            "items": {
+              "$ref": "#/components/schemas/ChecklistSourceRef"
+            },
+            "type": "array",
+            "title": "Source Refs"
+          },
+          "requirement_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Requirement Ids"
+          },
+          "review_state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "stale"
+            ],
+            "title": "Review State"
+          },
+          "status": {
+            "type": "string",
+            "const": "matched",
+            "title": "Status"
+          },
+          "questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChecklistVerification"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item_key",
+          "item_no",
+          "catalog_code",
+          "stage",
+          "title",
+          "standard_content",
+          "project_content",
+          "requirement_text",
+          "evidence_required",
+          "source_refs",
+          "requirement_ids",
+          "review_state",
+          "status",
+          "questions"
+        ],
+        "title": "MaterialBoardItem"
+      },
+      "AttentionBoardItem": {
+        "properties": {
+          "item_key": {
+            "type": "string",
+            "title": "Item Key"
+          },
+          "item_no": {
+            "type": "string",
+            "title": "Item No"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "attention_kind": {
+            "type": "string",
+            "enum": [
+              "technical",
+              "procedural",
+              "commercial"
+            ],
+            "title": "Attention Kind"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "requirement_domain": {
+            "type": "string",
+            "title": "Requirement Domain"
+          },
+          "source_refs": {
+            "items": {
+              "$ref": "#/components/schemas/ChecklistSourceRef"
+            },
+            "type": "array",
+            "title": "Source Refs"
+          },
+          "requirement_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Requirement Ids"
+          },
+          "review_state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "stale"
+            ],
+            "title": "Review State"
+          },
+          "questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item_key",
+          "item_no",
+          "title",
+          "content",
+          "attention_kind",
+          "category",
+          "requirement_domain",
+          "source_refs",
+          "requirement_ids",
+          "review_state",
+          "questions"
+        ],
+        "title": "AttentionBoardItem"
+      },
+      "RequirementBoardScope": {
+        "properties": {
+          "material_catalog_version": {
+            "type": "string",
+            "title": "Material Catalog Version"
+          },
+          "selection_mode": {
+            "type": "string",
+            "title": "Selection Mode"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "material_catalog_version",
+          "selection_mode",
+          "note"
+        ],
+        "title": "RequirementBoardScope"
+      },
+      "RequirementBoardSummary": {
+        "properties": {
+          "requirements_total": {
+            "type": "integer",
+            "title": "Requirements Total"
+          },
+          "material_items": {
+            "type": "integer",
+            "title": "Material Items"
+          },
+          "material_requirements": {
+            "type": "integer",
+            "title": "Material Requirements"
+          },
+          "attention_items": {
+            "type": "integer",
+            "title": "Attention Items"
+          },
+          "attention_requirements": {
+            "type": "integer",
+            "title": "Attention Requirements"
+          },
+          "material_all_confirmed": {
+            "type": "integer",
+            "title": "Material All Confirmed"
+          },
+          "material_pending": {
+            "type": "integer",
+            "title": "Material Pending"
+          },
+          "attention_all_confirmed": {
+            "type": "integer",
+            "title": "Attention All Confirmed"
+          },
+          "attention_pending": {
+            "type": "integer",
+            "title": "Attention Pending"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requirements_total",
+          "material_items",
+          "material_requirements",
+          "attention_items",
+          "attention_requirements",
+          "material_all_confirmed",
+          "material_pending",
+          "attention_all_confirmed",
+          "attention_pending"
+        ],
+        "title": "RequirementBoardSummary"
+      },
+      "RequirementBoard": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "profile_version": {
+            "type": "string",
+            "title": "Profile Version"
+          },
+          "catalog_version": {
+            "type": "string",
+            "title": "Catalog Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "projected",
+              "no_requirements"
+            ],
+            "title": "Status"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RequirementBoardScope"
+          },
+          "material_items": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialBoardItem"
+            },
+            "type": "array",
+            "title": "Material Items"
+          },
+          "attention_items": {
+            "items": {
+              "$ref": "#/components/schemas/AttentionBoardItem"
+            },
+            "type": "array",
+            "title": "Attention Items"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/RequirementBoardSummary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project_id",
+          "profile_version",
+          "catalog_version",
+          "status",
+          "scope",
+          "material_items",
+          "attention_items",
+          "summary"
+        ],
+        "title": "RequirementBoard"
+      },
+      "RequirementBoardExportRequest": {
+        "properties": {
+          "all_items": {
+            "type": "boolean",
+            "title": "All Items",
+            "default": false
+          },
+          "material_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Material Keys"
+          },
+          "attention_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Attention Keys"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RequirementBoardExportRequest"
+      },
+      "BatchReviewRequest": {
+        "properties": {
+          "requirement_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Requirement Ids"
+          },
+          "expected_input_revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Expected Input Revision"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "confirm",
+              "request_changes"
+            ],
+            "title": "Decision"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requirement_ids",
+          "expected_input_revision",
+          "decision"
+        ],
+        "title": "BatchReviewRequest"
+      },
+      "BatchReviewResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "BatchReviewResponse"
       }
     }
   }

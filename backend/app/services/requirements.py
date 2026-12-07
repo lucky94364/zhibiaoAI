@@ -456,6 +456,42 @@ class RequirementService:
                 return review_view(value)
             return perform_once(conn,project_id,'requirement-review',key,{'body':body.model_dump(mode='json'),'actor':actor},record)
 
+    def review_batch(self, project_id, body, key, actor):
+        """Confirm/request changes for all current requirements behind one board row.
+
+        The board is a projection, not a separate persisted object.  A row may
+        aggregate several extracted requirements, so item-level review must
+        record one review per current requirement in one transaction.  It uses
+        the same content-hash/staleness checks as the single-requirement review;
+        a changed row fails the whole batch instead of partially confirming it.
+        """
+        requirement_ids = list(dict.fromkeys(body.requirement_ids))
+        with self.db.transaction() as conn:
+            def record(connection):
+                project = get_project(connection, project_id, lock=True)
+                if body.expected_input_revision != project['input_revision']:
+                    raise DomainError('VERSION_CONFLICT', '项目输入版本已变化')
+                values = []
+                for requirement_id in requirement_ids:
+                    project, row = self._current(connection, requirement_id, project_id)
+                    if self._stale(connection, project, row):
+                        raise DomainError('VERSION_CONFLICT', '要求内容/来源已变化，不能确认旧版本')
+                    value = {
+                        'id': new_id('REV'), 'project_id': project_id,
+                        'target_kind': 'requirement', 'target_id': requirement_id,
+                        'target_revision': row['revision'], 'target_content_hash': row['content_hash'],
+                        'decision': body.decision, 'note': body.note,
+                        'actor_id': actor, 'snapshot_id': None, 'created_at': now(),
+                    }
+                    connection.execute(insert(review_records).values(**value))
+                    values.append(review_view(value))
+                return {'items': values, 'total': len(values)}
+            return perform_once(
+                conn, project_id, 'requirement-review-batch', key,
+                {'body': {**body.model_dump(mode='json'), 'requirement_ids': requirement_ids}, 'actor': actor},
+                record,
+            )
+
     def confirmed_for_verification(self, project_id, requirement_ids):
         with self.db.transaction() as conn:
             result = []

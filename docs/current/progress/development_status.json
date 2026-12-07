@@ -94,8 +94,11 @@
     {
       "id": "S11",
       "title": "导出与用户决定",
-      "status": "not_started",
-      "evidence_file": null
+      "status": "partial",
+      "evidence_file": "S11.md",
+      "scope": "本次限定交付：固定材料核验通用目录、材料/注意事项两类只读板、整行批量复核、Excel要求清单快照导出及前端两类视图；未实现导出任务/exports记录、JSON/CSV报告、reviewed_bundle/ZIP材料包、正式导出门槛",
+      "last_verified_on": "2026-12-07",
+      "verification": "新增6条board/批量复核/Excel/空项目测试；定向19 passed；全量后端271 passed, 1 skipped；frontend typecheck/build通过；真实库只读板79→11材料+68注意事项；Excel三sheet 12/69行；uv.lock frozen sync与文档校验通过；未重跑WF01真实模型、未部署"
     },
     {
       "id": "S12",

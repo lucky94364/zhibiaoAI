@@ -146,6 +146,60 @@ export interface ChecklistProjection {
     verification_not_verified?: number;
   };
 }
+export interface MaterialBoardItem {
+  item_key: string;
+  item_no: string;
+  catalog_code: string;
+  stage: "qualification" | "commercial";
+  title: string;
+  standard_content: string;
+  project_content: string;
+  requirement_text: string;
+  evidence_required: string[];
+  source_refs: ChecklistSourceRef[];
+  requirement_ids: string[];
+  review_state: "pending" | "confirmed" | "stale";
+  status: "matched";
+  questions: string[];
+  verification: ChecklistVerification | null;
+}
+export interface AttentionBoardItem {
+  item_key: string;
+  item_no: string;
+  title: string;
+  content: string;
+  attention_kind: "technical" | "procedural" | "commercial";
+  category: string;
+  requirement_domain: string;
+  source_refs: ChecklistSourceRef[];
+  requirement_ids: string[];
+  review_state: "pending" | "confirmed" | "stale";
+  questions: string[];
+}
+export interface RequirementBoard {
+  project_id: string;
+  profile_version: string;
+  catalog_version: string;
+  status: "projected" | "no_requirements";
+  scope: {
+    material_catalog_version: string;
+    selection_mode: string;
+    note: string;
+  };
+  material_items: MaterialBoardItem[];
+  attention_items: AttentionBoardItem[];
+  summary: {
+    requirements_total: number;
+    material_items: number;
+    material_requirements: number;
+    attention_items: number;
+    attention_requirements: number;
+    material_all_confirmed: number;
+    material_pending: number;
+    attention_all_confirmed: number;
+    attention_pending: number;
+  };
+}
 export type ManifestRole =
   | "contract"
   | "invoice"

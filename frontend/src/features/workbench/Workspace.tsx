@@ -20,6 +20,7 @@ import type {
   Project,
   Ref,
   Requirement,
+  RequirementBoard,
 } from "../../api/types";
 import { useMutation, WorkspaceContext, type WorkspaceData } from "./shared";
 import { ProjectForm } from "./Projects";
@@ -71,7 +72,7 @@ export default function Workspace() {
     inflight.current = true;
     try {
       const path = `/projects/${encodeURIComponent(id)}`;
-      const [project, files, requirements, materials, matrix, activity, capabilities, intake, checklist] =
+      const [project, files, requirements, materials, matrix, activity, capabilities, intake, checklist, board] =
         await Promise.all([
           get<Project>(path, c.signal),
           get<{ items: FileRecord[] }>(path + "/files", c.signal),
@@ -83,6 +84,11 @@ export default function Workspace() {
           get<Bag>(path + "/tender-intake", c.signal),
           get<ChecklistProjection>(path + "/checklist", c.signal).catch((error) => {
             // 旧后端可能还没有清单投影；保留其他工作区功能，不把整个项目页打空。
+            if (error instanceof ApiError && error.status === 404) return null;
+            throw error;
+          }),
+          get<RequirementBoard>(path + "/requirement-board", c.signal).catch((error) => {
+            // 新旧后端并行时，缺板投影只影响“招标要求”页，不阻断材料/核验。
             if (error instanceof ApiError && error.status === 404) return null;
             throw error;
           }),
@@ -99,6 +105,7 @@ export default function Workspace() {
         capabilities,
         intake: intake.intake,
         checklist,
+        board,
       };
       latest.current = result;
       setData(result);
@@ -291,7 +298,7 @@ export default function Workspace() {
         </div>
 
         <p className="workspace-footnote">
-          当前只覆盖供应商资格与商务要求。系统给出的是材料核对线索，不替代最终投标决策。
+          要求分为材料核验与投标注意事项两类；系统给出的是核对线索，不替代最终投标决策。
         </p>
       </div>
 

@@ -12,6 +12,7 @@ import type {
   Project,
   Ref,
   Requirement,
+  RequirementBoard,
 } from "../../api/types";
 import { friendlyError, shortPageLabel } from "./presentation";
 
@@ -91,6 +92,7 @@ export interface WorkspaceData {
   requirements: Requirement[];
   extraction: Bag | null;
   checklist: ChecklistProjection | null;
+  board: RequirementBoard | null;
   intake: Bag | null;
   materials: Material[];
   matrix: Matrix;

@@ -12,6 +12,7 @@ from app.repositories.database import Database
 from app.api.core import router
 from app.api.files import router as file_router
 from app.api.requirements import router as requirement_router
+from app.api.requirement_board import router as requirement_board_router
 from app.services.common import DomainError, new_id
 from app.api.materials import router as material_router
 from app.api.verifications import router as verification_router
@@ -92,6 +93,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(file_router(database, settings), prefix=settings.api_prefix)
     app.include_router(router(database, settings.demo_actor_id), prefix=settings.api_prefix)
     app.include_router(requirement_router(database, settings), prefix=settings.api_prefix)
+    app.include_router(requirement_board_router(database, settings), prefix=settings.api_prefix)
     app.include_router(material_router(database, settings), prefix=settings.api_prefix)
     app.include_router(verification_router(database, settings), prefix=settings.api_prefix)
     app.include_router(supplement_router(database, settings), prefix=settings.api_prefix)

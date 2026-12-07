@@ -11,9 +11,8 @@ import {
   Table,
   Tag,
 } from "antd";
-import { useNavigate } from "react-router-dom";
 import TenderProgress from "./TenderIntake";
-import Checklist from "./Checklist";
+import RequirementBoard from "./RequirementBoard";
 import type { Requirement } from "../../api/types";
 import { mutation, References, useWorkspace } from "./shared";
 import {
@@ -59,9 +58,9 @@ const CATEGORY_OPTIONS = [
 
 export default function Requirements() {
   const w = useWorkspace();
-  const navigate = useNavigate();
-  const [selected, setSelected] = useState<React.Key[]>([]);
-  const [view, setView] = useState<"checklist" | "clauses">("checklist");
+  const [materialSelected, setMaterialSelected] = useState<React.Key[]>([]);
+  const [attentionSelected, setAttentionSelected] = useState<React.Key[]>([]);
+  const [view, setView] = useState<"material" | "attention" | "clauses">("material");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -72,10 +71,6 @@ export default function Requirements() {
   const [reviewRevision, setReviewRevision] = useState(w.project.input_revision);
   const [reviewError, setReviewError] = useState("");
   const [form] = Form.useForm();
-
-  const technicalIds = new Set(
-    (w.checklist?.excluded || []).filter((row) => row.reason === "technical").map((row) => row.requirement_id),
-  );
 
   useEffect(() => {
     if (!edit) return;
@@ -136,25 +131,10 @@ export default function Requirements() {
     if (result) setReview(undefined);
   }
 
-  async function verifySelected() {
-    if (!selected.length) return;
-    const result = await w.mutate(
-      mutation(`/projects/${w.project.project_id}/verifications`, {
-        requirement_ids: selected,
-        expected_input_revision: w.project.input_revision,
-      }),
-    );
-    if (result) {
-      setSelected([]);
-      navigate(`/projects/${w.project.project_id}/checks`);
-    }
-  }
-
   const coverage = w.extraction?.coverage || {};
   const unresolved = coverage.unresolved_block_ids?.length || 0;
   const complete = coverage.complete === true;
   const stale = w.intake?.stage === "stale";
-  const technicalExcluded = w.checklist?.summary.technical_excluded || 0;
 
   return (
     <div className="requirements-page">
@@ -163,19 +143,12 @@ export default function Requirements() {
       <div className="page-head">
         <div>
           <span className="eyebrow">招标要求</span>
-          <h1>先确认要求，再核验材料</h1>
-          <p>系统把招标原文整理成可执行的审查项。确认只表示你认可这条要求，不代表材料已经满足。</p>
+          <h1>材料先核验，其余要求单独交底</h1>
+          <p>
+            系统按固定通用目录识别材料核验项；没有归入目录的要求统一放在投标注意事项。
+            确认只表示认可要求文字，不代表材料已经满足或已经响应。
+          </p>
         </div>
-        {view === "clauses" && (
-          <Button
-            type="primary"
-            size="large"
-            disabled={w.busy || !selected.length}
-            onClick={() => void verifySelected()}
-          >
-            核验已选 {selected.length ? `(${selected.length})` : ""}
-          </Button>
-        )}
       </div>
 
       {w.extraction && !stale ? (
@@ -185,14 +158,14 @@ export default function Requirements() {
             <strong>{complete ? "原文已处理完整" : "还有原文没有处理完"}</strong>
             <p>
               {unresolved > 0
-                ? `有 ${unresolved} 处原文还没有归入明确要求，清单可能不完整。`
+                ? `有 ${unresolved} 处原文还没有归入明确要求，两类清单可能都不完整。`
                 : complete
-                  ? "原文中的资格与商务要求已整理为下方清单。"
+                  ? "原文要求已整理为材料核验和投标注意事项两类，请逐项复核。"
                   : "原文还没有全部整理进清单，请结合原文复核。"}
             </p>
-            {technicalExcluded > 0 && (
-              <p className="muted">技术评审相关条款 {technicalExcluded} 条已单独保留，不进入本次资格/商务清单。</p>
-            )}
+            <p className="muted">
+              材料类只展示通用目录中匹配到的项目，不要求为目录里未出现的模板项逐条解释。
+            </p>
           </div>
           {w.extraction.is_simulated && (
             <Status value="simulated" meta={{ label: "模拟 AI 整理", tone: "warning" }} />
@@ -206,25 +179,47 @@ export default function Requirements() {
       ) : null}
 
       <div className="view-switch">
-        <button className={view === "checklist" ? "active" : ""} onClick={() => setView("checklist")}>
-          核验清单
-          <span>{w.checklist?.summary.checklist_items || 0}</span>
+        <button className={view === "material" ? "active" : ""} onClick={() => setView("material")}>
+          材料核验要求
+          <span>{w.board?.material_items.length || 0}</span>
         </button>
-        <button className={view === "clauses" ? "active" : ""} onClick={() => setView("clauses")}>
-          全部要求
-          <span>{w.requirements.length}</span>
+        <button className={view === "attention" ? "active" : ""} onClick={() => setView("attention")}>
+          投标注意事项
+          <span>{w.board?.attention_items.length || 0}</span>
         </button>
+        {view === "clauses" && (
+          <button className="active" onClick={() => setView("material")}>
+            原始要求
+            <span>{w.requirements.length}</span>
+          </button>
+        )}
       </div>
 
-      {view === "checklist" ? (
-        <Checklist data={w.checklist} open={w.source} onShowClauses={() => setView("clauses")} />
-      ) : (
+      {view === "material" && (
+        <RequirementBoard
+          kind="material"
+          selected={materialSelected}
+          setSelected={setMaterialSelected}
+          onShowClauses={() => setView("clauses")}
+        />
+      )}
+
+      {view === "attention" && (
+        <RequirementBoard
+          kind="attention"
+          selected={attentionSelected}
+          setSelected={setAttentionSelected}
+          onShowClauses={() => setView("clauses")}
+        />
+      )}
+
+      {view === "clauses" && (
         <div className="clause-view">
           <div className="soft-note">
             <span className="soft-note-mark">i</span>
             <p>
-              这里保留全部已发布要求，包括技术评审原文，用于追溯和修订。技术评审条款可以查看原文，
-              但不会进入本次资格/商务自动核验。
+              这里保留全部已发布要求，用于追溯、修订和查看原文。材料核验和核验操作请回到两类清单；
+              技术、程序等其他要求不再被单独排除。
             </p>
           </div>
 
@@ -267,7 +262,7 @@ export default function Requirements() {
           </div>
 
           <div className="table-note">
-            勾选要纳入核验的要求；只有已确认的资格或商务要求才能勾选。
+            原始要求按 AI 提取结果展示；确认和修订用于追溯。材料是否满足请回到“材料核验要求”核验。
           </div>
 
           <Table
@@ -275,16 +270,6 @@ export default function Requirements() {
             className="clause-table"
             dataSource={filtered}
             scroll={{ x: 980 }}
-            rowSelection={{
-              selectedRowKeys: selected,
-              onChange: setSelected,
-              getCheckboxProps: (r: Requirement) => ({
-                disabled:
-                  w.busy ||
-                  r.review_state !== "confirmed" ||
-                  technicalIds.has(r.requirement_id),
-              }),
-            }}
             pagination={{
               pageSize: 10,
               showSizeChanger: false,
@@ -303,9 +288,6 @@ export default function Requirements() {
                       <Tag bordered={false} className="mini-tag">{label(r.category)}</Tag>
                       <Tag bordered={false} className="mini-tag">{label(r.requirement_domain)}</Tag>
                       <Tag bordered={false} className="mini-tag">{label(r.phase)}</Tag>
-                      {technicalIds.has(r.requirement_id) && (
-                        <Tag bordered={false} className="mini-tag is-muted">技术评审 · 清单外</Tag>
-                      )}
                     </div>
                     <References refs={r.source_refs} open={w.source} limit={2} compact />
                   </div>
@@ -374,15 +356,6 @@ export default function Requirements() {
               <Tag bordered={false} className="mini-tag">{label(detail.phase)}</Tag>
               <Status value={detail.review_state} meta={reviewStatus(detail.review_state)} />
             </div>
-
-            {technicalIds.has(detail.requirement_id) && (
-              <Alert
-                type="info"
-                showIcon
-                message="这条要求属于技术评审，不在本次自动核验范围"
-                description="仍可查看原文和确认要求文字，但不会出现在资格/商务核验清单中。"
-              />
-            )}
 
             <section className="detail-section">
               <h3>核验什么</h3>
