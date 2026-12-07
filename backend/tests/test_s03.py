@@ -106,3 +106,33 @@ def test_concurrent_replay_and_chunked_limit(env):
             yield b'\r\n--abc--\r\n'
         response = bounded.post(f'/api/v1/projects/{pid}/files', content=chunks(), headers={'Content-Type': 'multipart/form-data; boundary=abc', 'Idempotency-Key': 'chunked'})
         assert response.status_code == 413, response.text
+
+
+def test_directory_upload_path_normalization(env):
+    """目录上传的 filename 可能是相对路径，且名称可能带冒号/百分号或 "./" 前缀。
+
+    这些是合法元数据字符，不应让整批上传失败；真正的绝对路径、父目录段
+    和百分号编码遍历仍必须拒绝。
+    """
+    db, client, settings = env
+    pid = create(client)['project_id']
+    cases = [
+        ('colon', '分类/项目合同2:南昌工学院/31.png', 'same.pdf'),
+        ('percent', '100%材料/证书.png', 'same.pdf'),
+        ('dot', './分类/证明.pdf', 'same.pdf'),
+        ('filename-colon', '分类/证明.pdf', '证明:2026.pdf'),
+        ('filename-percent', '分类/证明.pdf', '100%证明.pdf'),
+    ]
+    for key, path, name in cases:
+        response = upload(client, pid, name=name, key=key, path=path)
+        assert response.status_code == 201, response.text
+    dot = upload(client, pid, name='same.pdf', key='dot-check', path='./分类/证明.pdf').json()
+    assert dot['relative_path'] == '分类/证明.pdf'
+    # Chromium 目录上传会把 webkitRelativePath 直接作为 multipart filename；
+    # 服务端应只保留最后一段作为 original_name，目录由 relative_path 表达。
+    full_path = upload(client, pid, name='合同:2026/证明 100%.png', key='browser-full-path', path='合同:2026/证明 100%.png')
+    assert full_path.status_code == 201, full_path.text
+    assert full_path.json()['original_name'] == '证明 100%.png'
+    assert full_path.json()['relative_path'] == '合同:2026/证明 100%.png'
+    for path in ['C:/escape', 'a/%2e%2e/b', 'a/%2Fb']:
+        assert upload(client, pid, key=path, path=path).status_code == 422

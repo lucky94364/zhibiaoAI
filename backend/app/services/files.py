@@ -1,5 +1,6 @@
 import re
 from pathlib import PurePosixPath
+from urllib.parse import unquote
 from sqlalchemy import insert, select
 from app.models import files
 from app.services.projects import get_project
@@ -9,11 +10,47 @@ from app.storage.local import LocalStorage
 
 
 def safe_path(value, filename=False):
-    if not value or len(value) > 1024 or any(ord(c) < 32 for c in value) or '\\' in value or ':' in value or '%' in value or value.startswith('/'):
+    """清理上传文件名/相对目录，但不把它当作磁盘路径使用。
+
+    允许冒号、百分号等常见文件名字符；仍拒绝绝对路径、反斜杠、控制字符、
+    空段、点和父目录段。对百分号编码的遍历片段额外做一次解码检查，
+    避免把 ``%2e%2e`` 当作普通文件名绕过清理。
+    """
+    if not value or len(value) > 1024 or any(ord(c) < 32 for c in value) or '\\' in value or value.startswith('/'):
         raise DomainError('FILE_PATH_INVALID', '文件名或相对目录不安全', 422)
-    if any(part in ('', '.', '..') for part in value.split('/')) or (filename and '/' in value):
+    if filename and '/' in value:
+        raise DomainError('FILE_PATH_INVALID', '文件名或相对目录不安全', 422)
+    # Windows 盘符绝对路径不是合法的相对目录；C:file 这类普通文件名不受影响。
+    if re.match(r'^[A-Za-z]:/', value):
+        raise DomainError('FILE_PATH_INVALID', '文件名或相对目录不安全', 422)
+    # 目录选择器在部分浏览器可能带 "./" 前缀；它不改变相对语义，直接清理。
+    if value.startswith('./'):
+        value = value[2:]
+    parts = value.split('/')
+    if any(part in ('', '.', '..') for part in parts):
+        raise DomainError('FILE_PATH_INVALID', '文件名或相对目录不安全', 422)
+    decoded = unquote(value)
+    if decoded != value and (
+        decoded.startswith('/') or '\\' in decoded or any(ord(c) < 32 for c in decoded)
+        or any(part in ('', '.', '..') for part in decoded.split('/'))
+    ):
         raise DomainError('FILE_PATH_INVALID', '文件名或相对目录不安全', 422)
     return str(PurePosixPath(value))
+
+
+def upload_filename(value):
+    """取上传文件的可保存文件名。
+
+    目录上传时，部分浏览器会把 ``webkitRelativePath``（如
+    ``合同:2026/证明.png``）直接作为 multipart 的 filename 发来。文件名只应
+    保留最后一段，目录信息由 relative_path 表达；但仍先用 safe_path 校验
+    整条路径，避免 ``../``、绝对路径或控制字符借 filename 混入。
+    """
+    raw = value or ''
+    if '/' in raw or '\\' in raw:
+        normalized = raw.replace('\\', '/')
+        return PurePosixPath(safe_path(normalized)).name
+    return safe_path(raw, filename=True)
 
 
 def file_view(row):
@@ -48,7 +85,7 @@ class FileService:
         and removed by the caller transaction only; no page number is inferred
         when it is absent.
         """
-        name = safe_path(upload.filename or '', filename=True)
+        name = upload_filename(upload.filename)
         relative_path = safe_path(relative_path) if relative_path else ''
         with self.db.engine.connect() as connection:
             get_project(connection, project_id)
@@ -60,7 +97,7 @@ class FileService:
             if layout_upload is not None and getattr(layout_upload, 'filename', ''):
                 if suffix not in ('.doc', '.docx'):
                     raise DomainError('LAYOUT_PDF_NOT_APPLICABLE', '配套冻结 PDF 只能随 Word 文件上传', 422)
-                layout_name = safe_path(layout_upload.filename or '', filename=True)
+                layout_name = upload_filename(layout_upload.filename)
                 if PurePosixPath(layout_name).suffix.lower() != '.pdf':
                     raise DomainError('LAYOUT_PDF_REQUIRED', '配套文件必须是 PDF', 422)
                 layout_staged, layout_sha = self.storage.stage(layout_upload.file, self.limit)

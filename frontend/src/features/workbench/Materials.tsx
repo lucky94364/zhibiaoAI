@@ -13,7 +13,7 @@ import {
   Table,
   Tag,
 } from "antd";
-import { get, intentKey, write } from "../../api/client";
+import { ApiError, get, intentKey, write } from "../../api/client";
 import type { Bag, FileRecord, Material } from "../../api/types";
 import Source from "./Source";
 import FileTree from "./FileTree";
@@ -220,13 +220,27 @@ export default function Materials() {
       const body = new FormData();
       body.set("file", file);
       body.set("source_kind", kind);
-      body.set("relative_path", file.webkitRelativePath || "");
+      body.set("relative_path", uploadRelativePath(file));
       if (companion) body.set("layout_file", companion);
-      return { key: intentKey(), body };
+      return { key: intentKey(), body, file };
     });
     const result = await w.mutate(async () => {
       for (const request of requests) {
-        await write(`/projects/${w.project.project_id}/files`, request.body, request.key);
+        try {
+          await write(`/projects/${w.project.project_id}/files`, request.body, request.key);
+        } catch (error) {
+          if (error instanceof ApiError && error.code === "FILE_PATH_INVALID") {
+            const shown = request.file.webkitRelativePath || request.file.name;
+            throw new ApiError(
+              422,
+              "FILE_PATH_INVALID",
+              `文件“${shown}”的目录或文件名不能保存，请检查是否含反斜杠、.. 或开头的斜杠。`,
+              error.details,
+              error.requestId,
+            );
+          }
+          throw error;
+        }
       }
       return true;
     });
@@ -1269,6 +1283,15 @@ function ProfileSummary({ profile, files }: { profile: Bag; files: FileRecord[] 
       <p className="muted">这些都只是提示，不会修改材料，也不能反过来当作材料缺失。</p>
     </div>
   );
+}
+
+/** 浏览器目录选择器应给出相对路径；部分浏览器会带前导斜杠或 "./"，
+ * 这里只做路径规范化，不把文件名或目录当作服务器磁盘路径。 */
+function uploadRelativePath(file: File) {
+  return (file.webkitRelativePath || "")
+    .replace(/^\/+/, "")
+    .replace(/^\.\/+/, "")
+    .replace(/\/{2,}/g, "/");
 }
 
 function UploadDialog({

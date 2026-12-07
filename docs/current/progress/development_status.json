@@ -26,7 +26,9 @@
       "title": "文件上传与持久保存",
       "status": "verified",
       "evidence_file": "S03.md",
-      "scope": "本地原件上传、登记、列表、下载及故障重试；不包含解析或AI"
+      "scope": "本地原件上传、登记、列表、下载及故障重试；不包含解析或AI；相对目录仅为元数据",
+      "last_verified_on": "2026-12-07",
+      "verification": "2026-12-07 目录上传路径修复：根因为浏览器将 webkitRelativePath 作为 multipart filename；服务端改为安全取 basename，并允许冒号/百分号、规范化 ./，仍拒绝绝对路径、反斜杠、父目录和编码遍历。backend 272 passed, 1 skipped；隔离 API+Vite+Chromium 目录上传实测 201；frontend build 通过。"
     },
     {
       "id": "S04",
