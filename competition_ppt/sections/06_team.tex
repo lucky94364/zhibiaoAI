@@ -1,50 +1,42 @@
 % =====================================================================
-%  06 团队与过程（10 分钟精简版：岗位 + 过程 + 收束）
+%  06 团队与过程（10 分钟精简版：岗位 + 过程 + 致谢）
 % =====================================================================
 
-\zbsectionframe{06}{团队与过程}{八类岗位、五阶段协作、双人复核：业务定规则在前，技术实现与验收在后。}
+\zbsectionframe{06}{团队与过程}{八个岗位各有首轮交付；业务先定规则，技术再做实现，复核与测试贯穿全程。}
 
 % ---------------------------------------------------------------- 6.2
-\begin{frame}{八个岗位，一条交付链}{TEAM \zbdot{} 谁定规则、谁做实现、谁负责复核}
-  {\zbsmall\color{zbGray}团队由业务、技术、职能三类角色组成：售前定“什么叫满足”，技术负责让 AI 读得懂，财务法务把关专业条件。}\par\vspace{1.6mm}
+\begin{frame}{\zbtitlesm 八个岗位与第一轮交付}{TEAM \zbdot{} 谁定规则、谁做实现、谁负责复核}
+  {\zbsmall\color{zbGray}团队按业务、技术、职能三类分工；每个岗位在第一轮都有明确的交付物。}\par\vspace{1.0mm}
 
   \noindent
   \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
-    {\zbtiny\bfseries\color{zbBlue}1 \zbdot{} 项目负责人 / Agent 工程师}\par\vspace{0.4mm}
-    {\zbmicro\color{zbInkSoft}定范围、拆任务、把标准；负责工作流编排与整体联调。}\par\vspace{1.6mm}
-    {\zbtiny\bfseries\color{zbTeal}2 \zbdot{} 算法工程师}\par\vspace{0.4mm}
-    {\zbmicro\color{zbInkSoft}让 AI 读得懂标书与材料：提取、识别、评估识别质量。}\par\vspace{1.6mm}
-    {\zbtiny\bfseries\color{zbBlue}3 \zbdot{} 软件工程师}\par\vspace{0.4mm}
-    {\zbmicro\color{zbInkSoft}把 AI 产出接进流程：工作台、任务、版本、补材重检。}\par\vspace{1.6mm}
-    {\zbtiny\bfseries\color{zbGold}4 \zbdot{} 解决方案 1（售前 1）}\par\vspace{0.4mm}
-    {\zbmicro\color{zbInkSoft}定义核验规则：哪些算满足、需要什么材料、按什么口径判。}
+    {\zbmicro\color{zbInkSoft}{\bfseries\color{zbBlue}1 \zbdot{} Agent 工程师（负责人）}：统筹系统设计、工作流编排与接口联调，拆分任务、组织协作。{\bfseries\color{zbGray}首轮：总体方案、工作流输入输出、接口验证清单。}}\par\vspace{1.1mm}
+    {\zbmicro\color{zbInkSoft}{\bfseries\color{zbTeal}2 \zbdot{} 算法工程师}：文档解析、OCR、材料分类、字段与来源提取，评估识别质量。{\bfseries\color{zbGray}首轮：各类型解析样例、字段与页码、识别失败样例。}}\par\vspace{1.1mm}
+    {\zbmicro\color{zbInkSoft}{\bfseries\color{zbBlue}3 \zbdot{} 软件工程师}：工作台、业务 API、数据库、文件持久化、任务版本、补材重检、导出。{\bfseries\color{zbGray}首轮：可运行工程、数据链路、联调部署说明。}}\par\vspace{1.1mm}
+    {\zbmicro\color{zbInkSoft}{\bfseries\color{zbGold}4 \zbdot{} 解决方案 1}：共建业务流程，收集公开标书，梳理要求与证明材料，定义测试指标。{\bfseries\color{zbGray}首轮：首批 5--10 项候选要求、核验规则与标准答案。}}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
-    {\zbtiny\bfseries\color{zbGold}5 \zbdot{} 解决方案 2（售前 2）}\par\vspace{0.4mm}
-    {\zbmicro\color{zbInkSoft}独立复核：交叉标注、组织模拟材料、设计补材与异常场景。}\par\vspace{1.6mm}
-    {\zbtiny\bfseries\color{zbViolet}6 \zbdot{} 人力同事}\par\vspace{0.4mm}
-    {\zbmicro\color{zbInkSoft}节奏与进度：任务板、阶段评审、材料归档与汇报。}\par\vspace{1.6mm}
-    {\zbtiny\bfseries\color{zbGreen}7 \zbdot{} 财务同事}\par\vspace{0.4mm}
-    {\zbmicro\color{zbInkSoft}财务字段与判断条件；财务类反例与专业复核。}\par\vspace{1.6mm}
-    {\zbtiny\bfseries\color{zbRust}8 \zbdot{} 法务同事}\par\vspace{0.4mm}
-    {\zbmicro\color{zbInkSoft}主体、资质与证明形式要求；合规口径与异常材料复核。}
+    {\zbmicro\color{zbInkSoft}{\bfseries\color{zbGold}5 \zbdot{} 解决方案 2}：共建业务流程，组织模拟材料，独立复核，设计补材、替换与异常测试。{\bfseries\color{zbGray}首轮：模拟材料包、正反例、业务验收用例。}}\par\vspace{1.1mm}
+    {\zbmicro\color{zbInkSoft}{\bfseries\color{zbViolet}6 \zbdot{} 人力同事}：统筹时间、进度与任务安排，组织系统测试；制作 PPT、演示与汇报材料。{\bfseries\color{zbGray}首轮：时间表、任务与问题清单、测试计划、汇报提纲。}}\par\vspace{1.1mm}
+    {\zbmicro\color{zbInkSoft}{\bfseries\color{zbGreen}7 \zbdot{} 财务同事}：定义财务字段、期限与判断条件，制作反例，参与复核、测试与汇报。{\bfseries\color{zbGray}首轮：财务字段规则表、模拟财务材料、测试结论。}}\par\vspace{1.1mm}
+    {\zbmicro\color{zbInkSoft}{\bfseries\color{zbRust}8 \zbdot{} 法务同事}：梳理主体、资质与证明形式要求，制作反例，参与复核、测试与汇报。{\bfseries\color{zbGray}首轮：主体与证明形式规则、异常材料样例、测试结论。}}
   \end{minipage}
 
-  \vspace{1.6mm}
-  {\zbmicro\color{zbGray}\faIcon{info-circle}\enspace 岗位来自项目团队文档；成员姓名、工时与个人贡献待团队补充授权材料后在下一版补入。}
+  \vspace{1.2mm}
+  {\zbmicro\color{zbGray}\faIcon{info-circle}\enspace 岗位与首轮交付来自团队确认的分工；姓名、工时与个人贡献待补充授权材料后补入。}
 \end{frame}
 
 % ---------------------------------------------------------------- 6.3
-\begin{frame}{协作过程：先定规则，再做实现与验收}{PROCESS \zbdot{} 五个阶段、四道门禁，不按日历排期}
-  {\zbsmall\color{zbGray}从“把规则讲清楚”到“演示验收”，每个阶段都留下可检查的产物，上一阶段没过门禁，不进入下一阶段。}\par\vspace{1.0mm}
+\begin{frame}{\zbtitlesm 协作过程：先定规则，再做实现与验收}{PROCESS \zbdot{} 五个阶段、四道门禁，不按日历排期}
+  {\zbsmall\color{zbGray}从“把规则讲清楚”到“演示验收”，每个阶段都留下可检查的产物；上一阶段没过门禁，不进入下一阶段。}\par\vspace{1.0mm}
 
   \begin{center}
   \begin{tikzpicture}[x=1cm,y=1cm]
     \foreach \i/\x/\t/\s/\f in {%
-      1/0.10/业务共创/售前 \zbdot{} 财务 \zbdot{} 法务讲规则、给样例/users,%
+      1/0.10/业务共创/解决方案 1 与 2、财务、法务讲规则/users,%
       2/2.65/规则确认/口径写成文档，样例标注冻结/comments,%
       3/5.20/原型验证/真实标书试跑，失败样本复盘/flask,%
-      4/7.75/双人复核/售前 1 标注、售前 2 独立复核/user-check,%
+      4/7.75/双人复核/解决方案 1 与 2 独立复核/user-check,%
       5/10.30/阶段验收/演示 + 留痕 + 下一版范围/calendar-check} {
       \node[fill=zbBlue!9,text=zbBlue,rounded corners=1.5mm,minimum width=0.80cm,minimum height=0.80cm,inner sep=0pt,font=\fontsize{10}{11}\selectfont] (p\i) at (\x+0.40,2.86) {\faIcon{\f}};
       \node[anchor=north west,inner sep=0,text=zbInk,font=\zbsmall\bfseries] at (\x,2.36) {\t};
@@ -73,33 +65,16 @@
   \end{minipage}
 \end{frame}
 
-% ---------------------------------------------------------------- 收束页（深色，一页收口）
+% ---------------------------------------------------------------- 致谢页（深色，一页收口）
 \begin{zbdark}
-  \vspace*{0.55cm}
-  {\zbtiny\bfseries\color{zbBlueLight}SUMMARY}\par\vspace{1.6mm}
-  {\fontsize{23}{27}\selectfont\bfseries\color{white}投标前，先把要求核验清楚}\par\vspace{2.0mm}
-  {\zbsmall\color{zbBlueLight}哪条满足了、哪条差材料、差什么，一页看清——再决定怎么投、怎么补。}\par\vspace{7.5mm}
-
-  \noindent
-  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
-    {\zbtiny\bfseries\color{zbBlueLight}我们做了什么}\par\vspace{1.0mm}
-    {\zbtiny\color{white!82!zbNavy}三条 AI 工作流：读标拆要求、材料看懂、逐项核对；五态结论、缺口显式、版本追踪。}\par\vspace{0.8mm}
-    {\zbmicro\color{white!52!zbNavy}AI 提议、规则校验、人做确认。}
-  \end{minipage}\hfill
-  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
-    {\zbtiny\bfseries\color{zbBlueLight}已经证明了什么}\par\vspace{1.0mm}
-    {\zbtiny\color{white!82!zbNavy}一本标书 306 块、41 秒出 79 条待复核要求；47 份材料出 57 个核验单元。}\par\vspace{0.8mm}
-    {\zbmicro\color{white!52!zbNavy}真实运行、可回原文，不是演示数据。}
-  \end{minipage}\hfill
-  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
-    {\zbtiny\bfseries\color{zbBlueLight}下一步做什么}\par\vspace{1.0mm}
-    {\zbtiny\color{white!82!zbNavy}人工基线对照、1 个真实项目试点、补姓名与工时、演示录屏。}\par\vspace{0.8mm}
-    {\zbmicro\color{white!52!zbNavy}不承诺：完整闭环、准确率、提效比例、生产部署。}
-  \end{minipage}
-
-  \vspace{7.0mm}
-  {\zbsmall\color{white!78!zbNavy}\faIcon{quote-left}\enspace 欢迎评委老师指出证据链中任何一处“说不通”的地方。}
-
+  \vspace*{0.3cm}
   \vfill
-  {\zbmicro\color{white!34!zbNavy}智标 AI \zbdot{} 海纳云产业（海尔集团）\zbdot{} 汇报人：毕士征\hfill NO.~\insertframenumber\,/\,\inserttotalframenumber}
+  \begin{center}
+    {\zbtiny\bfseries\color{zbBlueLight}THANK YOU}\par\vspace{2.6mm}
+    {\zbcnbold\fontsize{40}{44}\selectfont\color{white}感谢聆听}\par\vspace{3.4mm}
+    {\color{zbBlue}\rule{1.5cm}{1.3pt}}\par\vspace{3.4mm}
+    {\zbsub\color{white!76!zbNavy}敬请各位评委老师批评指正}
+  \end{center}
+  \vfill
+  {\zbmicro\color{white!34!zbNavy}智标 AI \zbdot{} 海纳云\zbdot{} 汇报人：毕士征\hfill NO.~\insertframenumber\,/\,\inserttotalframenumber}
 \end{zbdark}
