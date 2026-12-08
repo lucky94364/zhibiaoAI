@@ -7,14 +7,14 @@
 
 % ---------------------------------------------------------------- 5.2
 \begin{frame}{演示：最新项目，从上传到结论走一遍}{DEMO \zbdot{} 数字孪生大屏招标：真实文件、真实运行、只读演示}
-  {\zbsmall\color{zbGray}演示环境是本地真实服务，用的是一份公开招标文件（整本 1553 块）；演示只做读操作，不改数据。}\par\vspace{1.2mm}
+  {\zbsmall\color{zbGray}演示环境是本地真实服务，用的是一份公开招标文件（整本 306 块）；演示只做读操作，不改数据。}\par\vspace{1.2mm}
 
   \noindent
   \begin{minipage}[t]{0.46\linewidth}\vspace{0pt}
     \begin{tikzpicture}[x=1cm,y=1cm]
       \foreach \i/\t/\s in {%
         1/打开项目/项目、文件、最近任务,%
-        2/看要求清单/170 条，分类 + 页码,%
+        2/看要求清单/79 条，分类 + 页码,%
         3/看材料/57 个核验单元，页级可查,%
         4/逐项核验/五态、证据数、缺口与待办,%
         5/点开来源/原页图像 + 逐字引用} {
@@ -22,7 +22,7 @@
         \node[anchor=west,inner sep=0,font=\zbtiny,text=zbInkSoft] at (0.16,{3.55-(\i-1)*0.82}) {\textbf{\i \enspace \t}\hspace{2.0mm}{\color{zbGray}\s}};
       }
     \end{tikzpicture}\par\vspace{1.0mm}
-    {\zbmicro\color{zbGrayLight}\faIcon{info-circle}\enspace 导出与用户最终决定（第 8 步）尚未实现，不在演示范围内。}
+    {\zbmicro\color{zbGrayLight}\faIcon{info-circle}\enspace 清单可导出 Excel；用户最终决定（第 8 步）尚未实现，不在演示范围内。}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.50\linewidth}\vspace{0pt}
     \zbshot[0.95]{assets/screenshots/01_projects.png}{起点：真实运行的项目首页（只读演示）}
@@ -39,9 +39,9 @@
   \end{minipage}\hfill
   \begin{minipage}[t]{0.475\linewidth}\vspace{0pt}
     {\zbaccent{能不能投：要求清单}}\par\vspace{0.4mm}
-    {\zbtiny\color{zbInkSoft}\textbf{170 条}待复核要求，按资格 / 评分 / 否决分类，每条带原文页。}\par\vspace{1.6mm}
+    {\zbtiny\color{zbInkSoft}\textbf{79 条}待复核要求，分材料核验与投标注意事项，每条带原文页。}\par\vspace{1.6mm}
     {\zbaccent{还差什么：材料清单}}\par\vspace{0.4mm}
-    {\zbtiny\color{zbInkSoft}\textbf{57 个}核验单元（47 份材料 + 10 个人工归组），覆盖缺口 0。}\par\vspace{1.6mm}
+    {\zbtiny\color{zbInkSoft}\textbf{57 个}核验单元（47 份材料 + 10 个人工归组），全部待人工核对。}\par\vspace{1.6mm}
     {\zbaccent{先补哪条：核验结论}}\par\vspace{0.4mm}
     {\zbtiny\color{zbInkSoft}每条结论给出五态、缺口与补材建议，按“会影响几分 / 会不会否决”排优先级。}\par\vspace{1.8mm}
     {\zbaccent{现场的一句话结束}}\par\vspace{0.4mm}
@@ -60,7 +60,7 @@
     & {\color{zbGray}\bfseries 维度} & {\color{zbBlue}\bfseries 现场能证明的} & {\color{zbRust}\bfseries 下一步要补的}\\
     \midrule
     A & 创新性 20\% & 要求提取打标签；OCR＋视觉看材料；AI 统一核对；版本追踪与复用 & 与通用文档问答的同题对照评测\\
-    B & 业务价值 25\% & 13 分钟出一版 170 条清单；57 个核验单元；效率对比框架 & 人工基线实测、客户验收签字\\
+    B & 业务价值 25\% & 41 秒出一版 79 条清单；57 个核验单元；效率对比框架 & 人工基线实测、客户验收签字\\
     C & 技术实现 20\% & 三条工作流真实跑通；来源校验与五态状态机；失败留痕 & 识别质量指标、更多品类材料样本\\
     D & 团队协作 15\% & 8 岗位分工；双人复核；五阶段协作与过程留痕 & 姓名、工时与个人贡献量化\\
     E & 展示答辩 20\% & 最新真实项目现场走查 + 可回查来源 & 现场演练、演示环境备份\\

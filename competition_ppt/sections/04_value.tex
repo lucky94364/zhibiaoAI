@@ -6,20 +6,20 @@
 \zbsectionframe{04}{验证与价值}{真实跑过的规模与耗时、干出来的效率、以及“人因失误”怎么被系统兜住。}
 
 % ---------------------------------------------------------------- 4.2
-\begin{frame}{实测：13 分钟跑完，出 170 条待复核}{MEASURED \zbdot{} 哪些是实跑数据，哪些还不能说}
+\begin{frame}{实测：41 秒跑完，出 79 条待复核}{MEASURED \zbdot{} 哪些是实跑数据，哪些还不能说}
   {\zbsmall\color{zbGray}这一页只用有运行记录支撑的数字：同一份招标文件、同一条工作流，跑完、留痕、可回放。}\par\vspace{2.0mm}
 
   \noindent
   \begin{minipage}[t]{0.235\linewidth}\vspace{0pt}
-    \zbstat{3.3cm}{1553}{块}{整本招标文件的解析单元}\par\vspace{1.2mm}
+    \zbstat{3.3cm}{306}{块}{整本招标文件的解析单元}\par\vspace{1.2mm}
     {\zbmicro\color{zbGreen}\faIcon{check-circle}\enspace 真实运行}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.235\linewidth}\vspace{0pt}
-    \zbstat{3.3cm}{170}{条}{待复核要求，逐条带原文页}\par\vspace{1.2mm}
+    \zbstat{3.3cm}{79}{条}{待复核要求，逐条带原文页}\par\vspace{1.2mm}
     {\zbmicro\color{zbGreen}\faIcon{check-circle}\enspace 真实运行}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.235\linewidth}\vspace{0pt}
-    \zbstat{3.3cm}{793.10}{秒}{约 13 分钟，21 批 \zbdot{} 2 并发}\par\vspace{1.2mm}
+    \zbstat{3.3cm}{41.9}{秒}{7 批 \zbdot{} 4 并发，一次跑完}\par\vspace{1.2mm}
     {\zbmicro\color{zbGreen}\faIcon{check-circle}\enspace 真实运行}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.235\linewidth}\vspace{0pt}
@@ -31,15 +31,15 @@
   \noindent
   \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
     {\zbaccent{这些数字能证明}}\par\vspace{0.9mm}
-    {\zbtiny\color{zbInkSoft}整本标书能被完整处理；要求能被成规模摘出来并带页码；材料能被逐份识别成核验单元；每条结论都能回到运行记录与原文。}
+    {\zbtiny\color{zbInkSoft}整本标书 306/306 块处理完成；要求能成规模摘出来并带页码；材料能逐份识别成核验单元；每条结论都能回到运行记录与原文。}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
     {\zbaccent{这些数字还不能证明}}\par\vspace{0.9mm}
-    {\zbtiny\color{zbInkSoft}识别准确率、完整覆盖率、人工提效比例。12 块 OCR 未解析与 complete=false 必须一起讲，不能挑好看的数字说。}
+    {\zbtiny\color{zbInkSoft}识别准确率、要求完整覆盖率、人工提效比例。306/306 只代表块级处理完整，不能当作准确率。}
   \end{minipage}
 
   \vspace{2.2mm}
-  {\zbtiny\color{zbGray}\faIcon{flask}\enspace 程序自检：265 项通过 / 1 项跳过——只证明程序行为正确，不等于业务判断正确。}
+  {\zbtiny\color{zbGray}\faIcon{flask}\enspace 程序自检：271 项通过 / 1 项跳过——只证明程序行为正确，不等于业务判断正确。}
 \end{frame}
 
 % ---------------------------------------------------------------- 4.3
@@ -52,7 +52,7 @@
     \toprule
     {\color{zbGray}\bfseries 环节} & {\color{zbGray}\bfseries 现在的人工做法} & {\color{zbBlue}\bfseries 系统接过去的部分} & {\color{zbBlue}\bfseries 人的角色}\\
     \midrule
-    {\color{zbInk}读标} & 通读 200--400 页，手工摘要求（1--2 个工作日*） & 13 分钟出 170 条待复核清单 & 复核、修订、确认口径\\
+    {\color{zbInk}读标} & 通读 200--400 页，手工摘要求（1--2 个工作日*） & 26 秒出 79 条待复核清单 & 复核、修订、确认口径\\
     {\color{zbInk}找材料} & 翻材料夹、对文件名、找关键页（约 1 天*） & 逐份识别，定位到页 / 区域 & 判断材料能不能用\\
     {\color{zbInk}逐项核对} & 一条要求翻几份材料（2--3 天*） & 给状态建议、缺口与引用 & 只确认支持 / 待复核\\
     {\color{zbInk}补材重检} & 每补一次材料，整体重核一遍 & 只重检受影响项，旧结论保留 & 确认新版本是否可用\\

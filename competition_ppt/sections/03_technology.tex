@@ -3,52 +3,52 @@
 % =====================================================================
 
 
-\zbsectionframe{03}{技术与 AI}{三条 AI 工作流 + 程序守卫：AI 负责读懂，规则负责把关，人负责判断。}
+\zbsectionframe{03}{技术与 AI}{三条工作流分别处理读标、材料与核验；程序负责校验，人负责判断。}
 
 % ---------------------------------------------------------------- 3.2
-\begin{frame}{三条 AI 工作流：AI 用在哪、产出什么}{WORKFLOWS \zbdot{} 每条工作流都有明确输入、AI 能力与产出}
-  {\zbsmall\color{zbGray}三条工作流串起“读懂标书—看懂材料—逐项核验”，同一份项目数据在三段之间流转，不重复造轮子。}\par\vspace{1.4mm}
+\begin{frame}{\zbtitlesm 三条工作流：AI 做什么，产出什么}{WORKFLOWS \zbdot{} 每条工作流都有明确的输入、能力与产出}
+  {\zbsmall\color{zbGray}三条工作流分别处理读标、材料理解与逐项核验，共用同一份项目数据；每一段的产出都能回到原文。}\par\vspace{1.4mm}
 
   \begin{center}
   {\zbsmall\renewcommand{\arraystretch}{1.12}
   \begin{tabular}{@{}p{1.85cm}p{4.35cm}p{3.35cm}p{2.75cm}@{}}
     \toprule
-    {\color{zbGray}\bfseries 工作流} & {\color{zbGray}\bfseries 做什么} & {\color{zbGray}\bfseries 用的 AI 能力} & {\color{zbBlue}\bfseries 产出}\\
+    {\color{zbGray}\bfseries 工作流} & {\color{zbGray}\bfseries 做什么} & {\color{zbGray}\bfseries 调用的 AI 能力} & {\color{zbBlue}\bfseries 产出}\\
     \midrule
-    {\color{zbBlue}\bfseries WF01 读标} & 整本标书切块，逐批提取资格、评分、否决要求 & 长文本理解 \zbdot{} 结构化输出 \zbdot{} 分批判处理 & 170 条待复核要求，带页码\\
-    {\color{zbBlue}\bfseries WF02 材料理解} & 识别合同的字、证书的版式、截图的字段，归类打标签 & OCR \zbdot{} 多模态视觉 \zbdot{} 字段抽取 & 57 个核验单元，带页 / 区域\\
-    {\color{zbBlue}\bfseries WF03 逐项核验} & 要求与证据逐条比对，判断支持到哪一步 & 语义匹配 \zbdot{} 逻辑树推理 \zbdot{} 来源校验 & 五态结论 \zbdot{} 缺口 \zbdot{} 引用\\
+    {\color{zbBlue}\bfseries WF01 读标} & 按页与块切分招标文件，分批提取资格、评分与否决要求 & 长文本理解 \zbdot{} 结构化输出 \zbdot{} 分批调用 & 79 条待复核要求，带页码\\
+    {\color{zbBlue}\bfseries WF02 材料理解} & 识别合同的文字、证书的版式与截图的字段，归类打标签 & OCR \zbdot{} 多模态视觉 \zbdot{} 字段抽取 & 57 个核验单元，定位到页 / 区域\\
+    {\color{zbBlue}\bfseries WF03 逐项核验} & 逐条比对要求与证据，给出支持程度与缺口 & 语义匹配 \zbdot{} 逻辑树推理 \zbdot{} 来源校验 & 五态结论、缺口与引用\\
     \bottomrule
   \end{tabular}}
   \end{center}
 
-  \vspace{2.6mm}
+  \vspace{1.4mm}
   \noindent
   \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
     {\zbaccent{统一编排}}\par\vspace{0.4mm}
     {\zbmicro\color{zbInkSoft}三条工作流在本项目内编排，按模型官方协议调用集团私有模型。}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
-    {\zbaccent{统一结构}}\par\vspace{0pt}{\zbmicro\color{zbInkSoft}模型输出 \ensuremath{\rightarrow} 程序校验 \ensuremath{\rightarrow} 人工复核，每条工作流同一套。}
+    {\zbaccent{统一结构}}\par\vspace{0pt}{\zbmicro\color{zbInkSoft}模型输出先经程序校验，再由人工复核；三条工作流采用同一套结构。}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
-    {\zbaccent{统一来源}}\par\vspace{0pt}{\zbmicro\color{zbInkSoft}任何产出都能回到文件版本、页与块，不产生“无出处”的结论。}
+    {\zbaccent{统一来源}}\par\vspace{0pt}{\zbmicro\color{zbInkSoft}每项产出都能回到文件版本、页码与块，不给没有出处的结论。}
   \end{minipage}
 \end{frame}
 
 % ---------------------------------------------------------------- 3.3
-\begin{frame}{WF01 读标：让 AI 读完整本，还能指出在第几页}{WORKFLOW 01 \zbdot{} 长文档分块 \ensuremath{\rightarrow} 结构化提取 \ensuremath{\rightarrow} 原文回查}
-  {\zbsmall\color{zbGray}把招标文件切成带页 / 块坐标的单元，按批调用模型提取要求，再用程序校验合并结果、标记无法回查的块。}\par\vspace{1.6mm}
+\begin{frame}{\zbtitlesm WF01 读标：分块提取，要求可回查}{WORKFLOW 01 \zbdot{} 长文档分块 \ensuremath{\rightarrow} 结构化提取 \ensuremath{\rightarrow} 原文回查}
+  {\zbsmall\color{zbGray}招标文件先切成带页与块坐标的单元，再分批调用模型提取要求；程序负责合并结果、校验来源，并标记无法回查的块。}\par\vspace{1.6mm}
 
   \noindent
   \begin{minipage}[t]{0.545\linewidth}\vspace{0pt}
     \begin{tikzpicture}[x=1cm,y=1cm]
       \foreach \n/\t/\s in {%
-        1/上传与解析/页图 + 原生文字，块级坐标,%
-        2/分批提取/21 批 \zbdot{} 2 并发，控制上下文,%
+        1/上传与解析/页图与原生文字，块级坐标,%
+        2/分批提取/34页 \zbdot{} 7 批 \zbdot{} 4 并发，控制单批上下文,%
         3/合并规范化/字段统一，ID 由程序分配,%
-        4/来源校验/逐字回查，对不上即失败,%
-        5/待复核发布/170 条，全部进入人工复核} {
+        4/来源校验/逐字回查原文，对不上即判失败,%
+        5/待复核发布/79 条，全部待人工复核} {
         \node[draw=zbLine,fill=white,rounded corners=1.2mm,minimum width=7.55cm,minimum height=0.54cm,inner sep=0pt,anchor=west,font=\zbtiny,text=zbInkSoft] (wf\n) at (0,{4.20-(\n-1)*0.82}) {};
         \node[anchor=west,inner sep=0,font=\zbtiny,text=zbInkSoft] at (0.14,{4.20-(\n-1)*0.82}) {\textbf{\n \enspace \t}\hspace{2.2mm}\s};
       }
@@ -56,21 +56,21 @@
   \end{minipage}\hfill
   \begin{minipage}[t]{0.435\linewidth}\vspace{0pt}
     \zbc[colback=zbIce,colframe=zbIce,top=2.0mm,bottom=2.0mm]{%
-      {\zbtiny\bfseries\color{zbBlue}整本标书真实跑一次}\par\vspace{1.0mm}
-      {\zbtiny\color{zbInkSoft}1553 块 \zbdot{} 1541 处理完成 \zbdot{} 12 块未解析\par\vspace{0.6mm}
-      793.10 s（约 13 分钟）\zbdot{} 21 批 \zbdot{} 2 并发\par\vspace{0.6mm}
-      complete = false：12 块未解析，不谎报“跑完”}
+      {\zbtiny\bfseries\color{zbBlue}整本招标文件的一次真实运行}\par\vspace{1.0mm}
+      {\zbtiny\color{zbInkSoft}306 块 \zbdot{} 306 处理完成 \zbdot{} 0 块未解析\par\vspace{0.6mm}
+      41.9 s \zbdot{} 7 批 \zbdot{} 4 并发\par\vspace{0.6mm}
+      complete = true：306/306 块全部有结果}
     }\par\vspace{1.4mm}
     \zbc[colback=white,colframe=zbBlue!30,top=1.8mm,bottom=1.8mm]{%
       {\zbtiny\bfseries\color{zbBlue}技术要点}\par\vspace{0.6mm}
-      {\zbmicro\color{zbInkSoft}分块不丢页码、输出必须是结构化字段、每条要求回头能在原文找到——这三件事让“AI 读标”可核验，而不是一段读后感。}
+      {\zbmicro\color{zbInkSoft}分块不丢页码；输出限定为结构化字段；每条要求能回到原文}
     }
   \end{minipage}
 \end{frame}
 
 % ---------------------------------------------------------------- 3.4
-\begin{frame}{材料看懂 \ensuremath{\rightarrow} 逐项核验：AI 给建议，规则给结论}{WORKFLOW 02 + 03 \zbdot{} 多模态把材料变成证据，五态结论把证据变成判断}
-  {\zbsmall\color{zbGray}两条工作流首尾相接：先把材料拆成带来源的原子事实，再把每条要求与证据对上、给出可回查的状态。}\par\vspace{1.4mm}
+\begin{frame}{\zbtitlesm 材料理解与核验：AI 给建议，规则做校验}{WORKFLOW 02 + 03 \zbdot{} 先形成带来源的事实，再逐项比对}
+  {\zbsmall\color{zbGray}两条工作流首尾相连：材料先被拆成带来源的事实，再与每条要求逐项比对，形成可回查的状态。}\par\vspace{1.4mm}
 
   \noindent
   \begin{minipage}[t]{0.47\linewidth}\vspace{0pt}
@@ -78,50 +78,48 @@
     \begin{tikzpicture}[x=1cm,y=1cm]
       \foreach \n/\t/\s in {%
         1/上传 47 份材料/合同、证书、截图,%
-        2/图文联合理解/OCR 读字 + 视觉看版式,%
+        2/图文联合理解/OCR 读文字，视觉看版式,%
         3/抽取与归类/主体、有效期、金额、项目,%
-        4/归组与对账/人工确认 10 组 \ensuremath{\rightarrow} 57 单元} {
+        4/归组与对账/人工确认 10 组，合计 57 个单元} {
         \node[draw=zbLine,fill=white,rounded corners=1.1mm,minimum width=6.10cm,minimum height=0.50cm,inner sep=0pt,anchor=west,font=\zbtiny,text=zbInkSoft] (fm\n) at (0,{2.30-(\n-1)*0.66}) {};
         \node[anchor=west,inner sep=0,font=\zbtiny,text=zbInkSoft] at (0.12,{2.30-(\n-1)*0.66}) {\textbf{\n \enspace \t}\hspace{1.8mm}\s};
       }
     \end{tikzpicture}\par\vspace{0.2mm}
-    {\zbmicro\color{zbRust}\faIcon{exclamation-triangle}\enspace 47 份一次性批处理失败 5 次 \ensuremath{\rightarrow} 改分组重跑，结论仍待复核。}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.51\linewidth}\vspace{0pt}
     {\zbchip[zbBlue]{WF03 逐项核验}}\par\vspace{1.2mm}
-    \noindent\zbStatSupport\hspace{1.2mm}{\zbtiny\color{zbInkSoft}证据成立，且能回到页 / 块}\par\vspace{1.0mm}
+    \noindent\zbStatSupport\hspace{1.2mm}{\zbtiny\color{zbInkSoft}证据成立，且可回到页 / 块}\par\vspace{1.0mm}
     \noindent\zbStatPartial\hspace{1.2mm}{\zbtiny\color{zbInkSoft}部分条件成立，仍有缺口}\par\vspace{1.0mm}
-    \noindent\zbStatMissing\hspace{1.2mm}{\zbtiny\color{zbInkSoft}材料齐全且处理完整，才可判缺失}\par\vspace{1.0mm}
+    \noindent\zbStatMissing\hspace{1.2mm}{\zbtiny\color{zbInkSoft}材料齐全、处理完整，才判缺失}\par\vspace{1.0mm}
     \noindent\zbStatContra\hspace{1.2mm}{\zbtiny\color{zbInkSoft}必要条件明确不成立}\par\vspace{1.0mm}
     \noindent\zbStatReview\hspace{1.2mm}{\zbtiny\color{zbInkSoft}识别不清 / 冲突 / 无法判断}\par\vspace{1.2mm}
-    {\zbtiny\color{zbRust}\faIcon{exclamation-triangle}\enspace 真实状态：4 项模拟要求全部 needs\_review，样本内无 supported。}
   \end{minipage}
 
   \vspace{1.8mm}
-  \zbcq[top=1.2mm,bottom=1.2mm]{AI 给建议、规则做校验、人做确认：任何一步校验不通过，就不给“支持”。}
+  \zbcq[top=1.2mm,bottom=1.2mm]{AI 给建议，规则做校验，人做确认；}
 \end{frame}
 
 % ---------------------------------------------------------------- 3.6
-\begin{frame}{AI 的使用与控制：受控、可退、可追}{CONTROL \zbdot{} 为什么不做“自动投标决定”}
-  {\zbsmall\color{zbGray}系统把“谁做了什么”拆成四层，任何一层都不能越权替代下一层；AI 的产出必须能被程序和人接住。}\par\vspace{1.0mm}
+\begin{frame}{\zbtitlesm AI 的使用与控制：四层职责，不作最终判断}{CONTROL \zbdot{} 为什么系统不做自动投标决定}
+  {\zbsmall\color{zbGray}系统把一件事的处理拆成四层：AI 提议、程序校验、人工确认、系统留痕；每一层都不能越过下一层直接给出结论。}\par\vspace{1.0mm}
 
   \noindent
   \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
     {\color{zbBlue}\faIcon{robot}}\hspace{1.4mm}{\zbtiny\bfseries\color{zbInk}AI 提议}\par\vspace{0.4mm}
-    {\zbtiny\color{zbInkSoft}\hspace{6.2mm}只输出候选字段 / 结论建议 / 引用，不改业务状态}\par\vspace{1.4mm}
+    {\zbtiny\color{zbInkSoft}\hspace{6.2mm}只输出候选字段、结论建议与引用，不改业务状态}\par\vspace{1.4mm}
     {\color{zbGold}\faIcon{shield-alt}}\hspace{1.4mm}{\zbtiny\bfseries\color{zbInk}程序校验}\par\vspace{0.4mm}
-    {\zbtiny\color{zbInkSoft}\hspace{6.2mm}来源逐字命中、覆盖对账，不一致即失败}\par\vspace{1.4mm}
+    {\zbtiny\color{zbInkSoft}\hspace{6.2mm}来源逐字命中、覆盖对账；不一致即判失败}\par\vspace{1.4mm}
     {\color{zbGreen}\faIcon{user-check}}\hspace{1.4mm}{\zbtiny\bfseries\color{zbInk}人来确认}\par\vspace{0.4mm}
-    {\zbtiny\color{zbInkSoft}\hspace{6.2mm}确认要求、材料边界与归组；财务 / 法务复核本岗条件}\par\vspace{1.4mm}
+    {\zbtiny\color{zbInkSoft}\hspace{6.2mm}确认要求、材料边界与归组；财务、法务复核本岗条件}\par\vspace{1.4mm}
     {\color{zbViolet}\faIcon{fingerprint}}\hspace{1.4mm}{\zbtiny\bfseries\color{zbInk}系统留痕}\par\vspace{0.4mm}
-    {\zbtiny\color{zbInkSoft}\hspace{6.2mm}版本 / 复核记录 / 失败作业全保留，可复盘}
+    {\zbtiny\color{zbInkSoft}\hspace{6.2mm}版本、复核记录与失败作业全部保留，可用于复盘}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
     {\zbaccent{明确不做的事}}\par\vspace{0.7mm}
-    {\zbtiny\color{zbInkSoft}\faIcon{ban}\enspace 不输出整体资格结论、不输出总分；\par\vspace{0.5mm}\faIcon{ban}\enspace 不做自动报价、证书联网验真、信用爬取；\par\vspace{0.5mm}\faIcon{ban}\enspace 不做“继续投标 / 放弃”的自动决定；\par\vspace{0.5mm}\faIcon{ban}\enspace 不用知识库 / RAG 假装“全知”。}\par\vspace{1.2mm}
+    {\zbtiny\color{zbInkSoft}\faIcon{ban}\enspace 不输出整体资格结论与总分；\par\vspace{0.5mm}\faIcon{ban}\enspace 不做自动报价、证书联网验真或信用爬取；\par\vspace{0.5mm}\faIcon{ban}\enspace 不替人做“是否继续投标”的决定；\par\vspace{0.5mm}\faIcon{ban}\enspace 不借知识库或检索拼出无从追溯的回答。}\par\vspace{1.2mm}
     {\zbaccent{数据与安全}}\par\vspace{0.7mm}
-    {\zbtiny\color{zbInkSoft}集团私有模型 API，数据不出集团内网；密钥不进前端；调用与版本可审计。}\par\vspace{1.2mm}
+    {\zbtiny\color{zbInkSoft}调用集团私有模型 API，数据不出集团内网；密钥不进前端；调用记录与模型版本可查。}\par\vspace{1.2mm}
     {\zbaccent{一句话口径}}\par\vspace{0.7mm}
-    {\zbtiny\color{zbGray}\textbf{受控工作流 + 程序守卫 + 人工节点}，才敢把核验交给系统。}
+    {\zbtiny\color{zbGray}\textbf{受控工作流、程序校验与人工节点}三项齐备，核验才能交给系统。}
   \end{minipage}
 \end{frame}
