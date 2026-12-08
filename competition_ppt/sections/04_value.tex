@@ -3,15 +3,15 @@
 % =====================================================================
 
 
-\zbsectionframe{04}{验证与价值}{真实跑过的规模与耗时、干出来的效率、以及“人因失误”怎么被系统兜住。}
+\zbsectionframe{04}{验证与价值}{先给出有运行记录支撑的实测数字，再说明效率、可信与价值各自能到什么程度。}
 
 % ---------------------------------------------------------------- 4.2
-\begin{frame}{实测：41 秒跑完，出 79 条待复核}{MEASURED \zbdot{} 哪些是实跑数据，哪些还不能说}
-  {\zbsmall\color{zbGray}这一页只用有运行记录支撑的数字：同一份招标文件、同一条工作流，跑完、留痕、可回放。}\par\vspace{2.0mm}
+\begin{frame}{\zbtitlesm 实测：41 秒跑完，出 79 条待复核}{MEASURED \zbdot{} 哪些是实跑数据，哪些还不能说}
+  {\zbsmall\color{zbGray}以下数字来自同一份招标文件与同一套工作流；每次运行都有记录，可回放、可核对。}\par\vspace{2.0mm}
 
   \noindent
   \begin{minipage}[t]{0.235\linewidth}\vspace{0pt}
-    \zbstat{3.3cm}{306}{块}{整本招标文件的解析单元}\par\vspace{1.2mm}
+    \zbstat{3.3cm}{306}{块}{整本标书的文本块，带页码}\par\vspace{1.2mm}
     {\zbmicro\color{zbGreen}\faIcon{check-circle}\enspace 真实运行}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.235\linewidth}\vspace{0pt}
@@ -31,20 +31,20 @@
   \noindent
   \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
     {\zbaccent{这些数字能证明}}\par\vspace{0.9mm}
-    {\zbtiny\color{zbInkSoft}整本标书 306/306 块处理完成；要求能成规模摘出来并带页码；材料能逐份识别成核验单元；每条结论都能回到运行记录与原文。}
+    {\zbtiny\color{zbInkSoft}整本标书 306 块全部处理完成；要求可以成规模摘出，并带页码；材料可以逐份识别成核验单元；每个结论都能回到运行记录与原文。}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
     {\zbaccent{这些数字还不能证明}}\par\vspace{0.9mm}
-    {\zbtiny\color{zbInkSoft}识别准确率、要求完整覆盖率、人工提效比例。306/306 只代表块级处理完整，不能当作准确率。}
+    {\zbtiny\color{zbInkSoft}识别准确率、要求完整覆盖率与人工提效比例。306/306 只说明块级处理完整，不等于提取准确。}
   \end{minipage}
 
   \vspace{2.2mm}
-  {\zbtiny\color{zbGray}\faIcon{flask}\enspace 程序自检：271 项通过 / 1 项跳过——只证明程序行为正确，不等于业务判断正确。}
+  {\zbtiny\color{zbGray}\faIcon{flask}\enspace 程序自检 271 项通过、1 项跳过，只说明程序行为正确，不代表业务判断正确。}
 \end{frame}
 
 % ---------------------------------------------------------------- 4.3
-\begin{frame}{效率：把“按天算”的活，变成“按清单确认”}{EFFICIENCY \zbdot{} 人工经验 vs 系统能力的真实位置}
-  {\zbsmall\color{zbGray}系统不替人下结论，但把“翻、找、抄”这三件最耗时间的事接了过去，人只需要在清单上确认。}\par\vspace{1.4mm}
+\begin{frame}{\zbtitlesm 效率：重复动作交给系统，判断留给人}{EFFICIENCY \zbdot{} 人工经验 vs 系统能力的真实位置}
+  {\zbsmall\color{zbGray}系统不替人下结论。它接过去的是翻找、抄写、对页码这些重复动作，人只在清单上做确认。}\par\vspace{0.8mm}
 
   \begin{center}
   {\zbsmall\renewcommand{\arraystretch}{1.02}
@@ -52,39 +52,39 @@
     \toprule
     {\color{zbGray}\bfseries 环节} & {\color{zbGray}\bfseries 现在的人工做法} & {\color{zbBlue}\bfseries 系统接过去的部分} & {\color{zbBlue}\bfseries 人的角色}\\
     \midrule
-    {\color{zbInk}读标} & 通读 200--400 页，手工摘要求（1--2 个工作日*） & 26 秒出 79 条待复核清单 & 复核、修订、确认口径\\
-    {\color{zbInk}找材料} & 翻材料夹、对文件名、找关键页（约 1 天*） & 逐份识别，定位到页 / 区域 & 判断材料能不能用\\
-    {\color{zbInk}逐项核对} & 一条要求翻几份材料（2--3 天*） & 给状态建议、缺口与引用 & 只确认支持 / 待复核\\
-    {\color{zbInk}补材重检} & 每补一次材料，整体重核一遍 & 只重检受影响项，旧结论保留 & 确认新版本是否可用\\
+    {\color{zbInk}读标} & 通读 200--400 页，手工摘录要求（1--2 个工作日*） & 41 秒出 79 条待复核清单 & 复核、修订、确认口径\\
+    {\color{zbInk}找材料} & 翻材料夹、对文件名、找关键页（约 1 天*） & 逐份识别，定位到页 / 区域 & 判断材料是否可用\\
+    {\color{zbInk}逐项核对} & 一条要求翻几份材料（2--3 天*） & 给出状态建议、缺口与引用 & 确认支持或待复核\\
+    {\color{zbInk}补材重检} & 每补一次材料，整体重核一遍 & 只重检受影响项，保留旧结论 & 确认新版本是否可用\\
     \bottomrule
   \end{tabular}}
   \end{center}
 
-  \vspace{1.2mm}
-  {\zbmicro\color{zbGrayLight}\faIcon{info-circle}\enspace * 人工耗时为售前经验估算，不是正式测量；已排期做“人工 vs 系统”同题对照测试，届时用真实基线替换。}\par\vspace{1.2mm}
-  \zbcq[top=1.2mm,bottom=1.2mm]{效率不是“AI 比人快”，而是\textbf{人不用再干重复劳动}：翻找、抄写、对页码，交给系统。}
+  \vspace{0.6mm}
+  {\zbmicro\color{zbGrayLight}\faIcon{info-circle}\enspace * 人工耗时为售前经验估算，不是正式测量；同题对照测试已排期，届时以实测基线替换。}\par\vspace{0.6mm}
+  \zbcq[top=0.9mm,bottom=0.9mm]{效率的含义不是“AI 比人快”，而是人不再重复翻找、抄写与对页码。}
 \end{frame}
 
 % ---------------------------------------------------------------- 4.4
-\begin{frame}{可信与价值：看得见、查得到，才敢用来兜底}{ACCURACY + VALUE \zbdot{} 不赌 AI 判得准，保证结论可核验}
-  {\zbsmall\color{zbGray}高后果场景里，最危险的不是“判错”，是“判错了还看不出来”。所以先谈可信，再谈价值。}\par\vspace{1.2mm}
+% \begin{frame}{\zbtitlesm 可信与价值：结论可回查}{ACCURACY + VALUE \zbdot{} 不赌 AI 判得准，保证结论可核验}
+%   {\zbsmall\color{zbGray}投标判断后果很重。相比偶尔判错，更危险的是判错之后看不出来；所以先讲可核验，再讲价值。}\par\vspace{0.8mm}
 
-  \noindent
-  \begin{minipage}[t]{0.495\linewidth}\vspace{0pt}
-    {\zbaccent{“准确性”分成两层}}\par\vspace{0.8mm}
-    {\zbtiny\color{zbInkSoft}\textbf{判断准确性——由人确认}：AI 只给建议，人做最终判断。}\par\vspace{0.6mm}
-    {\zbtiny\color{zbInkSoft}\textbf{过程可核验性——由系统保证}：结论能打开原文、看到版本、追到确认人。}\par\vspace{1.4mm}
-    {\zbtiny\color{zbInkSoft}\faIcon{check-circle}\enspace \textbf{三条规矩}：结论必须有出处（引用对不上即失败）；识别不清一律“待复核”；失败作业保留、可复盘。}\par\vspace{1.0mm}
-    {\zbmicro\color{zbRust}\faIcon{times-circle}\enspace 反例：空白页不判“无记录”、过期证书给“矛盾”、批处理失败就改分组。}
-  \end{minipage}\hfill
-  \begin{minipage}[t]{0.475\linewidth}\vspace{0pt}
-    {\zbaccent{价值：兜住人因失误}}\par\vspace{0.8mm}
-    {\zbtiny\color{zbInkSoft}\faIcon{shield-alt}\enspace \textbf{少出错}：漏项、错配、“差不多”的材料，在页面上直接标出来。}\par\vspace{1.0mm}
-    {\zbtiny\color{zbInkSoft}\faIcon{user-check}\enspace \textbf{少依赖“老师傅”}：核验逻辑沉淀成清单与规则，新人按同一份清单做。}\par\vspace{1.0mm}
-    {\zbtiny\color{zbInkSoft}\faIcon{redo}\enspace \textbf{能复用}：同类项目下次上传材料、复用要求，直接出核验结果。}\par\vspace{1.4mm}
-    {\zbmicro\color{zbGray}兜住的是人因失误，不是人的判断；经验留在系统里，不随人走。}
-  \end{minipage}
+%   \noindent
+%   \begin{minipage}[t]{0.495\linewidth}\vspace{0pt}
+%     {\zbaccent{“准确”分两层来看}}\par\vspace{0.6mm}
+%     {\zbtiny\color{zbInkSoft}\textbf{判断是否准确，由人确认}：AI 只给建议，最终判断由人做出。}\par\vspace{0.4mm}
+%     {\zbtiny\color{zbInkSoft}\textbf{过程是否可核验，由系统保证}：能打开原文、看到版本、追到确认人。}\par\vspace{1.0mm}
+%     {\zbtiny\color{zbInkSoft}\faIcon{check-circle}\enspace \textbf{三条规矩}：结论必须有出处，引用对不上即判失败；识别不清一律“待复核”；失败作业保留、可复盘。}\par\vspace{0.6mm}
+%     {\zbmicro\color{zbRust}\faIcon{times-circle}\enspace 对应做法：空白页不判“无记录”，过期证书标“矛盾”，失败不改分组。}
+%   \end{minipage}\hfill
+%   \begin{minipage}[t]{0.475\linewidth}\vspace{0pt}
+%     {\zbaccent{价值：减少人因失误}}\par\vspace{0.6mm}
+%     {\zbtiny\color{zbInkSoft}\faIcon{shield-alt}\enspace \textbf{少出错}：漏项、错配与“差不多”的材料，都会在页面上标出。}\par\vspace{0.6mm}
+%     {\zbtiny\color{zbInkSoft}\faIcon{user-check}\enspace \textbf{少依赖个人经验}：核验逻辑沉淀为清单与规则，新人照做。}\par\vspace{0.6mm}
+%     {\zbtiny\color{zbInkSoft}\faIcon{redo}\enspace \textbf{可复用}：同类项目再次投标，上传材料、复用要求即可。}\par\vspace{0.6mm}
+%     {\zbmicro\color{zbGray}系统减少的是人因失误，不替代人的判断；经验留在系统里，不随人走。}
+%   \end{minipage}
 
-  \vspace{1.2mm}
-  \zbcq[top=1.2mm,bottom=1.2mm]{投标前先有一份“体检报告”：哪条要求满足了、哪条差材料、差什么，一页看清，再决定怎么投、怎么补。}
-\end{frame}
+%   \vspace{1.4mm}
+%   \zbcq[top=1.0mm,bottom=1.0mm]{投标前先得到一份“体检报告”：哪条已满足、哪条差材料、差什么，一页看清。}
+% \end{frame}
