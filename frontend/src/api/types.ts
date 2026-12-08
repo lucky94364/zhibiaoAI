@@ -364,6 +364,14 @@ export interface Material {
   source_block_ids: string[];
   extraction_job_id: string | null;
 }
+export interface FailedFolder {
+  folder: string | null;
+  label?: string;
+  file_count?: number;
+  code?: string;
+  message?: string;
+}
+
 export interface Job {
   job_id: string;
   project_id: string;
@@ -376,6 +384,8 @@ export interface Job {
   progress: Bag;
   error: Bag | null;
   output?: Bag | null;
+  /** Safe selector summary from the activity index; full diagnostics stay in job detail. */
+  failed_folders?: FailedFolder[];
 }
 export interface Operation {
   operation_id: string;

@@ -32,6 +32,17 @@ class MaterialExtractionRequest(ExtractionRequest):
     group_by_folder: bool = False
 
 
+class FolderRetryRequest(StrictModel):
+    """Retry exactly one failed folder from a finished batch.
+
+    The client never sends file IDs here: the server resolves them from the
+    parent job's failure record and checks the project input revision before
+    creating a new, folder-scoped extraction job.
+    """
+
+    expected_input_revision: int = Field(ge=1)
+
+
 class Material(StrictModel):
     material_id: str
     file_ids: list[str]

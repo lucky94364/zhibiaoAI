@@ -14,6 +14,14 @@ from app.services.files import file_view
 from app.services.parsing import block_view
 
 
+def _failed_folder_summary(output):
+    """Expose only the selectors a retry card needs, never raw model output."""
+    failed = (output or {}).get('failed_folders') or []
+    return [{'folder': item.get('folder'), 'label': item.get('label'),
+             'file_count': item.get('file_count'), 'code': item.get('code'),
+             'message': item.get('message')} for item in failed if isinstance(item, dict)]
+
+
 def router(database, settings):
     api = APIRouter()
 
@@ -28,7 +36,7 @@ def router(database, settings):
             get_project(c, project_id)
             recent = select(jobs.c.id).where(jobs.c.project_id == project_id).order_by(jobs.c.created_at.desc(), jobs.c.id.desc()).limit(200)
             rows = c.execute(select(jobs).where(jobs.c.project_id == project_id, or_(jobs.c.id.in_(recent), jobs.c.state.in_(['queued', 'running']))).order_by(jobs.c.created_at.desc(), jobs.c.id.desc())).mappings().all()
-            summaries = [{k: r[k] for k in ('project_id', 'kind', 'state', 'attempt', 'parent_job_id', 'created_at')} | {'job_id': r['id'], 'progress': r['progress_json'], 'error': r['error_json'], 'owner_operation_id': (r['input_json'].get('stage') or r['input_json'].get('supplement_parent') or {}).get('operation_id') or (r['input_json'].get('operation_id') if r['kind']=='supplement' else None)} for r in rows]
+            summaries = [{k: r[k] for k in ('project_id', 'kind', 'state', 'attempt', 'parent_job_id', 'created_at')} | {'job_id': r['id'], 'progress': r['progress_json'], 'error': r['error_json'], 'failed_folders': _failed_folder_summary(r['output_json']), 'owner_operation_id': (r['input_json'].get('stage') or r['input_json'].get('supplement_parent') or {}).get('operation_id') or (r['input_json'].get('operation_id') if r['kind']=='supplement' else None)} for r in rows]
             recent_operations = select(supplement_operations.c.id).where(supplement_operations.c.project_id == project_id).order_by(supplement_operations.c.details_json['created_at'].as_string().desc(), supplement_operations.c.id.desc()).limit(200)
             ids = c.execute(select(supplement_operations.c.id).where(supplement_operations.c.project_id == project_id, or_(supplement_operations.c.id.in_(recent_operations), supplement_operations.c.state.in_(['pending', 'processing', 'committed', 'rechecking']))).order_by(supplement_operations.c.details_json['created_at'].as_string().desc(), supplement_operations.c.id.desc())).scalars().all()
         service = SupplementService(database, settings)

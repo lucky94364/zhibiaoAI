@@ -1,6 +1,6 @@
 {
   "baseline_version": "2.1",
-  "updated_on": "2026-12-07",
+  "updated_on": "2026-12-08",
   "application_implemented": false,
   "document_preparation": "complete",
   "external_workflow_api": "retired_by_decision_2026-11-23",
@@ -62,9 +62,9 @@
       "title": "材料分类与字段",
       "status": "integrated",
       "evidence_file": "S07.md",
-      "scope": "真实WF02三份模拟材料固定配置连续3轮完整覆盖，全部needs_review；真实空白/主体缺失/图文冲突反例通过；真实项目人工三组23份材料提取并归组；非业务准确率；上传文件夹默认候选边界（group_by_folder）只影响 WF02 调用与提示，不自动建组；2026-12-07 方案B：OCR 降为辅助证据，原生文字严格、视觉优先、OCR 未归类不阻断发布、人工确认门槛保留；2026-12-08 WF02 引用诊断/容错：同页 OCR 漏列自动补入，跨页/跨文件/原生仍失败；OCR 候选/未归类重叠按候选归属；无效归组建议只丢弃；首次批次仅 unknown 不可发布时可发布已知子集，旧 current 保护不变；测试为显式模拟，不是真实模型准确率",
+      "scope": "真实WF02三份模拟材料固定配置连续3轮完整覆盖，全部needs_review；真实空白/主体缺失/图文冲突反例通过；真实项目人工三组23份材料提取并归组；非业务准确率；上传文件夹默认候选边界（group_by_folder）只影响 WF02 调用与提示，不自动建组；2026-12-07 方案B：OCR 降为辅助证据，原生文字严格、视觉优先、OCR 未归类不阻断发布、人工确认门槛保留；2026-12-08 WF02 引用诊断/容错：同页 OCR 漏列自动补入，跨页/跨文件/原生仍失败；OCR 候选/未归类重叠按候选归属；无效归组建议只丢弃；首次批次仅 unknown 不可发布时可发布已知子集，旧 current 保护不变；测试为显式模拟，不是真实模型准确率；2026-12-08 文件夹级失败隔离：group_by_folder 批次单个文件夹失败写入 failed_folders 后继续，只发布成功文件夹；失败文件夹旧 current 保守保留，新增文件夹单独重试端点，通用整批重试拒绝",
       "last_verified_on": "2026-12-08",
-      "verification": "2026-12-08 WF02 五项容错：引用诊断补齐 block_id/reason/file/page；归组建议 best-effort；OCR 重叠消解；同页 OCR 漏列补入；首次 unknown 局部发布。S07 77 passed；全量 287 passed, 1 skipped, 1 warning in 96.93s；frontend build 通过；docs validation 通过；未重跑真实 40 页批次，不声明真实准确率。2026-12-07 方案B OCR辅助：OCR坏引用有视觉/有效引用时软降级，只有OCR坏引用或清晰事实无来源时降为unclear；OCR未归类只提示并needs_review，不阻断coverage.complete；纯OCR/视觉来源不自动usable；弱新批次不替换人工确认usable。S07 70 passed，S05 65 passed，全量 280 passed, 1 skipped, 1 warning in 103.12s；docs validation通过；未新增OCR开关，扫描图片页仍按解析缺口处理。2026-12-07 文件夹默认边界：同一直接文件夹合并为一次 WF02、根目录文件独立、显式 package 优先；AI 仍可拆分混合文件夹，provenance 记录 folder/package_origin。文件夹/包相关 5 passed；全量 276 passed, 1 skipped, 1 warning in 115.16s；frontend build 通过。未以新的真实模型批次重跑 47 张，不声明业务准确率或全量验收。2026-12-06：258 passed, 1 skipped, 1 warning 全量回归；22 张剩余材料逐张提取 22/22 succeeded，全部 needs_review；新增 7 组后 47 张材料图覆盖缺失 0（47 atomic + 10 组）；修复 evidence_set 单成员字段提升；47 张单批次仍未验收"
+      "verification": "2026-12-08 WF02 五项容错：引用诊断补齐 block_id/reason/file/page；归组建议 best-effort；OCR 重叠消解；同页 OCR 漏列补入；首次 unknown 局部发布。S07 77 passed；全量 287 passed, 1 skipped, 1 warning in 96.93s；frontend build 通过；docs validation 通过；未重跑真实 40 页批次，不声明真实准确率。2026-12-07 方案B OCR辅助：OCR坏引用有视觉/有效引用时软降级，只有OCR坏引用或清晰事实无来源时降为unclear；OCR未归类只提示并needs_review，不阻断coverage.complete；纯OCR/视觉来源不自动usable；弱新批次不替换人工确认usable。S07 70 passed，S05 65 passed，全量 280 passed, 1 skipped, 1 warning in 103.12s；docs validation通过；未新增OCR开关，扫描图片页仍按解析缺口处理。2026-12-07 文件夹默认边界：同一直接文件夹合并为一次 WF02、根目录文件独立、显式 package 优先；AI 仍可拆分混合文件夹，provenance 记录 folder/package_origin。文件夹/包相关 5 passed；全量 276 passed, 1 skipped, 1 warning in 115.16s；frontend build 通过。未以新的真实模型批次重跑 47 张，不声明业务准确率或全量验收。2026-12-06：258 passed, 1 skipped, 1 warning 全量回归；22 张剩余材料逐张提取 22/22 succeeded，全部 needs_review；新增 7 组后 47 张材料图覆盖缺失 0（47 atomic + 10 组）；修复 evidence_set 单成员字段提升；47 张单批次仍未验收。2026-12-08 文件夹级失败隔离：单个文件夹失败跳过并继续（全局 VERSION_CONFLICT/AI_NOT_CONFIGURED 除外），仅成功 pin 子集进入 coverage/provenance/启用/发布，失败文件夹旧材料保留；新增 POST /projects/{id}/material-extractions/{job_id}/folders/{folder_index}/retry，通用重试 409；前端材料页/处理记录按文件夹重试。S07 81 passed；全量 291 passed, 1 skipped, 1 warning in 109.26s；frontend build 通过；docs validation 通过。显式模拟边界，未重跑真实批次，不声明业务准确率。"
     },
     {
       "id": "S08",
@@ -178,16 +178,16 @@
     "real_negative_controls": "three_passed_real-negatives-20261123-215102"
   },
   "regression": {
-    "verified_on": "2026-12-05",
-    "tests_passed": 254,
+    "verified_on": "2026-12-08",
+    "tests_passed": 291,
     "warnings": 1,
-    "scope": "deterministic_program_boundaries_only; includes WF02 description/fact-source layering, duplicate fact/list normalization, package/confirmation/profile grouping and quality hints, OCR-auxiliary visual fallback/low-confidence context, and checklist verification aggregation",
-    "evidence_file": "S07_wf02_optimization.md",
-    "elapsed_seconds": 92.93,
-    "post_optimization_s07_tests_passed": 60,
-    "post_optimization_note": "2026-12-05 本轮最终全量 254 passed, 1 skipped, 1 warning；S07 60（新增文件说明/空来源/清晰无来源 3 项，重复事实冲突保留/重复来源去重 2 项）",
-    "final_targeted_tests_passed": 108,
-    "final_targeted_scope": "test_s07.py 60 + test_checklist.py 6 + test_foundation.py/test_s06.py 42",
+    "scope": "deterministic_program_boundaries_only; includes folder-level WF02 failure isolation, folder-scoped retry, partial publication/current preservation, OpenAPI route, plus existing WF02/OCR/WF03/checklist boundaries",
+    "evidence_file": "S07.md",
+    "elapsed_seconds": 109.26,
+    "post_optimization_s07_tests_passed": 81,
+    "post_optimization_note": "2026-12-08 当前轮 S07 81 passed（新增文件夹隔离/单独重试/旧 current 保留），全量 291 passed, 1 skipped, 1 warning",
+    "final_targeted_tests_passed": 81,
+    "final_targeted_scope": "test_s07.py 81（当前轮）",
     "final_full_regression_completed": true,
     "real_project_retest": {
       "date": "2026-12-05",
@@ -209,11 +209,11 @@
       "single_file_successes": 4,
       "current_materials": 4
     },
-    "current_round_tests_passed": 60,
-    "current_round_scope": "test_s07.py 60 + test_checklist.py 6 + test_foundation.py/test_s06.py 42",
-    "current_round_note": "2026-12-05 WF02 文件说明、事实来源分层与重复字段/D 34.png 输出减压；S07 60，其他定向 48；全量状态单列",
-    "final_full_regression_note": "2026-12-05 full backend suite: 254 passed, 1 skipped, 1 existing warning",
-    "current_round_full_suite_passed": 254,
+    "current_round_tests_passed": 81,
+    "current_round_scope": "test_s07.py 81（当前轮，含文件夹隔离/单独重试）",
+    "current_round_note": "2026-12-08 文件夹级失败隔离与单独重试；S07 81，全量 291 passed, 1 skipped, 1 warning",
+    "final_full_regression_note": "2026-12-08 full backend suite: 291 passed, 1 skipped, 1 existing warning",
+    "current_round_full_suite_passed": 291,
     "current_round_skipped": 1
   },
   "coordination_review": {
@@ -348,10 +348,10 @@
     "limits": "旧S04.1样本多数来源无page_index，页码待S04.2重解析；分值仅候选不总分；无清单表/冻结/导出；未真实模型重跑"
   },
   "wf02_optimization": {
-    "date": "2026-12-06",
+    "date": "2026-12-08",
     "status": "implemented_integrated_subset",
     "evidence_file": "S07_wf02_optimization.md",
-    "scope": "材料包一次完整WF02、逐字段看图确认、文件级说明（description）与来源事实分层、信用查询结构化与WF03守卫、只读页级画像（页码/水印/质量/跨文件分组提示）、确定性重复检测、award/id_card类别、成员角色、清单核验聚合、重复事实字段保留为冲突、无害重复来源 ID 归一；人工三组业绩包（18–25/26–30/31–40）、evidence_set 多主体兼容、额外不可核验引用/页面边缘与单字符质量碎片保守处理；剩余22份材料逐张提取（2–17、41–47）并按业务用途归组（重复视图/纳税社保/信用查询/人员资格/信用荣誉）",
+    "scope": "材料包一次完整WF02、逐字段看图确认、文件级说明（description）与来源事实分层、信用查询结构化与WF03守卫、只读页级画像（页码/水印/质量/跨文件分组提示）、确定性重复检测、award/id_card类别、成员角色、清单核验聚合、重复事实字段保留为冲突、无害重复来源 ID 归一；人工三组业绩包（18–25/26–30/31–40）、evidence_set 多主体兼容、额外不可核验引用/页面边缘与单字符质量碎片保守处理；剩余22份材料逐张提取（2–17、41–47）并按业务用途归组（重复视图/纳税社保/信用查询/人员资格/信用荣誉）；2026-12-08 文件夹级失败隔离与单独重试，成功文件夹先发布，失败文件夹保留失败选择器",
     "real_model_accuracy_verified": false,
     "data1_deterministic_profile": "47 files/47 pages parsed with Tesseract; watermarks not reliably read; hints only",
     "limits": [
@@ -362,7 +362,8 @@
       "manual evidence_set grouping is a human-declared relationship overlay, not automatic clustering or deletion; member atomic materials remain current and all group/member artifacts remain needs_review",
       "OCR-auxiliary policy is not a general OCR cleanup: low-confidence (<65) unclassified OCR remains auxiliary context, and narrow edge/single-character quality fragments are preserved without facts; readable high-confidence/native omissions still block and missing evidence is never fabricated.",
       "All 47 material images now have current atomic/group artifacts, but they were extracted in multiple single/group runs, not one 47-file batch; full-batch acceptance is still not claimed.",
-      "OCR/model name and entity typos (e.g. 江西枫旺/航旺/黄顺) are preserved as review questions and group-field conflicts; they are not silently rewritten."
+      "OCR/model name and entity typos (e.g. 江西枫旺/航旺/黄顺) are preserved as review questions and group-field conflicts; they are not silently rewritten.",
+      "Folder-level isolation was verified with explicit simulated adapters, not a real 6-folder model batch; a failed folder still requires its own retry and human review."
     ],
     "real_project_retest": {
       "date": "2026-12-05",

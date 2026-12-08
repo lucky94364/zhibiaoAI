@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from app.api.core import Key, Actor
 from app.schemas.core import JobAccepted
-from app.schemas.materials import Material, MaterialList, MaterialExtractionRequest, ClassificationRequest, CorrectionRequest, ConfirmationRequest, GroupRequest
+from app.schemas.materials import Material, MaterialList, MaterialExtractionRequest, FolderRetryRequest, ClassificationRequest, CorrectionRequest, ConfirmationRequest, GroupRequest
 from app.services.materials import MaterialService
 from app.services.material_profile import build_page_profile
 from app.services.projects import get_project
@@ -13,6 +13,13 @@ def router(database,settings):
     @api.post('/projects/{project_id}/material-extractions',response_model=JobAccepted,status_code=202,operation_id='extract_materials')
     def extract_materials(project_id:str,body:MaterialExtractionRequest,key:Key,actor:Actor=settings.demo_actor_id):
         return service.request(project_id,body,key,actor)
+
+    @api.post('/projects/{project_id}/material-extractions/{job_id}/folders/{folder_index}/retry',response_model=JobAccepted,status_code=202,operation_id='retry_material_folder')
+    def retry_material_folder(project_id:str,job_id:str,folder_index:int,body:FolderRetryRequest,key:Key,actor:Actor=settings.demo_actor_id):
+        """Re-run one failed folder without touching successfully published siblings."""
+        file_ids=service.failed_folder_file_ids(project_id,job_id,folder_index)
+        return service.request(project_id,MaterialExtractionRequest(file_ids=file_ids,
+            expected_input_revision=body.expected_input_revision,group_by_folder=True),key,actor)
 
     @api.get('/projects/{project_id}/material-profile',operation_id='material_page_profile')
     def material_page_profile(project_id:str,file_ids:str|None=None):

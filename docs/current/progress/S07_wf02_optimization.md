@@ -551,3 +551,9 @@ Headless Chrome 实际渲染校验（`--dump-dom`，非仅构建）：证据清�
 - `backend/app/ai/prompts/wf02.txt`：明确不要依赖同页补全、不要重复归类、归组不合法会被丢弃，以及首轮 unknown 页面只留历史、部分发布不等于全批通过。
 
 验证：S07 **77 passed**；全量 **287 passed, 1 skipped, 1 warning in 96.93s**；`npm --prefix frontend run build` 通过；文档校验通过。未重跑真实 40 页批次，未修改 OCR 开关，未提交或部署。
+
+## 2026-12-08 文件夹失败隔离
+
+此前一个文件夹的 WF02/引用校验失败会终止整批。现在每个上传文件夹独立执行和校验；失败文件夹写入 `output.failed_folders` 并继续后续文件夹。只有成功文件夹进入 coverage、provenance pins、文件启用和材料发布；失败文件夹保持 pending，旧 current 中属于失败文件夹的材料保守保留。部分成功任务返回 `MATERIAL_FOLDERS_PARTIAL`，没有成功发布时返回 `MATERIAL_FOLDERS_FAILED`。
+
+处理记录详情和材料页提供“重试这个文件夹”，调用 `POST /projects/{id}/material-extractions/{job_id}/folders/{folder_index}/retry`；服务端从父任务失败记录解析文件并校验输入版本，通用整批重试被拒绝。详细业务原因、验证和限制见 [S07](S07.md) 同日增补；本轮为显式模拟边界，未重跑真实批次，也未降低引用/覆盖/旧 current 保护门槛。

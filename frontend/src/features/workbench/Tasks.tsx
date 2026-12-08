@@ -28,6 +28,10 @@ const JOB_ERROR_TEXT: Record<string, string> = {
   FILE_TOO_LARGE: "文件太大，暂时无法处理。可以压缩或拆分后再上传。",
   MATERIAL_EXTRACTION_INCOMPLETE:
     "材料没有全部识别完整：已识别的部分可能已作为待复核材料保留，未知或未处理部分只留历史。可以查看当前材料并重试剩余文件，或先检查文件是否清晰、页数是否完整。",
+  MATERIAL_FOLDERS_PARTIAL:
+    "部分文件夹没有识别完整，成功文件夹的材料已经发布。只需重试失败文件夹，不需要重跑已成功的部分。",
+  MATERIAL_FOLDERS_FAILED:
+    "这次涉及的文件夹都没有满足发布条件，没有替换当前材料。可以按文件夹分别重试，或先检查文件是否清晰、完整。",
   INPUT_NOT_READY: "这份文件的文字或图片还没准备好，暂时不能提取。请等识别完成后再试。",
   AI_OUTPUT_INVALID: "识别结果没有通过校验，这次没有采用。可以重试。",
   AI_UPSTREAM_FAILED: "识别服务暂时没有返回可用结果，请稍后重试。",
@@ -47,6 +51,15 @@ const JOB_ERROR_TEXT: Record<string, string> = {
   PROVIDED_PDF_MISSING: "缺少随附的 PDF，请重新上传。",
   DATABASE_UNAVAILABLE: "系统暂时无法保存结果，请稍后重试。",
 };
+
+/** 活动索引只带失败文件夹的安全摘要；任务详情里才读取完整失败信息。 */
+function failedFolders(job: Job): NonNullable<Job["failed_folders"]> {
+  if (job.failed_folders?.length) return job.failed_folders;
+  const outputFolders = job.output?.failed_folders;
+  return Array.isArray(outputFolders)
+    ? (outputFolders as NonNullable<Job["failed_folders"]>)
+    : [];
+}
 
 /** 任务错误只给用户“发生了什么、能不能重试”，不直接透出模型或存储内部提示。 */
 function jobErrorText(job: Job): string {
@@ -86,6 +99,22 @@ export default function Tasks() {
       setDetail(await get<Job>(`/jobs/${job.job_id}`));
     } catch (e) {
       setError(friendlyError(e));
+    }
+  }
+
+  const detailFolders = detail ? failedFolders(detail) : [];
+
+  /** 服务端根据父任务里的失败文件夹选择文件；前端只提交文件夹序号和当前输入版本。 */
+  async function retryFailedFolder(job: Job, folderIndex: number) {
+    const accepted = await w.mutate(
+      mutation(
+        `/projects/${job.project_id}/material-extractions/${job.job_id}/folders/${folderIndex}/retry`,
+        { expected_input_revision: w.project.input_revision },
+      ),
+    );
+    if (accepted) {
+      setDetail(undefined);
+      setError("");
     }
   }
 
@@ -185,6 +214,7 @@ export default function Tasks() {
             width: 220,
             render: (_: unknown, j: Job) => {
               const owned = j.kind !== "supplement" && !!j.owner_operation_id;
+              const folderFailures = failedFolders(j);
               return (
                 <Space size={4} wrap>
                   <Button size="small" onClick={() => void openDetail(j)}>详情</Button>
@@ -201,6 +231,10 @@ export default function Tasks() {
                         }
                       >
                         查看材料变更
+                      </Button>
+                    ) : folderFailures.length > 0 ? (
+                      <Button size="small" type="link" onClick={() => void openDetail(j)}>
+                        按文件夹重试
                       </Button>
                     ) : (
                       <Button
@@ -242,7 +276,16 @@ export default function Tasks() {
                 {sourceName(detail) ? `${cleanText(sourceName(detail))} · ${jobProgress(detail)}` : jobProgress(detail)}
               </p>
             )}
-            {detail.error ? (
+            {detailFolders.length > 0 ? (
+              <Alert
+                type="warning"
+                showIcon
+                message="有文件夹没有完成"
+                description={
+                  `${detailFolders.length} 个文件夹失败；可以只重试失败文件夹，不需要重跑整批。已成功的部分会保留。`
+                }
+              />
+            ) : detail.error ? (
               <Alert
                 type="error"
                 showIcon
@@ -263,10 +306,39 @@ export default function Tasks() {
               <h3>处理说明</h3>
               <p>{jobExplanation(detail.kind)}</p>
             </div>
+            {detailFolders.length > 0 && (
+              <div className="detail-section">
+                <h3>失败文件夹</h3>
+                <p className="muted">
+                  按上传目录分别重试。只重试失败文件夹，已成功的部分不会重复提取。
+                </p>
+                {detailFolders.map((folder, index) => (
+                  <div className="suggestion-item" key={`${folder.folder || folder.label || "root"}-${index}`}>
+                    <div>
+                      <strong>{folder.label || folder.folder || "根目录文件"}</strong>
+                      <p>
+                        {folder.code
+                          ? JOB_ERROR_TEXT[folder.code] || folder.message || "这个文件夹没有完成识别。"
+                          : folder.message || "这个文件夹没有完成识别。"}
+                      </p>
+                      <span className="muted">{folder.file_count || 0} 个文件</span>
+                    </div>
+                    <Button
+                      size="small"
+                      type="primary"
+                      loading={w.busy}
+                      onClick={() => void retryFailedFolder(detail, index)}
+                    >
+                      重试这个文件夹
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
             {error && <p className="form-error">{error}</p>}
             <div className="drawer-actions">
               <Button onClick={() => setDetail(undefined)}>关闭</Button>
-              {["failed", "interrupted"].includes(detail.state) && detail.kind !== "supplement" && !detail.owner_operation_id && (
+              {detailFolders.length === 0 && ["failed", "interrupted"].includes(detail.state) && detail.kind !== "supplement" && !detail.owner_operation_id && (
                 <Button
                   type="primary"
                   loading={w.busy}

@@ -170,12 +170,27 @@ export default function Materials() {
         j.state === "succeeded" &&
         Array.isArray(j.output?.group_suggestions),
     );
+  // 活动索引已按新到旧返回；只对最近一次材料识别显示失败文件夹提示。
+  const latestMaterialJob = w.activity.jobs.find(
+    (j) => j.kind === "extract_materials",
+  );
+  const failedFolders = latestMaterialJob?.failed_folders || [];
   const suggestions = (latestExtraction?.output?.group_suggestions || []).filter(
     (s: Bag) =>
       !ignoredSuggestions.includes(String(s.reason)) && (s.member_material_ids || []).length >= 2,
   );
   const materialMap = new Map(w.materials.map((m) => [m.material_id, m]));
   const fileMap = new Map(w.files.map((f) => [f.file_id, f]));
+
+  async function retryFailedFolder(folderIndex: number) {
+    if (!latestMaterialJob) return;
+    await w.mutate(
+      mutation(
+        `/projects/${w.project.project_id}/material-extractions/${latestMaterialJob.job_id}/folders/${folderIndex}/retry`,
+        { expected_input_revision: w.project.input_revision },
+      ),
+    );
+  }
 
   const selectedFiles = w.files.filter((f) => fileIds.includes(f.file_id));
   const selectedKinds = new Set(selectedFiles.map((f) => f.source_kind));
@@ -401,6 +416,33 @@ export default function Materials() {
           识别不清、空白或未加载都会保留为待核对，不会自动算作材料齐全。
         </p>
       </div>
+
+      {latestMaterialJob && failedFolders.length > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={`上次材料识别有 ${failedFolders.length} 个文件夹未完成`}
+          description={
+            <div>
+              <p>系统会继续处理其余文件夹；失败文件夹可以单独重试，不会重跑已成功的部分。</p>
+              <Space wrap>
+                {failedFolders.map((folder, index) => (
+                  <Button
+                    key={`${folder.folder || folder.label || "root"}-${index}`}
+                    size="small"
+                    loading={w.busy}
+                    disabled={extracting}
+                    onClick={() => void retryFailedFolder(index)}
+                  >
+                    重试 {folder.label || folder.folder || "根目录文件"}
+                  </Button>
+                ))}
+              </Space>
+            </div>
+          }
+        />
+      )}
 
       <div className="filter-bar">
         <Input.Search

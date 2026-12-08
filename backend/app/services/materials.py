@@ -65,6 +65,27 @@ def _folder_package(folder: str) -> dict:
             'instructions': '本材料包由上传文件夹自动推导：同一直接父文件夹内的文件默认视为同一份材料的连续页/附件。请按文档边界和材料类型核对；若其中包含明显不同的材料，请分别给出候选并保留问题，不能为了满足包边界强行合并。'}
 
 
+def _folder_failure(folder: str | None, file_ids: list[str], paths: dict[str, str], error: DomainError) -> dict:
+    """Describe one failed folder without copying model text or raw page quotes.
+
+    The parent batch may still publish sibling folders.  This small record is
+    persisted in the job output so the UI can offer a retry for exactly this
+    folder after the worker has finished; IDs are internal selectors, while the
+    user-facing label stays the upload folder name (or the root file name).
+    """
+    first_path = paths.get(file_ids[0], '') if file_ids else ''
+    label = (PurePosixPath(folder).name if folder else PurePosixPath(first_path).name) or '根目录文件'
+    entry = {'folder': folder, 'label': label, 'file_ids': list(file_ids), 'file_count': len(file_ids),
+             'code': error.code, 'message': error.message}
+    # Details are deterministic diagnostics (block IDs, reason, attempts), not
+    # model prose.  Keeping them helps a reviewer distinguish a bad quote from
+    # a temporary provider failure; the activity endpoint deliberately trims
+    # this record down to the fields needed by the retry card.
+    if error.details:
+        entry['details'] = deepcopy(error.details)
+    return entry
+
+
 def view(row):
     return {'material_id':row['id'],**{k:deepcopy(row[k+'_json']) for k in JSON_FIELDS},**{k:row[k] for k in SCALARS}}
 
@@ -194,6 +215,40 @@ class MaterialService:
                 return accepted
             return perform_once(conn,pid,'material-extraction',key,{'body':body.model_dump(mode='json',exclude_unset=True),'actor':actor},create)
 
+    def failed_folder_file_ids(self, pid, job_id, folder_index):
+        """Resolve one failed-folder selector for an explicit retry.
+
+        The retry endpoint must not accept arbitrary file IDs from the browser:
+        it resolves the selector from the parent job's persisted, server-written
+        failure list.  A changed input revision is still checked by
+        ``request`` when the child job is created, so an old selector cannot
+        silently run against newer files.
+        """
+        with self.db.engine.connect() as c:
+            job=c.execute(select(jobs).where(jobs.c.id==job_id,jobs.c.project_id==pid)).mappings().first()
+            if not job:raise DomainError('RESOURCE_NOT_FOUND','任务不存在或不属于本项目',404)
+            if job['kind']!='extract_materials':raise DomainError('INPUT_INVALID','只有材料识别任务可以按文件夹重试',422)
+            if job['state'] not in ('failed','interrupted'):raise DomainError('INPUT_NOT_READY','任务尚未失败，不能按文件夹重试')
+            # The worker is serial.  Queue one folder retry at a time so a
+            # second folder cannot be snapshotted at the same project revision
+            # and then fail globally when the first retry publishes.
+            active=c.execute(select(jobs.c.id).where(jobs.c.project_id==pid,jobs.c.kind=='extract_materials',
+                jobs.c.state.in_(['queued','running']))).first()
+            if active:raise DomainError('INPUT_NOT_READY','已有材料识别任务正在处理，请完成后重试该文件夹')
+            output=job['output_json'] or {}
+            failed=output.get('failed_folders') or []
+            if not failed:raise DomainError('INPUT_NOT_READY','该任务没有可单独重试的失败文件夹')
+            if folder_index<0 or folder_index>=len(failed):raise DomainError('RESOURCE_NOT_FOUND','失败文件夹不存在',404)
+            file_ids=failed[folder_index].get('file_ids') or []
+            if not file_ids:raise DomainError('INPUT_NOT_READY','失败文件夹没有可重试的文件')
+            # A successful (or merely newer) folder job updates the file's
+            # latest-material pointer.  Refuse the old parent selector then, so
+            # repeated clicks cannot re-extract and overwrite a resolved folder.
+            rows=c.execute(select(files.c.id,files.c.latest_material_job_id).where(files.c.id.in_(file_ids))).mappings().all()
+            if len(rows)!=len(file_ids) or any(row['latest_material_job_id']!=job_id for row in rows):
+                raise DomainError('INPUT_NOT_READY','该文件夹已有新的材料处理任务，请查看最新记录',409)
+            return [str(fid) for fid in file_ids]
+
     @staticmethod
     def _revision(project, expected):
         if project['input_revision']!=expected: raise DomainError('VERSION_CONFLICT','项目输入版本已变化')
@@ -254,6 +309,7 @@ class MaterialService:
         progress({'stage':'multimodal_extraction','images':len(request.visual_assets),'blocks':len(request.blocks)})
         subcalls=[]
         folder_packages={}
+        failed_folders=[]
         batches=None
         if snapshot.get('group_by_folder') and not snapshot.get('package'):
             # A folder is a candidate boundary, not a fact.  All files in one
@@ -270,26 +326,65 @@ class MaterialService:
             # no source is reassigned.
             batches=[(None,[fid]) for fid in snapshot['pins']]
         if batches is not None:
-            # Child outputs are validated against only their own pins; no partial
-            # child failure publishes.  The existing final transaction rechecks
-            # the full snapshot/lease and publishes all results exactly once.
+            # Each folder is an independent model/validation unit.  A malformed
+            # quote, provider hiccup or image failure in one folder must not
+            # discard already-validated siblings.  The final transaction still
+            # rechecks the full frozen snapshot and publishes exactly once; only
+            # successful folder pins enter that publication scope.
             prepared={'source_rows':[],'material_candidates':[],'group_suggestions':[],'candidate_folders':[]}
-            payloads=[];results=[]
+            payloads=[];results=[];successful_fids=[]
             for folder,batch_fids in batches:
-                package=_folder_package(folder) if folder else None
-                if package:folder_packages[folder]=package
-                child=EvidenceContext(self.db,self.settings,job['project_id'],batch_fids,'material')
-                child_request=MultimodalMaterialInput.from_context(child,FIELD_DEFINITIONS,MATERIAL_TYPES,package)
                 progress({'stage':'multimodal_file','file_id':batch_fids[0] if len(batch_fids)==1 else None,
-                    'file_ids':batch_fids,'folder':folder,'completed':len(results),'planned':len(batches)})
-                child_result=self.workflow_factory(self.settings,child).extract_material_fields(child_request)
-                mapped=prepare_visual_sources(child_result,child,child_request,job['id'])
+                    'file_ids':batch_fids,'folder':folder,'completed':len(results),'planned':len(batches),
+                    'failed':len(failed_folders)})
+                package=_folder_package(folder) if folder else None
+                try:
+                    child=EvidenceContext(self.db,self.settings,job['project_id'],batch_fids,'material')
+                    child_request=MultimodalMaterialInput.from_context(child,FIELD_DEFINITIONS,MATERIAL_TYPES,package)
+                    child_result=self.workflow_factory(self.settings,child).extract_material_fields(child_request)
+                    mapped=prepare_visual_sources(child_result,child,child_request,job['id'])
+                except DomainError as error:
+                    # Snapshot/lease drift is global: one folder must not publish
+                    # a late result while the whole frozen batch is invalid.
+                    # Model configuration absence is also global and would only
+                    # repeat for every folder.  Other domain failures are scoped
+                    # to this folder and remain retryable by themselves.
+                    if error.code in ('VERSION_CONFLICT','AI_NOT_CONFIGURED'):
+                        raise
+                    failed_folders.append(_folder_failure(folder,batch_fids,paths,error))
+                    continue
+                if package:folder_packages[folder]=package
                 for key in ('source_rows','material_candidates','group_suggestions'):prepared[key].extend(mapped[key])
                 prepared['candidate_folders'].extend([folder]*len(mapped['material_candidates']))
                 payloads.append(child_result.payload);results.append(child_result)
+                successful_fids.extend(batch_fids)
                 entry={'file_ids':batch_fids,'folder':folder,**{k:getattr(child_result,k) for k in CALL_FIELDS}}
                 if len(batch_fids)==1:entry['file_id']=batch_fids[0]
                 subcalls.append(entry)
+            if not results:
+                # Nothing validated: keep the failure record (including the
+                # folder/file selector) for an explicit per-folder retry, but
+                # never publish an empty/unknown set or mutate the current one.
+                coverage={'page_manifest':[],'delivered_assets':[],'processed_asset_ids':[],
+                    'unresolved_asset_ids':[],'unclassified_block_ids':[],'quality_fragment_block_ids':[],
+                    'low_quality_ocr_context_block_ids':[],'ocr_unclassified_block_ids':[],
+                    'blocking_unclassified_block_ids':[],'complete':False,'all_blocks_classified':False,'pages':[]}
+                output={'published_current':False,'snapshot_hash':payload['snapshot_hash'],'coverage':coverage,
+                    'page_profile':page_profile,'questions':[f'{len(failed_folders)} 个文件夹未完成，未发布任何材料'],
+                    'call':{'subcalls':[]},'group_suggestions':[],'material_ids':[],'candidate_count':0,
+                    'failed_folders':failed_folders,'requested_file_ids':list(snapshot['pins']),
+                    'published_file_ids':[],'partial':True}
+                output['_task_error']={'code':'MATERIAL_FOLDERS_FAILED',
+                    'message':f'{len(failed_folders)} 个文件夹均未完成，未发布材料；请检查失败文件夹后单独重试'}
+                return output
+            successful=set(successful_fids)
+            published_pins=[fid for fid in snapshot['pins'] if fid in successful]
+            # Rebuild the controlled allowlist for the successful subset only.
+            # This is the key isolation boundary: failed folder blocks/assets
+            # can never be cited by a sibling candidate, and coverage is judged
+            # against pages that actually produced a result.
+            context=EvidenceContext(self.db,self.settings,job['project_id'],published_pins,'material')
+            request=MultimodalMaterialInput.from_context(context,FIELD_DEFINITIONS,MATERIAL_TYPES,snapshot.get('package'))
             combined={key:[item for body in payloads for item in body[key]] for key in
                 ('processed_asset_ids','unresolved_asset_ids','unclassified_block_ids','questions')}
             validators.partition(combined['processed_asset_ids'],combined['unresolved_asset_ids'],context.assets)
@@ -298,6 +393,7 @@ class MaterialService:
             # noise may be excluded from the publish gate below.
             result=replace(results[0],payload=combined,delivered_assets=tuple(pair for r in results for pair in r.delivered_assets))
         else:
+            published_pins=list(snapshot['pins'])
             result=self.workflow_factory(self.settings,context).extract_material_fields(request)
             prepared=prepare_visual_sources(result,context,request,job['id'])
             prepared['candidate_folders']=[None]*len(prepared['material_candidates'])
@@ -334,10 +430,14 @@ class MaterialService:
         other_ocr=ocr_unclassified-set(coverage['quality_fragment_block_ids'])-set(coverage['low_quality_ocr_context_block_ids'])
         if other_ocr:
             coverage_questions.append(f'{len(other_ocr)} 个 OCR 块未归属，保留为辅助上下文，不阻断材料发布，需人工复核')
+        if failed_folders:
+            coverage_questions.append(f'{len(failed_folders)} 个文件夹未完成，已成功的文件夹仍会按完整覆盖规则发布')
         output={'published_current':False,'snapshot_hash':payload['snapshot_hash'],'coverage':coverage,'page_profile':page_profile,
             'questions':result.payload['questions']+coverage_questions,
             'call':call,'group_suggestions':prepared['group_suggestions'],
-            'material_ids':[],'candidate_count':len(prepared['material_candidates'])}
+            'material_ids':[],'candidate_count':len(prepared['material_candidates']),
+            'failed_folders':failed_folders,'requested_file_ids':list(snapshot['pins']),
+            'published_file_ids':published_pins}
         with self.db.transaction() as c:
             self._lease(c,job)
             try:p=self._snapshot(c,snapshot,job)
@@ -350,7 +450,11 @@ class MaterialService:
                     conn.execute(insert(source_blocks).values(**source))
                 mapped_blocks={**context.blocks,**{r['id']:block_view(r) for r in prepared['source_rows']}}
                 processed=set(coverage['processed_asset_ids'])
-                old=[r for r in conn.execute(select(materials).where(materials.c.project_id==p['id'],materials.c.artifact_state=='current')).mappings() if set(r['file_ids_json'])&set(snapshot['pins']) and self._valid(conn,r)]
+                # Only old materials that actually involve a successfully
+                # re-extracted file may be retired.  A material belonging only
+                # to failed folders keeps its current state, so a sibling
+                # success cannot silently delete the failed folder's evidence.
+                old=[r for r in conn.execute(select(materials).where(materials.c.project_id==p['id'],materials.c.artifact_state=='current')).mappings() if set(r['file_ids_json'])&set(published_pins) and self._valid(conn,r)]
                 planned=[]
                 candidate_folders=prepared.get('candidate_folders') or [None]*len(prepared['material_candidates'])
                 folder_counts={}
@@ -390,7 +494,7 @@ class MaterialService:
                     item.update(file_ids=fids,source_block_ids=bids,visual_asset_ids=aids,extraction_job_id=job['id'],supersedes_material_id=None,
                         extraction_state=state,artifact_state='current' if eligible else 'superseded',relation_kind='atomic',group_members=[],canonical_member_id=None,
                         provenance={'description':description,'image_capability_evidence':snapshot.get('image_capability_evidence'),
-                            'origin_kind':'ai_extraction','pins':snapshot['pins'],'snapshot_hash':payload['snapshot_hash'],
+                            'origin_kind':'ai_extraction','pins':{fid:snapshot['pins'][fid] for fid in published_pins},'snapshot_hash':payload['snapshot_hash'],
                             'call':next((entry for entry in subcalls if fids and (fids==(entry.get('file_ids') or ([entry['file_id']] if entry.get('file_id') else [])) or set(fids)<=set(entry.get('file_ids') or []))),call),
                             'coverage':coverage,'scope':snapshot['scope'],
                             'package':snapshot.get('package') or folder_package,
@@ -412,7 +516,7 @@ class MaterialService:
                 staging=bool(payload.get('stage'))
                 # Staged observations/artifacts are immutable history, invisible
                 # to current material/candidate views until the owner's commit.
-                pending=any(conn.execute(select(files.c.active_state).where(files.c.id==fid)).scalar()=='pending' for fid in snapshot['pins'])
+                pending=any(conn.execute(select(files.c.active_state).where(files.c.id==fid)).scalar()=='pending' for fid in published_pins)
                 # If this is the first effective extraction, a single unknown
                 # navigation page must not suppress every known candidate.  Publish
                 # the known subset, keep the unknown rows as history, and still
@@ -441,7 +545,7 @@ class MaterialService:
                     # hide the newly current materials because their pins remain
                     # pending.  Only a full switch retires the old current set.
                     if switch or publish_known_subset:
-                        conn.execute(update(files).where(files.c.id.in_(list(snapshot['pins'])),files.c.active_state=='pending').values(active_state='active'))
+                        conn.execute(update(files).where(files.c.id.in_(list(published_pins)),files.c.active_state=='pending').values(active_state='active'))
                     if switch:
                         self._retire(conn,p['id'],[r['id'] for r in old])
                     output['invalidation']=self._invalidate(conn,p, [r['id'] for r in old] if switch else [], 'material_extraction')
@@ -455,10 +559,22 @@ class MaterialService:
                     output['_task_error']={'code':'MATERIAL_EXTRACTION_INCOMPLETE' if any(x['material_type']!='unknown' for x in planned) else 'INPUT_NOT_READY','message':message}
                 output['current_material_ids']=new_current
                 output['unpublished_material_ids']=[mid for mid in output['material_ids'] if mid not in new_current]
-                output['partial']=bool(output['unpublished_material_ids']) or not coverage['complete']
+                output['partial']=bool(output['unpublished_material_ids']) or not coverage['complete'] or bool(failed_folders)
                 if new_current and output['partial']:
                     output['_task_error']={'code':'MATERIAL_EXTRACTION_INCOMPLETE','message':
                         f'仅发布 {len(new_current)} 个可核验材料；{len(output["unpublished_material_ids"])} 个未知/未就绪候选仅保留历史，待人工处理'}
+                if failed_folders and not staging:
+                    # A folder failure is not a reason to hide valid siblings.
+                    # The task still exposes the failed folder selectors so the
+                    # UI can retry just those folders; the successful publication
+                    # already happened above in this same transaction.
+                    done_folders=len(batches)-len(failed_folders)
+                    if new_current:
+                        output['_task_error']={'code':'MATERIAL_FOLDERS_PARTIAL','message':
+                            f'{done_folders} 个文件夹已处理并发布 {len(new_current)} 个材料；{len(failed_folders)} 个文件夹失败，可单独重试'}
+                    else:
+                        output['_task_error']={'code':'MATERIAL_FOLDERS_FAILED','message':
+                            f'{done_folders} 个文件夹虽已返回结果，但没有满足发布条件；{len(failed_folders)} 个文件夹失败，请检查后单独重试'}
                 if staging:
                     output.update(staging_ready=switch,staged_material_ids=output['material_ids'],partial=not switch)
                     if not switch:output['_task_error']={'code':'MATERIAL_EXTRACTION_INCOMPLETE','message':'暂存提取未完整覆盖或分类未知，旧有效集合保持'}

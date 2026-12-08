@@ -664,6 +664,158 @@ def test_folder_grouping_can_be_disabled_from_request(env):
     assert len(job['output']['call']['subcalls'])==4
 
 
+
+
+def _break_contract_quote(data, payload):
+    """Make only the contract folder fail contract validation, not its siblings."""
+    package = payload.get('package') or {}
+    if package.get('title') != '合同':
+        return
+    candidate = data['material_candidates'][0]
+    candidate['facts'][0]['source_refs'] = [
+        {'block_id': 'BLK-does-not-exist', 'quote': '不存在的引文'}
+    ]
+
+
+def test_folder_failure_does_not_block_siblings_and_only_publishes_success(env):
+    """One malformed folder must not discard valid sibling folders or publish its files."""
+    case = folder_inputs(env)
+    (db, client, settings), pid, ids = case
+    body = {'file_ids': list(ids.values()), 'expected_input_revision': revision(case), 'group_by_folder': True}
+    response = client.post(f'/api/v1/projects/{pid}/material-extractions', json=body,
+                           headers={'Idempotency-Key': 'partial-folder'})
+    assert response.status_code == 202, response.text
+    accepted = response.json()
+    run(case, Adapter(mutate=_break_contract_quote))
+    job = JobStore(db).get(accepted['job_id'])
+    assert job['state'] == 'failed', job
+    assert job['error']['code'] == 'MATERIAL_FOLDERS_PARTIAL', job['error']
+    assert job['output']['published_current'] is True
+    assert job['output']['coverage']['complete'] is True
+    assert len(job['output']['call']['subcalls']) == 2
+    assert [entry['folder'] for entry in job['output']['failed_folders']] == ['合同']
+    assert set(job['output']['failed_folders'][0]['file_ids']) == {ids['contract-1'], ids['contract-2']}
+    activity = client.get(f'/api/v1/projects/{pid}/activity').json()
+    summary = next(row for row in activity['jobs'] if row['job_id'] == accepted['job_id'])
+    assert summary['failed_folders'][0]['label'] == '合同'
+    assert summary['failed_folders'][0]['file_count'] == 2
+    assert 'details' not in summary['failed_folders'][0]
+    assert 'file_ids' not in summary['failed_folders'][0]
+    items = listing(case)['items']
+    assert len(items) == 2
+    assert not any(set(item['file_ids']) & {ids['contract-1'], ids['contract-2']} for item in items)
+    assert all(item['artifact_state'] == 'current' and item['extraction_state'] == 'needs_review' for item in items)
+
+    # Retry only the failed folder; the already published folders must remain current
+    # and must not be duplicated by the folder-scoped job.
+    revision_before_retry = revision(case)
+    retried = client.post(
+        f'/api/v1/projects/{pid}/material-extractions/{accepted["job_id"]}/folders/0/retry',
+        json={'expected_input_revision': revision_before_retry},
+        headers={'Idempotency-Key': 'retry-contract-folder'},
+    )
+    assert retried.status_code == 202, retried.text
+    retry_job_id = retried.json()['job_id']
+    run(case, FolderMergeAdapter())
+    retry_job = JobStore(db).get(retry_job_id)
+    assert retry_job['state'] == 'succeeded', retry_job
+    assert retry_job['output']['published_current'] is True
+    assert retry_job['output']['failed_folders'] == []
+    items = listing(case)['items']
+    assert len(items) == 3
+    contract_item = next(item for item in items if set(item['file_ids']) == {ids['contract-1'], ids['contract-2']})
+    assert contract_item['provenance']['folder'] == '合同'
+    assert all(item['artifact_state'] == 'current' for item in items)
+    repeated = client.post(
+        f'/api/v1/projects/{pid}/material-extractions/{accepted["job_id"]}/folders/0/retry',
+        json={'expected_input_revision': revision(case)},
+        headers={'Idempotency-Key': 'repeat-resolved-folder'},
+    )
+    assert repeated.status_code == 409, repeated.text
+    assert repeated.json()['error']['code'] == 'INPUT_NOT_READY'
+
+
+def test_folder_retry_rejects_stale_revision_and_generic_retry(env):
+    """A stale retry cannot run against newer input; the full-batch retry stays fenced."""
+    case = folder_inputs(env)
+    (db, client, settings), pid, ids = case
+    body = {'file_ids': list(ids.values()), 'expected_input_revision': revision(case), 'group_by_folder': True}
+    response = client.post(f'/api/v1/projects/{pid}/material-extractions', json=body,
+                           headers={'Idempotency-Key': 'partial-folder-stale'})
+    assert response.status_code == 202, response.text
+    accepted = response.json()
+    run(case, Adapter(mutate=_break_contract_quote))
+    parent = JobStore(db).get(accepted['job_id'])
+    assert parent['state'] == 'failed' and parent['output']['failed_folders']
+
+    stale = client.post(
+        f'/api/v1/projects/{pid}/material-extractions/{accepted["job_id"]}/folders/0/retry',
+        json={'expected_input_revision': 1},
+        headers={'Idempotency-Key': 'stale-folder-retry'},
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()['error']['code'] == 'VERSION_CONFLICT'
+
+    generic = client.post(f'/api/v1/jobs/{accepted["job_id"]}/retry',
+                          headers={'Idempotency-Key': 'generic-folder-retry'})
+    assert generic.status_code == 409, generic.text
+    assert generic.json()['error']['code'] == 'INPUT_NOT_READY'
+    missing = client.post(
+        f'/api/v1/projects/{pid}/material-extractions/{accepted["job_id"]}/folders/9/retry',
+        json={'expected_input_revision': revision(case)},
+        headers={'Idempotency-Key': 'missing-folder-retry'},
+    )
+    assert missing.status_code == 404, missing.text
+
+
+def test_partial_reextract_keeps_old_material_from_failed_folder(env):
+    """Successful siblings may switch current, but a failed folder's old material survives."""
+    case = folder_inputs(env)
+    (db, client, settings), pid, ids = case
+    initial_job, initial_items = folder_extract(case, FolderMergeAdapter(), 'partial-reextract-initial')
+    contract = next(item for item in initial_items if set(item['file_ids']) == {ids['contract-1'], ids['contract-2']})
+
+    body = {'file_ids': list(ids.values()), 'expected_input_revision': revision(case), 'group_by_folder': True}
+    response = client.post(f'/api/v1/projects/{pid}/material-extractions', json=body,
+                           headers={'Idempotency-Key': 'partial-reextract-second'})
+    assert response.status_code == 202, response.text
+    accepted = response.json()
+    run(case, Adapter(mutate=_break_contract_quote))
+    job = JobStore(db).get(accepted['job_id'])
+    assert job['state'] == 'failed' and job['error']['code'] == 'MATERIAL_FOLDERS_PARTIAL'
+    items = listing(case)['items']
+    assert len(items) == 3
+    preserved = next(item for item in items if item['material_id'] == contract['material_id'])
+    assert preserved['artifact_state'] == 'current'
+    assert preserved['extraction_job_id'] == initial_job['job_id']
+
+
+def test_all_folder_failures_publish_nothing_but_keep_retry_selectors(env):
+    """When every folder fails, the current set is untouched and each selector survives."""
+    case = folder_inputs(env)
+    (db, client, settings), pid, ids = case
+
+    def break_all(data, payload):
+        data['material_candidates'][0]['facts'][0]['source_refs'] = [
+            {'block_id': 'BLK-does-not-exist', 'quote': '不存在的引文'}
+        ]
+
+    body = {'file_ids': list(ids.values()), 'expected_input_revision': revision(case), 'group_by_folder': True}
+    response = client.post(f'/api/v1/projects/{pid}/material-extractions', json=body,
+                           headers={'Idempotency-Key': 'all-folder-fail'})
+    assert response.status_code == 202, response.text
+    accepted = response.json()
+    run(case, Adapter(mutate=break_all))
+    job = JobStore(db).get(accepted['job_id'])
+    assert job['state'] == 'failed'
+    assert job['error']['code'] == 'MATERIAL_FOLDERS_FAILED'
+    assert job['output']['published_current'] is False
+    assert job['output']['material_ids'] == []
+    assert listing(case)['items'] == []
+    assert {entry['folder'] for entry in job['output']['failed_folders']} == {'合同', '补充', None}
+    assert revision(case) == 1
+
+
 def group(case,items,relation='same_document',canonical=None,key='group',**extra):
     body={'expected_input_revision':revision(case),'title':'人工证据组','material_type':'performance_package',
         'member_material_ids':[i['material_id'] for i in items],'relation_kind':relation,'reason':'人工查看两页来源',**extra}

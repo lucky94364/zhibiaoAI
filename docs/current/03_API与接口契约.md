@@ -32,6 +32,7 @@
 | GET /projects/{project_id}/requirements | 当前要求及确认情况 | S06 |
 | PUT /requirements/{requirement_id} | expected_revision 修订，创建新版本 | S06 |
 | POST /projects/{project_id}/material-extractions | 当前解析产物分类与字段提取 | S07 |
+| POST /projects/{project_id}/material-extractions/{job_id}/folders/{folder_index}/retry | 只重试部分发布任务中失败的上传文件夹 | S07 |
 | GET /projects/{project_id}/materials | 当前材料；可选 include_history | S07 |
 | POST /materials/{material_id}/corrections | 人工核对原页后修订字段，发布新材料产物 | S07/S09 |
 | POST /materials/{material_id}/classification | 修订主类别/受控多标签，版本检查后发布新材料 | S07 |
@@ -158,13 +159,14 @@ Scope 对齐 requirement_domains 和 selection_mode。labels/chapters 作为模�
 
 以下路径相对 `/api/v1`；写入沿用 Idempotency-Key / X-Actor-Id：
 
-- POST `/projects/{id}/material-extractions`：ExtractionRequest（file_ids、expected_input_revision、可选完整 scope、可选 `package`）；可另传 `group_by_folder=true`，按上传时的直接父文件夹建立默认候选边界，默认 `false`、根目录文件各自独立。显式 `package` 优先；文件夹只影响提示词和 WF02 调用边界，不创建组，AI 仍可按实际文档边界拆成多个候选。只接受同项目当前 material 解析产物。202 返回持久 extract_materials 任务。
+- POST `/projects/{id}/material-extractions`：ExtractionRequest（file_ids、expected_input_revision、可选完整 scope、可选 `package`）；可另传 `group_by_folder=true`，按上传时的直接父文件夹建立默认候选边界，默认 `false`、根目录文件各自独立。显式 `package` 优先；文件夹只影响提示词和 WF02 调用边界，不创建组，AI 仍可按实际文档边界拆成多个候选。只接受同项目当前 material 解析产物。202 返回持久 extract_materials 任务。`group_by_folder` 批次中单个文件夹的校验/调用失败会写入任务 `output.failed_folders` 并继续后续文件夹；`VERSION_CONFLICT` 与 `AI_NOT_CONFIGURED` 仍终止整批。
+- POST `/projects/{id}/material-extractions/{job_id}/folders/{folder_index}/retry`：请求体 FolderRetryRequest（expected_input_revision）；只允许父任务为 failed/interrupted 的 extract_materials，且 `output.failed_folders[folder_index]` 存在。服务端解析该记录的文件 ID，按当前输入版本创建只覆盖此文件夹的新任务；若项目已有材料识别任务在 queued/running，或这些文件的 `latest_material_job_id` 已不是父任务（已有更新处理/重试），返回 409 `INPUT_NOT_READY`，避免并发快照冲突和重复提取。调用者不能提交任意文件或借用整批重试。返回 202 JobAccepted，operation_id=`retry_material_folder`。
 - GET `/projects/{id}/materials`：当前且来源/成员仍有效的目录；include_history=true 回看旧、未知、未发布产物。current 是目录当前版本，extraction_state=needs_review 仍不能作正式可用证据。
 - POST `/materials/{id}/classification`：MaterialClassificationRequest，分类/受控标签不能当事实证明，返回新材料，旧产物及关联组失效。
 - POST `/materials/{id}/corrections`：MaterialCorrectionRequest，fact/source 必须属于当前材料，返回新事实及 manual_correction 来源的新材料。
 - POST `/projects/{id}/material-groups`：MaterialGroupRequest，人工确认来源关系，模型建议不会自动调用。兼容新增可选 supersedes_material_id，供关系修订；旧组必须当前，禁止引用被替代组或其上级。duplicate_views 必须有组内 canonical，其他关系不接受 canonical。
 
-任务 output 保留 call 的 provider/is_simulated、coverage 的逐页 image_state/ocr_state/model_state、实际交付图像指纹、processed/unresolved 和 unclassified、questions、未确认 group_suggestions，以及 current/unpublished_material_ids。部分发布与技术失败分别记录，不能只看技术任务状态推断材料缺失。来源通过现有文件详情/历史 parse_job_id 与页面 API 定位；visual_observation 与 manual_correction 方法显式区分 OCR。 引用校验失败时 `error.details.attempts` 保留失败尝试的 `path`、`block_id`、`reason`、`block_method`、`block_file_id`、`block_page_index`，便于定位候选/事实/引用；不返回 quote 或原文。
+任务 output 保留 call 的 provider/is_simulated、coverage 的逐页 image_state/ocr_state/model_state、实际交付图像指纹、processed/unresolved 和 unclassified、questions、未确认 group_suggestions，以及 current/unpublished_material_ids。文件夹批次另保留 `requested_file_ids`、`published_file_ids`、`failed_folders`（folder/label/file_count/code/message，诊断 details 仍只在任务详情）；部分成功任务为 failed 且 `error.code=MATERIAL_FOLDERS_PARTIAL`，但仍可能 `published_current=true`。部分发布与技术失败分别记录，不能只看技术任务状态推断材料缺失。来源通过现有文件详情/历史 parse_job_id 与页面 API 定位；visual_observation 与 manual_correction 方法显式区分 OCR。 引用校验失败时 `error.details.attempts` 保留失败尝试的 `path`、`block_id`、`reason`、`block_method`、`block_file_id`、`block_page_index`，便于定位候选/事实/引用；不返回 quote 或原文。
 
 所有人工变动递增 input_revision 并保存 invalidation，核验/局部重检仍未实现。没有开放任意客户端视觉观察上传、结果确认改结论或替换旧文件的旁路。机器契约保持2.1.1，仅增加组修订的可选属性；当前前端原型未接线。
 
@@ -186,4 +188,4 @@ VerifyRequest 的 recheck_requirement_ids 现支持 requirement_ids 内的子集
 
 S10 已完成真实 API 前端工作台限定集成（integrated），入口 `/projects`；任务恢复、原文页级定位、409、补材失败/重试、真实证书替换及四项重检经过浏览器验收。真实WF01为17/19块、7候选，只有四条完整要求确认后进入本次核验，最终四项均current/needs_review，不表示完整提取或业务准确率。独立mock事务验收与真实调用分开；既有S04/S12/MinerU/711/713限制保留。当前未推进S11或部署，完整业务闭环未完成。详情见[阶段记录](progress/S10.md)及[调用索引](progress/S10_real_runs.json)。本节更新此前S10未启动/仅原型的历史状态。
 
-新增 `GET /api/v1/projects/{project_id}/activity`（最近200条加所有执行中任务/补材操作，不含输入/输出），及 `GET /api/v1/projects/{project_id}/sources/{block_id}`（项目隔离的真实历史来源）。FileRecord增加可空的 current_parse_job_id、latest_material_job_id、supplement_operation_id；既有数据库字段的只读展示，无新迁移。任务摘要含 owner_operation_id，所属补材子任务由父操作恢复。契约生成源同步更新。
+新增 `GET /api/v1/projects/{project_id}/activity`（最近200条加所有执行中任务/补材操作，不含输入/输出），及 `GET /api/v1/projects/{project_id}/sources/{block_id}`（项目隔离的真实历史来源）。FileRecord增加可空的 current_parse_job_id、latest_material_job_id、supplement_operation_id；既有数据库字段的只读展示，无新迁移。任务摘要含 owner_operation_id，所属补材子任务由父操作恢复。任务摘要另带裁剪后的 `failed_folders`（不含错误 details/原文），用于材料页和处理记录定位单独重试；完整失败信息只在任务详情读取。契约生成源同步更新。

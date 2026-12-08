@@ -58,6 +58,11 @@ class JobStore:
             if parent['kind']!='supplement' and (parent['input_json'].get('stage') or parent['input_json'].get('supplement_parent')):raise DomainError('INPUT_NOT_READY','补材子任务只能随所属补材操作重试，不能独立发布')
             if parent['state'] not in ('failed', 'interrupted'):
                 raise DomainError('INPUT_NOT_READY', '仅失败或中断任务可以重试')
+            if parent['kind']=='extract_materials' and (parent['output_json'] or {}).get('failed_folders'):
+                # Replaying the whole batch would reuse the already-committed
+                # publication key or overwrite successful siblings.  The UI
+                # must retry one folder at a time through the dedicated route.
+                raise DomainError('INPUT_NOT_READY', '该任务有失败文件夹，请按文件夹单独重试')
             request_key = 'retry:' + key
             previous = connection.execute(select(jobs).where(jobs.c.project_id == parent['project_id'], jobs.c.request_key == request_key)).mappings().first()
             child = connection.execute(select(jobs.c.id).where(jobs.c.parent_job_id == job_id,jobs.c.kind==parent['kind'])).first()
