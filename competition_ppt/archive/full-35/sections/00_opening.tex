@@ -1,0 +1,127 @@
+% =====================================================================
+%  00 开篇：封面 + 汇报路线
+% =====================================================================
+
+% 封面证据链行（全局定义，便于复用）
+\newcommand{\zbcoverrow}[4]{% y, icon, title, sub
+  \node[fill=zbBlue!85!zbNavy,text=white,rounded corners=1.3mm,minimum width=0.66cm,minimum height=0.66cm,
+    inner sep=0pt,font=\fontsize{9.5}{10}\selectfont]
+    at ([xshift=10.44cm,yshift=#1cm]current page.south west) {\faIcon{#2}};
+  \node[anchor=west,inner sep=0,text=white,font=\zbsmall\bfseries]
+    at ([xshift=10.98cm,yshift=#1cm+0.13cm]current page.south west) {#3};
+  \node[anchor=west,inner sep=0,text=white,opacity=0.55,font=\zbmicro]
+    at ([xshift=10.98cm,yshift=#1cm-0.20cm]current page.south west) {#4};}
+
+% 评分标尺行（全局定义）
+\newcommand{\zbscore}[3]{% letter, name, weight
+  \noindent{\zbtiny\color{zbGray}#1}\hspace{1.1mm}{\zbtiny\color{zbInkSoft}#2}%
+  {\color{zbLine}\dotfill}{\zbnum\bfseries\zbtiny\color{zbBlue}#3}\par\vspace{0.55mm}}
+
+% ------------------------------ 封面 ------------------------------
+\begin{zbdark}
+  \begin{tikzpicture}[remember picture,overlay]
+    % 顶部品牌
+    \node[anchor=west,inner sep=0] at ([xshift=1.2cm,yshift=7.98cm]current page.south west)
+      {\zbHaierLogo[0.62cm]};
+    \node[anchor=east,inner sep=0,text=white,opacity=0.72,font=\zbsmall]
+      at ([xshift=-1.2cm,yshift=8.05cm]current page.north east) {2026 校园创客 AI 挑战赛};
+    \node[anchor=east,inner sep=0,text=zbBlueLight,font=\zbtiny\bfseries]
+      at ([xshift=-1.2cm,yshift=7.62cm]current page.north east) {赛道二 \zbdot{} AI＋业务流程再造};
+    \draw[white,opacity=0.16,line width=0.4pt]
+      ([xshift=1.2cm,yshift=7.32cm]current page.north west) -- ([xshift=-1.2cm,yshift=7.32cm]current page.north east);
+
+    % 左：标题区
+    \node[anchor=south west,inner sep=0,text=zbBlueLight,font=\zbtiny\bfseries]
+      at ([xshift=1.22cm,yshift=6.18cm]current page.south west) {AI 业务流程再造 \zbdot{} 参赛作品};
+    \node[anchor=base west,inner sep=0,text=white]
+      at ([xshift=1.18cm,yshift=4.98cm]current page.south west)
+      {{\zbcnbold\fontsize{38}{42}\selectfont 智标}{\color{zbBlueLight}\fontsize{34}{42}\selectfont\enspace AI}};
+    \node[anchor=base west,inner sep=0,text=white,font=\fontsize{12.8}{18}\selectfont]
+      at ([xshift=1.22cm,yshift=3.98cm]current page.south west) {投标前，先把要求核验清楚};
+    \node[anchor=north west,inner sep=0,text=white,opacity=0.62,
+      font=\fontsize{8.4}{12.6}\selectfont,text width=6.9cm]
+      at ([xshift=1.22cm,yshift=3.60cm]current page.south west)
+      {面向售前投标的 AI 核验助手：读懂标书要求、看懂证明材料，给出可回查的核验结论，让售前把精力留给判断与写作。};
+    \draw[zbBlue,line width=1.2pt]
+      ([xshift=1.22cm,yshift=2.58cm]current page.south west) -- ++(1.9,0);
+
+    % 左：元信息
+    \node[anchor=west,inner sep=0,text=white,opacity=0.55,font=\zbtiny]
+      at ([xshift=1.22cm,yshift=2.18cm]current page.south west) {汇报单位};
+    \node[anchor=west,inner sep=0,text=white,opacity=0.9,font=\zbsmall]
+      at ([xshift=2.62cm,yshift=2.18cm]current page.south west) {\zbOrg};
+    \node[anchor=west,inner sep=0,text=white,opacity=0.55,font=\zbtiny]
+      at ([xshift=1.22cm,yshift=1.82cm]current page.south west) {汇报时间};
+    \node[anchor=west,inner sep=0,text=white,opacity=0.9,font=\zbsmall]
+      at ([xshift=2.62cm,yshift=1.82cm]current page.south west) {\zbDate};
+    \node[anchor=west,inner sep=0,text=white,opacity=0.38,font=\zbtiny]
+      at ([xshift=1.22cm,yshift=1.12cm]current page.south west) {\zbPresenter\enspace\zbdot{}\enspace 内部评审材料};
+
+    % 右：证据链面板
+    \begin{scope}
+      \fill[white,opacity=0.055,rounded corners=2.6mm]
+        ([xshift=9.55cm,yshift=1.95cm]current page.south west) rectangle ([xshift=15.08cm,yshift=7.02cm]current page.south west);
+      \draw[white,opacity=0.13,line width=0.5pt,rounded corners=2.6mm]
+        ([xshift=9.55cm,yshift=1.95cm]current page.south west) rectangle ([xshift=15.08cm,yshift=7.02cm]current page.south west);
+      \draw[white,opacity=0.12,line width=0.45pt,dashed]
+        ([xshift=10.44cm,yshift=3.30cm]current page.south west) -- ([xshift=10.44cm,yshift=5.56cm]current page.south west);
+      \node[anchor=west,inner sep=0,text=zbBlueLight,font=\zbtiny\bfseries]
+        at ([xshift=9.92cm,yshift=6.60cm]current page.south west) {证据链 \zbdot{} EVIDENCE CHAIN};
+      \draw[white,opacity=0.12,line width=0.45pt]
+        ([xshift=9.92cm,yshift=6.40cm]current page.south west) -- ([xshift=14.72cm,yshift=6.40cm]current page.south west);
+    \end{scope}
+
+    \zbcoverrow{5.55}{file-alt}{读懂标书}{几百页条款，逐条摘出来、定位到页}
+    \zbcoverrow{4.65}{clipboard-list}{列成清单}{资格 \zbdot{} 评分 \zbdot{} 否决项，标注要不要材料}
+    \zbcoverrow{3.75}{images}{看懂材料}{证书 \zbdot{} 合同 \zbdot{} 截图，OCR＋视觉识别}
+    \zbcoverrow{2.85}{shield-alt}{给出结论}{支持 \zbdot{} 部分 \zbdot{} 缺失 \zbdot{} 矛盾 \zbdot{} 待复核}
+    \node[anchor=west,inner sep=0,text=white,opacity=0.42,font=\zbmicro]
+      at ([xshift=9.92cm,yshift=2.22cm]current page.south west) {AI 先核一遍，人只做确认与判断。};
+
+    % 右下：海纳云标识占位
+    \node[anchor=east,inner sep=0,text=white,opacity=0.9]
+      at ([xshift=15.08cm,yshift=1.18cm]current page.south west) {\zbHainaLogo[0.46cm]};
+  \end{tikzpicture}
+\end{zbdark}
+
+% ------------------------------ 汇报路线 ------------------------------
+\begin{frame}{汇报路线}{AGENDA \zbdot{} 与赛道二的评分标尺对齐}
+  {\zbsmall\color{zbGray}六个章节回答六个问题：难在哪、我们怎么做、AI 怎么落地、效果如何、现场能看到什么、谁在做。}\par\vspace{-2.4mm}
+  \begin{center}
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    % ---- 左：章节表 ----
+    \draw[zbBlue,line width=1.1pt] (0,4.42) -- ++(8.35,0);
+    \node[anchor=west,inner sep=0,text=zbGray,font=\zbmicro] at (0,4.16) {章节};
+    \node[anchor=west,inner sep=0,text=zbGray,font=\zbmicro] at (3.95,4.16) {本稿要回答的问题};
+    \node[anchor=east,inner sep=0,text=zbGray,font=\zbmicro] at (8.35,4.16) {评分项};
+    \foreach \i/\n/\t/\d/\r in {%
+      1/01/痛点与判断/投标前的核验为什么这么难/A·B,%
+      2/02/方案与创新/我们怎么用 AI 把核验做轻/A,%
+      3/03/技术与 AI/三条 AI 工作流怎么落地/C,%
+      4/04/验证与价值/实测耗时、效率与业务价值/B·C,%
+      5/05/演示与验收/拿最新项目现场走一遍/E,%
+      6/06/团队与过程/八个人如何协作交付/D} {
+      \pgfmathsetmacro{\yy}{3.50-(\i-1)*0.62}
+      \draw[zbLine!55,line width=0.35pt] (0,\yy-0.36) -- (8.35,\yy-0.36);
+      \node[anchor=west,inner sep=0,text=zbBlue,font=\zbnum\bfseries\fontsize{13}{14}\selectfont] at (0,\yy) {\n};
+      \node[anchor=west,inner sep=0,text=zbInk,font=\zbsmall\bfseries] at (1.02,\yy) {\t};
+      \node[anchor=west,inner sep=0,text=zbGray,font=\zbtiny] at (3.95,\yy) {\d};
+      \node[anchor=east,inner sep=0,text=zbGray,font=\zbtiny] at (8.35,\yy) {\r};
+    }
+    % ---- 右：评分标尺卡 ----
+    \fill[zbMist,rounded corners=2.2mm] (9.45,0.30) rectangle (14.2,4.42);
+    \draw[zbLine,line width=0.45pt,rounded corners=2.2mm] (9.45,0.30) rectangle (14.2,4.42);
+    \node[anchor=west,inner sep=0,text=zbBlue,font=\zbtiny\bfseries] at (9.72,4.10) {评分标尺};
+    \node[anchor=west,inner sep=0,text=zbGray,font=\zbmicro] at (10.72,4.10) {赛道二 \zbdot{} AI＋业务流程再造};
+    \draw[zbLine,line width=0.4pt] (9.72,3.90) -- (13.94,3.90);
+    \foreach \i/\l/\s/\w in {1/A/创新性/20\%,2/B/业务价值/25\%,3/C/技术实现与 AI 运用/20\%,4/D/团队协作与过程质量/15\%,5/E/路演展示与答辩/20\%} {
+      \pgfmathsetmacro{\yy}{3.50-(\i-1)*0.62}
+      \node[anchor=west,inner sep=0,text=zbGray,font=\zbtiny] at (9.72,\yy) {\l};
+      \node[anchor=west,inner sep=0,text=zbInkSoft,font=\zbtiny] at (10.12,\yy) {\s};
+      \node[anchor=east,inner sep=0,text=zbBlue,font=\zbnum\bfseries\zbtiny] at (13.94,\yy) {\w};
+      \draw[zbLine,line width=0.35pt] (9.72,\yy-0.26) -- (13.94,\yy-0.26);
+    }
+    \node[anchor=west,inner sep=0,text=zbGrayLight,font=\zbmicro] at (9.72,0.60) {每章首页标注对应评分项，正文给出可核对证据。};
+  \end{tikzpicture}
+  \end{center}
+\end{frame}

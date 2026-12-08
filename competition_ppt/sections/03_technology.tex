@@ -2,6 +2,7 @@
 %  03 技术与 AI（三条工作流与 AI 的使用控制）
 % =====================================================================
 
+
 \zbsectionframe{03}{技术与 AI}{三条 AI 工作流 + 程序守卫：AI 负责读懂，规则负责把关，人负责判断。}{评分对应：C 技术实现与 AI 运用}
 
 % ---------------------------------------------------------------- 3.2
@@ -68,45 +69,36 @@
 \end{frame}
 
 % ---------------------------------------------------------------- 3.4
-\begin{frame}{WF02 材料理解：OCR ＋ 多模态，材料不再只是“附件”}{WORKFLOW 02 \zbdot{} 图像 \zbdot{} 文字 \zbdot{} 业务提示词联合理解}
-  {\zbsmall\color{zbGray}材料先拆成原子事实，再按业务语义归组；每组带来源，空白与未处理不判缺失。}\par\vspace{1.2mm}
+\begin{frame}{材料看懂 \ensuremath{\rightarrow} 逐项核验：AI 给建议，规则给结论}{WORKFLOW 02 + 03 \zbdot{} 多模态把材料变成证据，五态结论把证据变成判断}
+  {\zbsmall\color{zbGray}两条工作流首尾相接：先把材料拆成带来源的原子事实，再把每条要求与证据对上、给出可回查的状态。}\par\vspace{1.4mm}
 
   \noindent
   \begin{minipage}[t]{0.47\linewidth}\vspace{0pt}
+    {\zbchip[zbBlue]{WF02 材料理解}}\par\vspace{1.2mm}
     \begin{tikzpicture}[x=1cm,y=1cm]
       \foreach \n/\t/\s in {%
-        1/材料上传/47 份：合同、证书、截图,%
+        1/上传 47 份材料/合同、证书、截图,%
         2/图文联合理解/OCR 读字 + 视觉看版式,%
         3/抽取与归类/主体、有效期、金额、项目,%
         4/归组与对账/人工确认 10 组 \ensuremath{\rightarrow} 57 单元} {
-        \node[draw=zbLine,fill=white,rounded corners=1.2mm,minimum width=6.35cm,minimum height=0.54cm,inner sep=0pt,anchor=west,font=\zbtiny,text=zbInkSoft] (fm\n) at (0,{2.95-(\n-1)*0.74}) {};
-        \node[anchor=west,inner sep=0,font=\zbtiny,text=zbInkSoft] at (0.14,{2.95-(\n-1)*0.74}) {\textbf{\n \enspace \t}\hspace{2.2mm}\s};
+        \node[draw=zbLine,fill=white,rounded corners=1.1mm,minimum width=6.10cm,minimum height=0.50cm,inner sep=0pt,anchor=west,font=\zbtiny,text=zbInkSoft] (fm\n) at (0,{2.30-(\n-1)*0.66}) {};
+        \node[anchor=west,inner sep=0,font=\zbtiny,text=zbInkSoft] at (0.12,{2.30-(\n-1)*0.66}) {\textbf{\n \enspace \t}\hspace{1.8mm}\s};
       }
-    \end{tikzpicture}\par\vspace{0.4mm}
-    {\zbmicro\color{zbRust}\faIcon{exclamation-triangle}\enspace 47 份一次性批处理失败 5 次 → 改分组重跑，结论仍待复核。}
+    \end{tikzpicture}\par\vspace{0.2mm}
+    {\zbmicro\color{zbRust}\faIcon{exclamation-triangle}\enspace 47 份一次性批处理失败 5 次 \ensuremath{\rightarrow} 改分组重跑，结论仍待复核。}
   \end{minipage}\hfill
-  \begin{minipage}[t]{0.505\linewidth}\vspace{0pt}
-    \zbshot[0.80]{assets/screenshots/08_source_drawer.png}{来源抽屉：原图页与识别内容并排}
-  \end{minipage}
-\end{frame}
-
-% ---------------------------------------------------------------- 3.5
-\begin{frame}{WF03 逐项核验：AI 给建议，规则给结论}{WORKFLOW 03 \zbdot{} 逻辑树 ＋ 状态机 ＋ 来源校验}
-  {\zbsmall\color{zbGray}每个核验项绑定一段逻辑树与材料证据；程序校验来源、块归属与覆盖，任何一步不通过就不给“支持”。}\par\vspace{1.2mm}
-
-  \noindent
-  \begin{minipage}[t]{0.47\linewidth}\vspace{0pt}
-    {\zbaccent{五态结论（互斥）}}\par\vspace{1.0mm}
-    \noindent\zbStatSupport\hspace{1.2mm}{\zbtiny\color{zbInkSoft}证据成立且可回到页 / 块}\par\vspace{1.0mm}
+  \begin{minipage}[t]{0.51\linewidth}\vspace{0pt}
+    {\zbchip[zbBlue]{WF03 逐项核验}}\par\vspace{1.2mm}
+    \noindent\zbStatSupport\hspace{1.2mm}{\zbtiny\color{zbInkSoft}证据成立，且能回到页 / 块}\par\vspace{1.0mm}
     \noindent\zbStatPartial\hspace{1.2mm}{\zbtiny\color{zbInkSoft}部分条件成立，仍有缺口}\par\vspace{1.0mm}
-    \noindent\zbStatMissing\hspace{1.2mm}{\zbtiny\color{zbInkSoft}材料齐全且处理完整才可判缺失}\par\vspace{1.0mm}
+    \noindent\zbStatMissing\hspace{1.2mm}{\zbtiny\color{zbInkSoft}材料齐全且处理完整，才可判缺失}\par\vspace{1.0mm}
     \noindent\zbStatContra\hspace{1.2mm}{\zbtiny\color{zbInkSoft}必要条件明确不成立}\par\vspace{1.0mm}
-    \noindent\zbStatReview\hspace{1.2mm}{\zbtiny\color{zbInkSoft}识别不清 / 冲突 / 无法判断}\par\vspace{1.8mm}
+    \noindent\zbStatReview\hspace{1.2mm}{\zbtiny\color{zbInkSoft}识别不清 / 冲突 / 无法判断}\par\vspace{1.2mm}
     {\zbtiny\color{zbRust}\faIcon{exclamation-triangle}\enspace 真实状态：4 项模拟要求全部 needs\_review，样本内无 supported。}
-  \end{minipage}\hfill
-  \begin{minipage}[t]{0.505\linewidth}\vspace{0pt}
-    \zbshot[0.90]{assets/screenshots/06_checks.png}{核验矩阵：状态、证据数与待办集中在一屏（示意项目，主项目矩阵为空）}
   \end{minipage}
+
+  \vspace{1.8mm}
+  \zbcq[top=1.2mm,bottom=1.2mm]{AI 给建议、规则做校验、人做确认：任何一步校验不通过，就不给“支持”。}
 \end{frame}
 
 % ---------------------------------------------------------------- 3.6

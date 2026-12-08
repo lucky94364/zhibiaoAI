@@ -380,60 +380,41 @@ Overfull \hbox (0.77438pt too wide) in paragraph at lines 127--127
 [3]
 [4]
 [5]
-Overfull \vbox (1.69275pt too high) detected at line 97
-
 [6]
-[7]
-[8]) (./sections/02_solution.tex
+[7]) (./sections/02_solution.tex
+[8]
 [9]
+Overfull \vbox (2.6612pt too high) detected at line 55
+
 [10]
-Overfull \vbox (2.6612pt too high) detected at line 54
+Overfull \vbox (1.74419pt too high) detected at line 73
 
 [11]
-Overfull \vbox (1.74419pt too high) detected at line 72
-
 [12]
-Overfull \vbox (0.96724pt too high) detected at line 117
+[13]) (./sections/03_technology.tex
+[14]
+Overfull \vbox (5.66676pt too high) detected at line 37
 
-[13]
-[14]) (./sections/03_technology.tex
 [15]
-Overfull \vbox (5.66676pt too high) detected at line 36
-
 [16]
 [17]
-Missing character: There is no → (U+2192) in font Avenir Next Regular/OT:script
-=latn;language=dflt;mapping=tex-text;!
-
-Overfull \vbox (2.38417pt too high) detected at line 91
-
-[18]
-Overfull \hbox (3.11374pt too wide) in paragraph at lines 110--110
-[][] 
-
+[18]) (./sections/04_value.tex
 [19]
-[20]) (./sections/04_value.tex
+[20]
+Overfull \vbox (5.17514pt too high) detected at line 66
+
 [21]
-Overfull \vbox (0.33266pt too high) detected at line 42
-
-[22]
-Overfull \vbox (5.17514pt too high) detected at line 65
-
+[22]) (./sections/05_demo.tex
 [23]
 [24]
-[25]) (./sections/05_demo.tex
-[26]
+[25]
+[26]) (./sections/06_team.tex
 [27]
 [28]
-[29]) (./sections/06_team.tex
-[30]
-[31]
-[32]
-[33]
-[34]
-[35]) 
+[29]
+[30]) 
 enddocument/afterlastpage (AED): lastpage setting LastPage.
 (build/main.aux) )
 (see the transcript file for additional information)
-Output written on build/main.pdf (35 pages).
+Output written on build/main.pdf (30 pages).
 Transcript written on build/main.log.

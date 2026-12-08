@@ -2,10 +2,11 @@
 %  04 验证与价值（实测、效率、可核验性、业务价值）
 % =====================================================================
 
+
 \zbsectionframe{04}{验证与价值}{真实跑过的规模与耗时、干出来的效率、以及“人因失误”怎么被系统兜住。}{评分对应：B 业务价值 \zbdot{} C 技术实现}
 
 % ---------------------------------------------------------------- 4.2
-\begin{frame}{实测：一本标书 13 分钟跑完，出 170 条待复核清单}{MEASURED \zbdot{} 哪些是实跑数据，哪些还不能说}
+\begin{frame}{实测：13 分钟跑完，出 170 条待复核}{MEASURED \zbdot{} 哪些是实跑数据，哪些还不能说}
   {\zbsmall\color{zbGray}这一页只用有运行记录支撑的数字：同一份招标文件、同一条工作流，跑完、留痕、可回放。}\par\vspace{2.0mm}
 
   \noindent
@@ -65,52 +66,25 @@
 \end{frame}
 
 % ---------------------------------------------------------------- 4.4
-\begin{frame}{准确性：不赌“AI 判得准”，保证“看得见、查得到”}{ACCURACY \zbdot{} 把不确定显式标出来，比给个漂亮结论更重要}
-  {\zbsmall\color{zbGray}高后果场景里，最危险的不是“判错”，是“判错了还看不出来”。系统用三条规矩兜住这件事。}\par\vspace{1.2mm}
+\begin{frame}{可信与价值：看得见、查得到，才敢用来兜底}{ACCURACY + VALUE \zbdot{} 不赌 AI 判得准，保证结论可核验}
+  {\zbsmall\color{zbGray}高后果场景里，最危险的不是“判错”，是“判错了还看不出来”。所以先谈可信，再谈价值。}\par\vspace{1.2mm}
 
   \noindent
-  \begin{minipage}[t]{0.505\linewidth}\vspace{0pt}
-    {\zbtiny\color{zbInkSoft}\faIcon{check-circle}\enspace \textbf{每条结论要有出处}：引用必须能在原文逐字找到，对不上就失败。}\par\vspace{1.0mm}
-    {\zbtiny\color{zbInkSoft}\faIcon{check-circle}\enspace \textbf{不确定就标出来}：识别不清、材料冲突、空白页，一律“待复核”。}\par\vspace{1.0mm}
-    {\zbtiny\color{zbInkSoft}\faIcon{check-circle}\enspace \textbf{失败要留痕}：图片损坏、批次失败、未解析块，保留作业，不删不藏。}\par\vspace{1.4mm}
-    {\zbaccent{所以“准确性”分成两层}}\par\vspace{0.6mm}
-    {\zbtiny\color{zbInkSoft}\textbf{判断准确性}：由人确认——AI 只给建议，人做最终判断；\par\vspace{0.5mm}
-    \textbf{过程可核验性}：由系统保证——结论能打开原文、看到版本、追到确认人。}
+  \begin{minipage}[t]{0.495\linewidth}\vspace{0pt}
+    {\zbaccent{“准确性”分成两层}}\par\vspace{0.8mm}
+    {\zbtiny\color{zbInkSoft}\textbf{判断准确性——由人确认}：AI 只给建议，人做最终判断。}\par\vspace{0.6mm}
+    {\zbtiny\color{zbInkSoft}\textbf{过程可核验性——由系统保证}：结论能打开原文、看到版本、追到确认人。}\par\vspace{1.4mm}
+    {\zbtiny\color{zbInkSoft}\faIcon{check-circle}\enspace \textbf{三条规矩}：结论必须有出处（引用对不上即失败）；识别不清一律“待复核”；失败作业保留、可复盘。}\par\vspace{1.0mm}
+    {\zbmicro\color{zbRust}\faIcon{times-circle}\enspace 反例：空白页不判“无记录”、过期证书给“矛盾”、批处理失败就改分组。}
   \end{minipage}\hfill
-  \begin{minipage}[t]{0.465\linewidth}\vspace{0pt}
-    \zbc[colback=zbRust!4,colframe=zbRust!30,top=1.6mm,bottom=1.6mm]{%
-      {\zbtiny\bfseries\color{zbRust}三个真实反例}\par\vspace{1.2mm}
-      {\zbtiny\color{zbInkSoft}\faIcon{times-circle}\enspace \textbf{空白信用查询页}：不判“无记录”，保留待复核。}\par\vspace{1.0mm}
-      {\zbtiny\color{zbInkSoft}\faIcon{times-circle}\enspace \textbf{过期证书}：给“矛盾”，不给“支持”。}\par\vspace{1.0mm}
-      {\zbtiny\color{zbInkSoft}\faIcon{times-circle}\enspace \textbf{47 份一次批处理}：失败 5 次、全部待复核，改分组重跑。}
-    }\par\vspace{2.0mm}
-    {\zbtiny\color{zbGray}\faIcon{quote-left}\enspace 这三件事系统都选择“说不知道”，而不是给一个像样的答案。}
-  \end{minipage}
-\end{frame}
-
-% ---------------------------------------------------------------- 4.5
-\begin{frame}{价值：少出错、少依赖人、能复用}{VALUE \zbdot{} 对人因失误的兜底，对团队能力的沉淀}
-  {\zbsmall\color{zbGray}投标最怕的不是“不会写”，是“人盯不住”。系统把核验变成清单、证据和状态，把人从重复劳动里换出来。}\par\vspace{1.8mm}
-
-  \noindent
-  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
-    \zbiconbox[zbBlue]{shield-alt}{少出错}\par\vspace{0.9mm}
-    {\zbtiny\color{zbInkSoft}漏项、错配、拿去“差不多”的材料，在页面上直接标出来；判不了的写“待复核”，不硬给结论。}\par\vspace{0.8mm}
-    {\zbmicro\color{zbGray}兜住的是人因失误，不是人的判断。}
-  \end{minipage}\hfill
-  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
-    \zbiconbox[zbTeal]{user-check}{少依赖“老师傅”}\par\vspace{0.9mm}
-    {\zbtiny\color{zbInkSoft}核验逻辑沉淀成清单和规则，新人也能按同一份清单做；不再靠某一个人记得住。}\par\vspace{0.8mm}
-    {\zbmicro\color{zbGray}经验留在系统里，不随人走。}
-  \end{minipage}\hfill
-  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
-    \zbiconbox[zbGreen]{redo}{能复用}\par\vspace{0.9mm}
-    {\zbtiny\color{zbInkSoft}同类项目下次再来：材料上传、要求复用，直接出核验结果；规则和材料库越用越厚。}\par\vspace{0.8mm}
-    {\zbmicro\color{zbGray}不用每次都从“读标书”开始。}
+  \begin{minipage}[t]{0.475\linewidth}\vspace{0pt}
+    {\zbaccent{价值：兜住人因失误}}\par\vspace{0.8mm}
+    {\zbtiny\color{zbInkSoft}\faIcon{shield-alt}\enspace \textbf{少出错}：漏项、错配、“差不多”的材料，在页面上直接标出来。}\par\vspace{1.0mm}
+    {\zbtiny\color{zbInkSoft}\faIcon{user-check}\enspace \textbf{少依赖“老师傅”}：核验逻辑沉淀成清单与规则，新人按同一份清单做。}\par\vspace{1.0mm}
+    {\zbtiny\color{zbInkSoft}\faIcon{redo}\enspace \textbf{能复用}：同类项目下次上传材料、复用要求，直接出核验结果。}\par\vspace{1.4mm}
+    {\zbmicro\color{zbGray}兜住的是人因失误，不是人的判断；经验留在系统里，不随人走。}
   \end{minipage}
 
-  \vspace{2.4mm}
-  \zbc[colback=zbMist,colframe=zbLine,top=2.0mm,bottom=2.0mm]{%
-    {\zbtiny\color{zbInkSoft}\faIcon{quote-left}\enspace 对售前团队的一句话：\textbf{投标前先有一份“体检报告”}——哪条要求满足了、哪条差材料、差什么，一页看清，再决定怎么投、怎么补。}
-  }
+  \vspace{1.2mm}
+  \zbcq[top=1.2mm,bottom=1.2mm]{投标前先有一份“体检报告”：哪条要求满足了、哪条差材料、差什么，一页看清，再决定怎么投、怎么补。}
 \end{frame}

@@ -337,7 +337,7 @@
         {NO.~\insertframenumber\,/\,\inserttotalframenumber};
       % 底部章节导航
       \foreach \zbsecname [count=\zbi from 1] in
-        {痛点,方案,技术,价值,团队,演示}{%
+        {痛点,方案,技术,价值,演示,团队}{%
         \pgfmathsetmacro{\zbxx}{1.42+(\zbi-1)*2.42}%
         \ifnum\zbi=\the\c@section\relax
           \fill[zbBlue] ([xshift=\zbxx cm,yshift=1.16cm]current page.south west) rectangle ++(0.34,0.055);

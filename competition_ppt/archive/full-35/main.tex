@@ -1,0 +1,71 @@
+% =====================================================================
+%  智标 AI \zbdot{} 2026 校园创客 AI 挑战赛（赛道二）路演汇报
+%  编译：在 competition_ppt/ 目录执行 make（或 latexmk -xelatex main.tex）
+%  注意：本模板使用 TikZ 页面绝对定位，必须编译两遍以上以稳定页眉/页脚/封面
+% =====================================================================
+\documentclass[aspectratio=169,10pt,t]{beamer}
+
+% ---------- 中文：关闭 ctex 字体方案，使用模板内指定字体 ----------
+\usepackage[fontset=none,UTF8]{ctex}
+
+% ---------- 主题与组件 ----------
+\makeatletter
+\def\input@path{{theme/}{sections/}}
+\makeatother
+\usepackage{zhibiao}
+
+% ---------- 资源路径 ----------
+\newcommand{\zbassets}{assets}
+
+% ---------- PDF 元信息 ----------
+\hypersetup{
+  pdftitle={智标 AI \zbdot{} 招标要求与材料证据核验助手},
+  pdfauthor={海纳云产业 \zbdot{} 智标 AI 团队},
+  pdfsubject={2026 校园创客 AI 挑战赛 \zbdot{} 赛道二 AI+业务流程再造},
+  pdfkeywords={招标核验, 证据矩阵, AI 工作流, 海纳云, 海尔},
+  colorlinks=false,
+  bookmarksnumbered=true
+}
+
+% ---------- 文档信息（封面 / 页脚共用） ----------
+\newcommand{\zbDeckName}{智标 AI \zbdot{} 招标要求与材料证据核验助手}
+\newcommand{\zbCompetition}{2026 校园创客 AI 挑战赛}
+\newcommand{\zbTrack}{赛道二 \zbdot{} AI＋业务流程再造}
+\newcommand{\zbOrg}{海纳云（海尔集团）}
+\newcommand{\zbDate}{2026 年 12 月}
+\newcommand{\zbPresenter}{汇报人：毕士征}
+
+% 总页数：Beamer 需两遍编译
+\AtEndDocument{\label{LastFrame}}
+
+\errorcontextlines=200
+\begin{document}
+
+% ============ 00 开篇：封面 / 汇报路线 ============
+\input{sections/00_opening}
+
+% ============ 01 痛点与判断 ============
+\section{痛点与判断}
+\input{sections/01_pain}
+
+% ============ 02 方案与创新 ============
+\section{方案与创新}
+\input{sections/02_solution}
+
+% ============ 03 技术与 AI 链路 ============
+\section{技术与 AI}
+\input{sections/03_technology}
+
+% ============ 04 验证与价值 ============
+\section{验证与价值}
+\input{sections/04_value}
+
+% ============ 05 演示与验收 ============
+\section{演示与验收}
+\input{sections/05_demo}
+
+% ============ 06 团队与过程 ============
+\section{团队与过程}
+\input{sections/06_team}
+
+\end{document}

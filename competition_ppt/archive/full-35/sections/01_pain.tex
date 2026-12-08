@@ -1,0 +1,147 @@
+% =====================================================================
+%  01 痛点与判断（业务场景视角）
+% =====================================================================
+
+\zbsectionframe{01}{痛点与判断}{标书长、要求散、材料多——核验靠人盯，漏与错常常在交标前才暴露。}{评分对应：A 创新性 \zbdot{} B 业务价值}
+
+% ---------------------------------------------------------------- 1.2
+\begin{frame}{一次投标，真正耗人的是“核验”这一步}{SCENE \zbdot{} 拿到标书到交标，售前的时间去哪儿了}
+  {\zbsmall\color{zbGray}售前的时间不是花在写标书上，而是花在“这条要求满足了没、材料在哪一页”。按售前经验，读要求与核验材料往往占去大半时间。}\par\vspace{1.4mm}
+
+  \begin{center}
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    \foreach \i/\x/\t/\s/\f in {%
+      1/0.10/拿标书/几百页·含附件/file-alt,%
+      2/2.75/读要求/资格·评分·否决/clipboard-list,%
+      3/5.40/找材料/合同·证书·截图/images,%
+      4/8.05/做核验/逐条比对/tasks,%
+      5/10.70/写标交标/按清单落笔/pen-nib} {
+      \node[fill=zbBlue!9,text=zbBlue,rounded corners=1.5mm,minimum width=0.82cm,minimum height=0.82cm,inner sep=0pt,font=\fontsize{10}{11}\selectfont] (s\i) at (\x+0.41,1.62) {\faIcon{\f}};
+      \node[anchor=north west,inner sep=0,text=zbInk,font=\zbsmall\bfseries] at (\x,1.10) {\t};
+      \node[anchor=north west,inner sep=0,text=zbGray,font=\zbtiny] at (\x,0.78) {\s};
+    }
+    \foreach \a/\b in {0.92/2.75,3.57/5.40,6.22/8.05,8.87/10.70} {
+      \draw[-{Stealth[length=1.5mm,width=1.1mm]},zbGrayLight,line width=0.8pt] (\a,1.62) -- (\b-0.10,1.62);
+    }
+    \draw[zbRust!60,dashed,rounded corners=2.0mm,line width=0.6pt] (7.95,0.50) rectangle (10.55,2.12);
+    \node[anchor=west,inner sep=0,text=zbRust,font=\zbtiny\bfseries] at (7.98,2.26) {\faIcon{exclamation-triangle}\enspace 最耗人：材料多、要求多，还得来回翻};
+  \end{tikzpicture}
+  \end{center}
+
+  \vspace{0.2mm}
+  \noindent
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    {\zbtiny\bfseries\color{zbInk}要求不在一处}\par\vspace{0.4mm}
+    {\zbmicro\color{zbInkSoft}资格条件在前附表，评分细则在另一章，否决项散在附件。}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    {\zbtiny\bfseries\color{zbInk}材料不在一个文件}\par\vspace{0.4mm}
+    {\zbmicro\color{zbInkSoft}合同、发票、验收、证书分属不同部门，格式各异。}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    {\zbtiny\bfseries\color{zbInk}补一次材料就重核一遍}\par\vspace{0.4mm}
+    {\zbmicro\color{zbInkSoft}版本一变，哪条结论受影响说不清，只能整体重来。}
+  \end{minipage}
+\end{frame}
+
+% ---------------------------------------------------------------- 1.3
+\begin{frame}{难在“找全”：要求藏在几百页里}{READING PAIN \zbdot{} 不是不会读，是读不全、记不住}
+  {\zbsmall\color{zbGray}资格、评分、否决三类要求分散在不同章节，表述还常把主体、时限、证明材料揉在一句话里。}\par\vspace{1.8mm}
+
+  \noindent
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    \zbpcard[zbRust]{file-alt}{藏：要求不在正文里}{资格条件在“投标人须知前附表”，评分细则单独成章，否决项散在附件和补遗里，翻漏一页就漏一项。\par\vspace{0.8mm}{\color{zbGray}人工做法：通读 + 手工摘录。}}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    \zbpcard[zbGold]{pen-nib}{绕：一句话管三件事}{“近三年同类业绩不少于 3 个，须提供合同及验收证明”——主体、数量、证明材料在一句话里，读快就理解偏。\par\vspace{0.8mm}{\color{zbGray}人工做法：反复对照原文。}}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    \zbpcard[zbViolet]{hourglass-half}{长：200--400 页，读完会走神}{连续读两三个小时后，漏读、串行、把“宜”当“须”几乎是必然；换人接手，口径又可能不一样。\par\vspace{0.8mm}{\color{zbGray}人工做法：多人交叉读，成本翻倍。}}
+  \end{minipage}
+
+  \vspace{1.8mm}
+  \zbc[colback=zbMist,colframe=zbLine,top=1.6mm,bottom=1.6mm]{%
+    {\zbtiny\bfseries\color{zbInk}一个真实的坑}\hspace{1.6mm}{\zbtiny\color{zbInkSoft}业绩要求写在评分办法第 6 章，附件里另写“须提供验收证明”——分开读，很容易只满足一半。}
+  }
+  \vspace{1.2mm}
+  {\zbtiny\color{zbBlue}\faIcon{quote-left}\enspace 读标漏掉的不是“知识”，是注意力的上限——所以需要一份 \textbf{AI 先摘出来、人只做确认} 的要求清单。}
+\end{frame}
+
+% ---------------------------------------------------------------- 1.4
+\begin{frame}{难在“对上”：几十份材料，逐条比对}{MATCHING PAIN \zbdot{} 每条要求都要在材料堆里找到依据}
+  {\zbsmall\color{zbGray}一份标书几十上百条要求，一个项目几十份材料：人工只能一条一条翻、一页一页找，还要判断“这份材料能不能证明这条要求”。}\par\vspace{1.2mm}
+
+  \noindent
+  \begin{minipage}[t]{0.44\linewidth}\vspace{0pt}
+    \begin{tikzpicture}[x=1cm,y=1cm]
+      \draw[zbLine!75,line width=0.3pt,step=0.42] (0,0) grid (2.10,2.94);
+      \foreach \c/\r in {0/1,2/3,4/5,1/6,3/2,0/6,4/1,2/4,1/2,3/5} {
+        \fill[zbBlue!22] ({\c*0.42+0.04},{\r*0.42+0.04}) rectangle ++(0.34,0.34);
+      }
+      \fill[zbRust!30] ({3*0.42+0.04},{0.04}) rectangle ++(0.34,0.34);
+      \draw[zbRust!70,line width=0.6pt] ({3*0.42-0.03},-0.03) rectangle ++(0.48,0.48);
+      \node[anchor=north east,inner sep=0,text=zbGray,font=\zbmicro] at (2.14,-0.08) {材料 A \ensuremath{\rightarrow} E};
+      \node[anchor=north west,inner sep=0,text=zbGray,font=\zbmicro] at (-0.08,-0.08) {要求 1 \ensuremath{\rightarrow} 7};
+    \end{tikzpicture}\par\vspace{0.8mm}
+    {\zbmicro\color{zbGray}示意：一条要求往往要对几份材料；漏掉一格，就是一条说不清的证据。}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.52\linewidth}\vspace{0pt}
+    {\zbtiny\color{zbInkSoft}\faIcon{file-alt}\enspace \textbf{材料杂}：扫描件、截图、合同、证书混在一起，文件名说明不了它能证明什么。}\par\vspace{1.6mm}
+    {\zbtiny\color{zbInkSoft}\faIcon{arrows-alt-h}\enspace \textbf{一料多用}：同一份合同要支撑多条要求，改一处，相关结论全都要跟着看。}\par\vspace{1.6mm}
+    {\zbtiny\color{zbInkSoft}\faIcon{stopwatch}\enspace \textbf{时效与主体}：证书过没过期、主体名称对不对得上，靠人记、靠人比。}\par\vspace{1.6mm}
+    {\zbtiny\color{zbInkSoft}\faIcon{ban}\enspace \textbf{找不到证据}：想写“不满足”，先得确认材料真的没有——翻完几十份才敢下结论。}
+  \end{minipage}
+
+  \vspace{2.2mm}
+  {\zbtiny\color{zbGray}\faIcon{calculator}\enspace 按售前经验：一个 100 条要求、40 份材料的常规项目，人工要完成数千次“翻页—比对—记录”，耗时以天计（待真实基线测试校准）。}
+\end{frame}
+
+% ---------------------------------------------------------------- 1.5
+\begin{frame}{错一次的代价：不是返工，是出局}{COST \zbdot{} 高后果场景里，“差不多”等于“没做”}
+  {\zbsmall\color{zbGray}投标是典型的“一句话定生死”的场景：判断错了，后面写得再好也可能没用。}\par\vspace{1.8mm}
+
+  \noindent
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    \zbpcard[zbRust]{ban}{资格性条款看漏}{“必须提供”“不得缺少”这类否决项，漏一条就是废标；而且常常在开标时才知道。\par\vspace{0.8mm}{\color{zbGray}代价：整份标书作废。}}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    \zbpcard[zbGold]{file-signature}{评分项材料没放对}{业绩、人员、资质都提供了，但放错位置、缺一页盖章页，该拿的分拿不到。\par\vspace{0.8mm}{\color{zbGray}代价：直接丢分，排名下滑。}}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    \zbpcard[zbViolet]{hourglass-half}{交标前才发现缺件}{临时找人盖章、跨部门要材料、连夜改文件——压力全压在最后一天。\par\vspace{0.8mm}{\color{zbGray}代价：加班、返工、信誉受损。}}
+  \end{minipage}
+
+  \vspace{1.0mm}
+  {\zbtiny\color{zbInk}所以要的不是“更努力”，而是三样东西：\hspace{0.6mm}{\color{zbBlue}\faIcon{clipboard-list}\enspace 一份全的清单}\hspace{1.2mm}\zbdot\hspace{1.2mm}{\color{zbBlue}\faIcon{images}\enspace 一套能回原文的证据}\hspace{1.2mm}\zbdot\hspace{1.2mm}{\color{zbBlue}\faIcon{shield-alt}\enspace 一个敢标“待复核”的状态}。}
+
+  \vspace{0.8mm}
+  \zbcq[top=1.0mm,bottom=1.0mm]{这些失误的共同点：不是不专业，是信息量超过了人稳定处理的极限。}
+  \vspace{1.2mm}
+  {\zbtiny\color{zbGray}对团队的含义：核验不能靠“记得住、盯得住”，得做成一个\textbf{有清单、有出处、有状态}的可检查动作。}
+\end{frame}
+
+% ---------------------------------------------------------------- 1.6
+\begin{frame}{同一问题，两种回答方式}{CONTRAST \zbdot{} 投标需要的不是“像样的答案”}
+  {\zbsmall\color{zbGray}同样一条业绩要求：通用 AI 给一段结论；核验工作台给一条能拆开、能回查、能复核的判断。}\par\vspace{2.4mm}
+
+  \noindent
+  \begin{minipage}[t]{0.46\linewidth}\vspace{0pt}
+    {\zbchip[zbGray]{通用 AI 助手}}\par\vspace{2.0mm}
+    \zbc[colback=zbMist,colframe=zbLine]{%
+      {\zbtiny\bfseries\color{zbInk}问：这项近三年同类业绩要求满足吗？}\par\vspace{1.6mm}
+      {\zbtiny\color{zbInkSoft}答：该公司提供了近三年同类项目合同，可以认为满足要求。}\par\vspace{2.2mm}
+      {\zbmicro\color{zbGray}\faIcon{times-circle}\enspace 无页码 \hspace{1mm}\faIcon{times-circle}\enspace 无材料版本 \hspace{1mm}\faIcon{times-circle}\enspace 不说缺什么}
+    }
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.51\linewidth}\vspace{0pt}
+    {\zbchip[zbBlue]{智标 AI 核验工作台}}\par\vspace{2.0mm}
+    \zbc[colback=white,colframe=zbBlue!45]{%
+      {\zbtiny\bfseries\color{zbInk}问：c02 业绩 3 个实例是否满足 6 分结构？}\par\vspace{1.6mm}
+      {\zbtiny\color{zbInkSoft}逐实例：合同 \zbdot{} 发票 \zbdot{} 验收角色 \ensuremath{\rightarrow} 引用页 \ensuremath{\rightarrow} 预计 5/6；缺验收报告的实例单列。}\par\vspace{2.2mm}
+      {\zbmicro\color{zbBlue}\faIcon{check-circle}\enspace 页 / 块级引用 \hspace{1mm}\faIcon{check-circle}\enspace 实例可拆 \hspace{1mm}\faIcon{check-circle}\enspace 注明“非正式评分”}
+    }
+  \end{minipage}
+
+  \vspace{2.4mm}
+  \zbcq[top=1.6mm,bottom=1.6mm]{投标要的不是一段流畅的回答，而是一句\textbf{能指着原文说“这里”}的判断。}
+\end{frame}
