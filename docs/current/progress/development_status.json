@@ -89,18 +89,18 @@
       "title": "前端工作台",
       "status": "integrated",
       "evidence_file": "S10.md",
-      "scope": "真实API工作台限定集成；新增来源抽屉页图/冻结PDF/本页Markdown三视图、Word配套PDF上传及Word-only自动转换入口；真实模拟材料上传/提取/核验/替换与失败恢复；2026-12-07完成面向用户的展示层整理，不改变后端；全部needs_review，非完整覆盖或业务准确率；2026-12-07新增材料页“一键识别材料”前端编排（顺序提交现有解析接口，跳过已识别/处理中，不新增后端API）",
-      "last_verified_on": "2026-12-07",
-      "verification": "229 passed; frontend typecheck/build通过; Word-only招标入口真实到completed 34页/304块/304覆盖/79条; 既有212项真实浏览器验收保留; 2026-12-07展示层桌面1440/窄屏390逐页检查，无原始ID/JSON，未重跑后端完整E2E；一键识别在隔离库+真实Vite中2文件入队2个queued parse任务，未跑47张全量完成"
+      "scope": "真实API工作台限定集成；新增来源抽屉页图/冻结PDF/本页Markdown三视图、Word配套PDF上传及Word-only自动转换入口；真实模拟材料上传/提取/核验/替换与失败恢复；2026-12-07完成面向用户的展示层整理，不改变后端；全部needs_review，非完整覆盖或业务准确率；2026-12-07新增材料页“一键识别材料”前端编排（顺序提交现有解析接口，跳过已识别/处理中，不新增后端API）；2026-12-08 核验空状态同时显示材料审查项与底层资格/商务要求数量，说明技术评审排除口径，不改变核验集合",
+      "last_verified_on": "2026-12-08",
+      "verification": "229 passed; frontend typecheck/build通过; Word-only招标入口真实到completed 34页/304块/304覆盖/79条; 既有212项真实浏览器验收保留; 2026-12-07展示层桌面1440/窄屏390逐页检查，无原始ID/JSON，未重跑后端完整E2E；一键识别在隔离库+真实Vite中2文件入队2个queued parse任务，未跑47张全量完成；2026-12-08 核验计数口径文案澄清：frontend typecheck/build 通过，后端未改，未重跑后端回归"
     },
     {
       "id": "S11",
       "title": "导出与用户决定",
       "status": "partial",
       "evidence_file": "S11.md",
-      "scope": "本次限定交付：固定材料核验通用目录、材料/注意事项两类只读板、整行批量复核、Excel要求清单快照导出及前端两类视图；未实现导出任务/exports记录、JSON/CSV报告、reviewed_bundle/ZIP材料包、正式导出门槛",
-      "last_verified_on": "2026-12-07",
-      "verification": "新增6条board/批量复核/Excel/空项目测试；定向19 passed；全量后端271 passed, 1 skipped；frontend typecheck/build通过；真实库只读板79→11材料+68注意事项；Excel三sheet 12/69行；uv.lock frozen sync与文档校验通过；未重跑WF01真实模型、未部署"
+      "scope": "本次限定交付：固定材料核验通用目录、材料/注意事项两类只读板、整行批量复核、Excel要求清单快照导出及前端两类视图；未实现导出任务/exports记录、JSON/CSV报告、reviewed_bundle/ZIP材料包、正式导出门槛；2026-12-08 材料审查项显示关联要求数并说明确认范围",
+      "last_verified_on": "2026-12-08",
+      "verification": "新增6条board/批量复核/Excel/空项目测试；定向19 passed；全量后端271 passed, 1 skipped；frontend typecheck/build通过；真实库只读板79→11材料+68注意事项；Excel三sheet 12/69行；uv.lock frozen sync与文档校验通过；未重跑WF01真实模型、未部署；2026-12-08 材料板增加“关联 N 条要求”展示，frontend typecheck/build 通过，后端未改"
     },
     {
       "id": "S12",

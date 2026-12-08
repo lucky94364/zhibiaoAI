@@ -208,6 +208,7 @@ export default function RequirementBoard({
           <div className="mini-tags">
             <Tag bordered={false} className="mini-tag">{item.catalog_code}</Tag>
             <Tag bordered={false} className="mini-tag">{stageLabel(item.stage)}</Tag>
+            <Tag bordered={false} className="mini-tag">关联 {item.requirement_ids.length} 条要求</Tag>
             <Status value={item.review_state} meta={boardReviewMeta(item.review_state)} />
           </div>
           <References refs={item.source_refs} open={w.source} limit={2} compact />
@@ -329,7 +330,7 @@ export default function RequirementBoard({
         <span className="soft-note-mark">i</span>
         <p>
           {kind === "material"
-            ? "材料核验要求来自固定通用目录，只有在本招标原文中匹配到对应内容才显示。确认只表示你认可这条审查项，不表示材料已经满足。"
+            ? "材料核验要求来自固定通用目录，只有在本招标原文中匹配到对应内容才显示。一个审查项可能对应多条原文要求，确认会一并确认这些关联要求；确认只表示你认可这些条款，不表示材料已经满足。"
             : "这里保留没有归入材料核验目录的其他要求，供投标编制和内部交底使用。确认只表示你认可这条要求，不表示已经响应或满足。"}
         </p>
       </div>

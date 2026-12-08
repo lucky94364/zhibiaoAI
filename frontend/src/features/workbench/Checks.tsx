@@ -67,6 +67,22 @@ export default function Checks() {
         (scopeIds.size === 0 || scopeIds.has(r.requirement_id)),
     )
     .map((r) => r.requirement_id);
+  // 材料审查项和底层要求不是同一单位：一个审查项可能关联多条原文要求，
+  // 多条审查项也可能共享同一条要求。confirmedIds 是实际提交核验的去重
+  // 资格/商务要求；空状态同时说明审查项数、底层要求数和排除的技术项数。
+  const confirmedSet = new Set(confirmedIds);
+  const confirmedMaterialItems = (w.board?.material_items || []).filter(
+    (item) => item.review_state === "confirmed" && item.requirement_ids.some((id) => confirmedSet.has(id)),
+  ).length;
+  const confirmedTechnical = w.requirements.filter(
+    (r) => r.review_state === "confirmed" && technicalIds.has(r.requirement_id),
+  ).length;
+  const confirmedUnderlying = w.requirements.filter(
+    (r) => r.review_state === "confirmed" && (confirmedSet.has(r.requirement_id) || technicalIds.has(r.requirement_id)),
+  ).length;
+  const confirmedSummary = confirmedMaterialItems > 0
+    ? `已确认 ${confirmedMaterialItems} 个材料审查项，共关联 ${confirmedUnderlying} 条底层要求；本次核验 ${confirmedIds.length} 条资格/商务要求${confirmedTechnical ? `（技术评审 ${confirmedTechnical} 条不纳入）` : ""}`
+    : `已确认 ${confirmedIds.length} 条要求`;
 
   const stageByRequirement = new Map<string, "qualification" | "commercial">();
   (checklist?.items || []).forEach((row) => {
@@ -162,7 +178,7 @@ export default function Checks() {
           <h3>{confirmedIds.length ? "可以开始核验了" : "还没有可核验的要求"}</h3>
           <p>
             {confirmedIds.length
-              ? `已确认 ${confirmedIds.length} 条要求，并且已经准备了 ${w.materials.filter((m) => m.artifact_state === "current").length} 份当前材料。`
+              ? `${confirmedSummary}，并且已经准备了 ${w.materials.filter((m) => m.artifact_state === "current").length} 份当前材料。`
               : "先到“招标要求”中确认要核验的资格或商务条款，确认后才能开始。"}
           </p>
           {confirmedIds.length ? (
