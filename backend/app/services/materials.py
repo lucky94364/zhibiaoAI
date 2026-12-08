@@ -312,7 +312,15 @@ class MaterialService:
         coverage['quality_fragment_block_ids']=_edge_noise_block_ids(coverage['unclassified_block_ids'],context.blocks)
         coverage['low_quality_ocr_context_block_ids']=_low_quality_ocr_context_block_ids(
             coverage['unclassified_block_ids'], context.blocks, request.page_manifest, delivered)
-        blocking_unclassified=set(coverage['unclassified_block_ids'])-set(coverage['quality_fragment_block_ids'])-set(coverage['low_quality_ocr_context_block_ids'])
+        # OCR is a reading aid, not a completeness gate.  An unclassified OCR
+        # fragment stays visible and forces needs_review, but only a native-text
+        # block can be a mandatory business destination.  This prevents one
+        # scanner/stamp fragment from failing an otherwise image-complete batch
+        # while preserving the hard failure for missing native source text.
+        ocr_unclassified={bid for bid in coverage['unclassified_block_ids'] if context.blocks[bid]['method']=='ocr'}
+        blocking_unclassified=set(coverage['unclassified_block_ids'])-ocr_unclassified
+        coverage['ocr_unclassified_block_ids']=sorted(ocr_unclassified)
+        coverage['blocking_unclassified_block_ids']=sorted(blocking_unclassified)
         coverage['complete']=bool(request.visual_assets) and not coverage['unresolved_asset_ids'] and not blocking_unclassified and all(p['image_state']=='ready' for p in request.page_manifest)
         coverage['all_blocks_classified']=not coverage['unclassified_block_ids']
         coverage['pages']=[{**page,'model_state':'processed' if page['asset_id'] in coverage['processed_asset_ids'] else 'unresolved' if page['asset_id'] in coverage['unresolved_asset_ids'] else 'image_unavailable'} for page in request.page_manifest]
@@ -323,6 +331,9 @@ class MaterialService:
             coverage_questions.append(f'{len(coverage["quality_fragment_block_ids"])} 个页面边缘短 OCR 碎片已保留为质量噪声，未作业务事实，需人工复核')
         if coverage['low_quality_ocr_context_block_ids']:
             coverage_questions.append(f'{len(coverage["low_quality_ocr_context_block_ids"])} 个低置信 OCR 块未归属，保留为辅助上下文，未作业务事实，需人工复核')
+        other_ocr=ocr_unclassified-set(coverage['quality_fragment_block_ids'])-set(coverage['low_quality_ocr_context_block_ids'])
+        if other_ocr:
+            coverage_questions.append(f'{len(other_ocr)} 个 OCR 块未归属，保留为辅助上下文，不阻断材料发布，需人工复核')
         output={'published_current':False,'snapshot_hash':payload['snapshot_hash'],'coverage':coverage,'page_profile':page_profile,
             'questions':result.payload['questions']+coverage_questions,
             'call':call,'group_suggestions':prepared['group_suggestions'],
@@ -362,9 +373,15 @@ class MaterialService:
                     fids=list(dict.fromkeys([mapped_blocks[bid]['file_id'] for bid in bids]+[context.assets[aid]['file_id'] for aid in aids]))
                     eligible=item['material_type']!='unknown' and bool(aids) and set(aids)<=processed
                     state='needs_review' if result.is_simulated or not result.image_semantics_verified or item['questions'] or not item['facts'] or any(f['extraction_state']!='clear' for f in item['facts']) else 'usable'
-                    if any(mapped_blocks[r['block_id']]['method']=='visual_observation' for f in item['facts'] for r in f['source_refs']) or not any(item.get(k) for k in ('entity_name','person_name','product_model')):state='needs_review'
+                    source_methods={mapped_blocks[r['block_id']]['method'] for f in item['facts'] for r in f['source_refs']}
+                    # OCR and visual observations are useful review evidence but
+                    # neither can make a material automatically usable.  A fact
+                    # whose only source is OCR stays needs_review until a human
+                    # confirms it; native-text or manual correction can support
+                    # the stronger state.
+                    if 'visual_observation' in source_methods or (source_methods and source_methods <= {'ocr'}) or not any(item.get(k) for k in ('entity_name','person_name','product_model')):state='needs_review'
                     if not coverage['complete'] and state=='usable':state='partial'
-                    if (coverage['quality_fragment_block_ids'] or coverage['low_quality_ocr_context_block_ids']) and state=='usable':state='needs_review'
+                    if (coverage['quality_fragment_block_ids'] or coverage['low_quality_ocr_context_block_ids'] or coverage['ocr_unclassified_block_ids']) and state=='usable':state='needs_review'
                     for fact in item['facts']:fact['fact_id']=new_id('FCT')
                     # Description is a file-level narrative, not a citable fact.
                     # Keep it in provenance so the material API/UI can show it
@@ -382,6 +399,13 @@ class MaterialService:
                             'evidence_unit_ids':[],'created_at':now()})
                     planned.append(item)
                 switch=bool(planned) and all(x['artifact_state']=='current' for x in planned) and coverage['complete']
+                # A weaker automated re-extraction must not silently replace a
+                # human-confirmed usable material.  If the new batch cannot reach
+                # usable, keep the old current set and leave the new rows as
+                # superseded history for review; a human can still correct the
+                # old material through the explicit confirmation/correction path.
+                if switch and any(row['extraction_state']=='usable' for row in old) and not all(x['extraction_state']=='usable' for x in planned):
+                    switch=False
                 # A partial/unknown retry cannot evict a prior complete current set.
                 if old and not switch:
                     for item in planned:item['artifact_state']='superseded'
@@ -389,7 +413,20 @@ class MaterialService:
                 # Staged observations/artifacts are immutable history, invisible
                 # to current material/candidate views until the owner's commit.
                 pending=any(conn.execute(select(files.c.active_state).where(files.c.id==fid)).scalar()=='pending' for fid in snapshot['pins'])
-                if staging or (pending and not switch):
+                # If this is the first effective extraction, a single unknown
+                # navigation page must not suppress every known candidate.  Publish
+                # the known subset, keep the unknown rows as history, and still
+                # report the task as incomplete for review.  We deliberately do
+                # not do this when transforms/coverage are incomplete, when an
+                # old current set exists, or when a candidate is ineligible for
+                # any reason other than being labeled unknown: those cases keep
+                # the conservative all-or-nothing guard.
+                publish_known_subset=(
+                    not old and not staging and coverage['complete']
+                    and any(x['artifact_state']=='current' for x in planned)
+                    and any(x['artifact_state']!='current' for x in planned)
+                    and all(x['artifact_state']=='current' or x['material_type']=='unknown' for x in planned))
+                if staging or (pending and not switch and not publish_known_subset):
                     for item in planned:
                         item['artifact_state']='superseded'
                         if staging:item['provenance']['supplement_operation_id']=payload['stage']['operation_id']
@@ -399,18 +436,29 @@ class MaterialService:
                     stored=self._insert(conn,p['id'],item,mid);output['material_ids'].append(stored['material_id'])
                     if stored['artifact_state']=='current':new_current.append(mid)
                 if new_current:
-                    if switch:
+                    # Activate the batch pins for both a full switch and an
+                    # approved known-subset publication; otherwise _valid would
+                    # hide the newly current materials because their pins remain
+                    # pending.  Only a full switch retires the old current set.
+                    if switch or publish_known_subset:
                         conn.execute(update(files).where(files.c.id.in_(list(snapshot['pins'])),files.c.active_state=='pending').values(active_state='active'))
+                    if switch:
                         self._retire(conn,p['id'],[r['id'] for r in old])
                     output['invalidation']=self._invalidate(conn,p, [r['id'] for r in old] if switch else [], 'material_extraction')
                     output['published_current']=True
                     output['published_input_revision']=p['input_revision']+1
-                elif not staging:output['_task_error']={'code':'MATERIAL_EXTRACTION_INCOMPLETE' if any(x['material_type']!='unknown' for x in planned) else 'INPUT_NOT_READY','message':'未知/未处理图像或不完整新产物未替换当前集合'}
+                elif not staging:
+                    unknown_count=sum(1 for x in planned if x['material_type']=='unknown')
+                    message='未知/未处理图像或不完整新产物未替换当前集合'
+                    if pending:message+='；批次文件仍待启用'
+                    if unknown_count:message+=f'；{unknown_count} 个候选标记为 unknown'
+                    output['_task_error']={'code':'MATERIAL_EXTRACTION_INCOMPLETE' if any(x['material_type']!='unknown' for x in planned) else 'INPUT_NOT_READY','message':message}
                 output['current_material_ids']=new_current
                 output['unpublished_material_ids']=[mid for mid in output['material_ids'] if mid not in new_current]
                 output['partial']=bool(output['unpublished_material_ids']) or not coverage['complete']
                 if new_current and output['partial']:
-                    output['_task_error']={'code':'MATERIAL_EXTRACTION_INCOMPLETE','message':'仅发布待复核的部分产物，未处理/未知部分保留历史'}
+                    output['_task_error']={'code':'MATERIAL_EXTRACTION_INCOMPLETE','message':
+                        f'仅发布 {len(new_current)} 个可核验材料；{len(output["unpublished_material_ids"])} 个未知/未就绪候选仅保留历史，待人工处理'}
                 if staging:
                     output.update(staging_ready=switch,staged_material_ids=output['material_ids'],partial=not switch)
                     if not switch:output['_task_error']={'code':'MATERIAL_EXTRACTION_INCOMPLETE','message':'暂存提取未完整覆盖或分类未知，旧有效集合保持'}

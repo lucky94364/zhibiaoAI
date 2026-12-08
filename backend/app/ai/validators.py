@@ -50,9 +50,21 @@ def refs(references, context, allowed=None, path=()):
     for index,ref in enumerate(references):
         block = context.blocks.get(ref['block_id'])
         if not block or (allowed is not None and ref['block_id'] not in allowed) or ref['quote'] not in block['text']:
-            invalid('原文引用不存在、超范围或摘录不匹配', {'path':[*path,index]})
+            details={'path':[*path,index], 'block_id':ref.get('block_id')}
+            if not block:
+                details['reason']='unknown_block'
+            elif allowed is not None and ref['block_id'] not in allowed:
+                details['reason']='outside_allowed_blocks'
+            else:
+                details['reason']='quote_mismatch'
+            if block:
+                details.update(block_method=block['method'],block_file_id=block['file_id'],
+                               block_page_index=block['page_index'])
+            invalid('原文引用不存在、超范围或摘录不匹配', details)
         if ref.get('source_method', block['method']) != block['method']:
-            invalid('来源方法伪装')
+            invalid('来源方法伪装', {'path':[*path,index],'block_id':ref.get('block_id'),
+                'reason':'source_method_mismatch','claimed_method':ref.get('source_method'),
+                'block_method':block['method']})
         if getattr(context, 'source_kind', None) == 'tender' and block.get('page_index') is None:
             invalid('招标引用没有可靠物理页码')
         ref['source_method'] = block['method']
@@ -140,58 +152,91 @@ def materials(data, context, request, delivered):
             if fact['field_key'] not in allowed_fields:
                 invalid('字段未在当前类别定义',{'path':['material_candidates',candidate_index,'facts',fact_index,'field_key'],'allowed_fields':list(allowed_fields)})
             ref_path=['material_candidates',candidate_index,'facts',fact_index,'source_refs']
-            try:
-                refs(fact['source_refs'], context, bids, path=ref_path)
-            except DomainError:
+            valid_refs, mismatched = [], []
+            # A candidate can legitimately cover several files/pages.  For an OCR
+            # block that the model forgot to list in source_block_ids, compare the
+            # block with the candidate's actual file/pages before rejecting it.
+            candidate_pages={(context.assets[aid]['file_id'],context.assets[aid]['page_index'])
+                             for aid in aids if aid in context.assets}
+            candidate_pages|={(context.blocks[bid]['file_id'],context.blocks[bid]['page_index'])
+                              for bid in bids if bid in context.blocks}
+            for ref_index, ref in enumerate(fact['source_refs']):
+                block = context.blocks.get(ref.get('block_id'))
+                if not block or ref.get('block_id') not in bids:
+                    if (block and block['method']=='ocr' and block['file_id'] is not None
+                            and block['page_index'] is not None
+                            and (block['file_id'],block['page_index']) in candidate_pages):
+                        # This is a bookkeeping omission, not a new evidence
+                        # source: the block is on a page the candidate already
+                        # covers.  Adopt it into the candidate allowlist so the
+                        # published material retains a traceable source.  A
+                        # native block or a block from another file/page still
+                        # fails closed below.
+                        candidate['source_block_ids'].append(block['block_id'])
+                        bids.add(block['block_id'])
+                        candidate_blocks.add(block['block_id'])
+                        candidate.setdefault('questions', [])
+                        question=('OCR 原文引用块未列入候选来源，已按同一文件同一页自动补入候选；'
+                                  '该事实仍需人工复核。')
+                        if question not in candidate['questions']:
+                            candidate['questions'].append(question)
+                    else:
+                        details={'path':[*ref_path,ref_index],
+                                 'block_id':ref.get('block_id'),
+                                 'reason':'unknown_block' if not block else 'outside_candidate'}
+                        if block:
+                            details.update(block_method=block['method'],
+                                           block_file_id=block['file_id'],
+                                           block_page_index=block['page_index'])
+                        invalid('原文引用不存在、超范围或摘录不匹配',details)
+                if ref.get('source_method', block['method']) != block['method']:
+                    invalid('来源方法伪装', {'path':[*ref_path,ref_index],
+                        'block_id':ref.get('block_id'),'claimed_method':ref.get('source_method'),
+                        'block_method':block['method']})
+                if ref['quote'] not in block['text']:
+                    mismatched.append((ref_index, ref, block))
+                else:
+                    ref['source_method'] = block['method']
+                    valid_refs.append(ref)
+            if mismatched:
+                dropped = len(mismatched)
                 # OCR is an auxiliary locator, not the only way to read a
-                # low-quality image. When the model also supplies a validated
-                # visual observation, an OCR citation that cannot be traced
-                # exactly must not fabricate a quote or block the whole material.
-                # Drop only the untraceable refs, keep the visual evidence and
-                # record the degradation for human review. No visual evidence
-                # means the original strict error still fails closed.
+                # low-quality image.  A visual observation or another valid
+                # native/OCR citation can carry the fact; drop only the
+                # untraceable refs and record the degradation for review.
                 if fact.get('visual_refs'):
-                    valid_refs, dropped = [], 0
-                    for ref_index, ref in enumerate(fact['source_refs']):
-                        # A fabricated block id is not an OCR-quality issue; it must
-                        # keep failing closed even when a visual observation exists.
-                        if ref.get('block_id') not in context.blocks:
-                            raise
-                        try:
-                            refs([ref], context, bids, path=[*ref_path,ref_index])
-                        except DomainError:
-                            dropped += 1
-                        else:
-                            valid_refs.append(ref)
-                    if not dropped:
-                        raise
                     fact['source_refs'] = valid_refs
                     question = ('原文引用无法逐字核验，已改用页面视觉观察作为该字段来源；'
                                 f'未把 OCR 文字当作证明，保留待复核（丢弃 {dropped} 条不可核验引用）。')
-                elif len(fact['source_refs']) > 1:
-                    # A dense page can produce one good citation plus an extra
-                    # paraphrased/duplicated one. The extra ref must not force
-                    # the reviewer to lose an otherwise traceable fact. Keep
-                    # only refs that pass the same strict substring check; if
-                    # none survives, fail closed exactly as before. Unknown
-                    # block ids still fail closed rather than being hidden.
-                    valid_refs, dropped = [], 0
-                    for ref_index, ref in enumerate(fact['source_refs']):
-                        if ref.get('block_id') not in context.blocks:
-                            raise
-                        try:
-                            refs([ref], context, bids, path=[*ref_path,ref_index])
-                        except DomainError:
-                            dropped += 1
-                        else:
-                            valid_refs.append(ref)
-                    if not valid_refs or not dropped:
-                        raise
+                elif valid_refs:
+                    # Dense pages can produce one good citation plus an extra
+                    # paraphrased/duplicated one.  Keep the traceable fact and
+                    # let the reviewer see that a ref was discarded.
                     fact['source_refs'] = valid_refs
                     question = ('模型返回了多条原文引用，其中部分无法逐字核验，已丢弃不可核验项并保留可核验来源；'
                                 f'该字段仍需人工复核（保留 {len(valid_refs)} 条，丢弃 {dropped} 条）。')
+                elif all(block['method'] == 'ocr' for _, _, block in mismatched):
+                    # A scanned page may have image evidence that the OCR text
+                    # cannot reproduce verbatim.  Do not turn that OCR defect
+                    # into a whole-batch failure: keep the values for human
+                    # review, empty the false citation and downgrade the claim.
+                    fact['source_refs'] = []
+                    if fact['extraction_state'] == 'clear':
+                        fact['extraction_state'] = 'unclear'
+                    question = ('OCR 原文引用无法逐字核验，已丢弃该引用并将字段降级为 unclear；'
+                                f'未把 OCR 错字或补写文字当作证明，保留待人工核对（丢弃 {dropped} 条）。')
                 else:
-                    raise
+                    # A native-text citation that cannot be found verbatim is
+                    # not OCR noise.  With no surviving visual/valid reference,
+                    # preserve the original fail-closed behavior.  Identify the
+                    # exact block and page so the operator can fix the model
+                    # response instead of guessing from a bare array path.
+                    bad_index,bad_ref,bad_block=mismatched[0]
+                    invalid('原文引用不存在、超范围或摘录不匹配', {
+                        'path':[*ref_path,bad_index], 'block_id':bad_ref.get('block_id'),
+                        'reason':'quote_mismatch', 'block_method':bad_block['method'],
+                        'block_file_id':bad_block['file_id'],
+                        'block_page_index':bad_block['page_index']})
                 candidate.setdefault('questions', [])
                 if question not in candidate['questions']:
                     candidate['questions'].append(question)
@@ -211,33 +256,81 @@ def materials(data, context, request, delivered):
                         'fact_state':fact['extraction_state'],
                         'rule':'引用unclear/conflicting观察的事实不能clear；保留不确定性，不可删除相关依据或将观察强改clear'})
             if fact['extraction_state']=='clear' and (fact['raw_value'] is not None or fact['normalized_value'] is not None) and not (fact['source_refs'] or fact.get('visual_refs')):
-                # A clear value is a claim that can be used as evidence.  It may
-                # not be accepted without provenance, otherwise the server would
-                # turn a model guess into a citable fact.  An unclear/conflicting
-                # value may stay description-only with empty refs; material
-                # publication marks it needs_review and WF03 cannot pass on it.
-                invalid('清晰事实缺少来源', {
-                    'path':['material_candidates',candidate_index,'facts',fact_index],
-                    'fact_extraction_state':fact['extraction_state'],
-                    'source_ref_count':len(fact['source_refs']),
-                    'visual_ref_count':len(fact.get('visual_refs', [])),
-                    'observation_count':len(data['visual_observations'])})
+                # A clear value is a claim that can be used as evidence.  If the
+                # model supplied neither a native-text citation nor a visual
+                # observation, keep it as an explicitly unclear review row
+                # instead of failing the entire material batch.  It remains
+                # unusable for WF03 and cannot become a pass without human
+                # confirmation.
+                fact['extraction_state'] = 'unclear'
+                candidate.setdefault('questions', [])
+                question = ('清晰事实缺少可核验来源，已降级为 unclear；保留原值供人工核对，'
+                            '不得作为通过依据。')
+                if question not in candidate['questions']:
+                    candidate['questions'].append(question)
+    # OCR blocks are auxiliary context.  If the model omitted one, record it as
+    # unclassified instead of rejecting the entire material; native-text blocks
+    # still require an explicit destination so a real text gap cannot hide.
     data['unclassified_block_ids'] = dedupe(data['unclassified_block_ids'])
     unclassified = set(data['unclassified_block_ids'])
-    if unclassified & candidate_blocks or unclassified | candidate_blocks != set(context.blocks):
-        invalid('材料原文去向不完整',{'path':['unclassified_block_ids'],'missing_block_ids':sorted(set(context.blocks)-unclassified-candidate_blocks),'overlap_block_ids':sorted(unclassified & candidate_blocks),'rule':'每个输入块须归属候选或unclassified，二者互斥；不要删除无法归属块'})
+    if not unclassified <= set(context.blocks):
+        invalid('材料原文去向不完整', {'path':['unclassified_block_ids'],
+            'missing_block_ids':sorted(unclassified-set(context.blocks)),'rule':'未分类块必须来自本次输入'})
+    overlap=unclassified & candidate_blocks
+    if overlap:
+        blocking_overlap={bid for bid in overlap if context.blocks[bid]['method']!='ocr'}
+        if blocking_overlap:
+            invalid('材料原文去向不完整', {'path':['unclassified_block_ids'],
+                'overlap_block_ids':sorted(blocking_overlap),'reason':'native_overlap',
+                'rule':'每个输入块须归属候选或unclassified，二者互斥；OCR 重叠可自动按候选归属处理'})
+        # OCR can be both a useful locator for a candidate and auxiliary page
+        # context.  The candidate wins because it is the stronger, published
+        # provenance; remove it from unclassified and expose the reconciliation.
+        unclassified-=overlap
+        data['unclassified_block_ids']=[bid for bid in data['unclassified_block_ids'] if bid not in overlap]
+        data.setdefault('questions',[])
+        question=(f'{len(overlap)} 个 OCR 块同时出现在候选来源和未归类列表中，'
+                  '已按候选归属处理并保留人工复核，未阻断材料发布。')
+        if question not in data['questions']:
+            data['questions'].append(question)
+    missing = set(context.blocks) - unclassified - candidate_blocks
+    missing_ocr = {bid for bid in missing if context.blocks[bid]['method'] == 'ocr'}
+    unclassified |= missing_ocr
+    missing -= missing_ocr
+    if missing:
+        invalid('材料原文去向不完整', {'path':['unclassified_block_ids'],
+            'missing_block_ids':sorted(missing),
+            'rule':'原生文字块须归属候选或unclassified；OCR未归类作为辅助上下文保留'})
+    data['unclassified_block_ids'] = dedupe(data['unclassified_block_ids'] + sorted(missing_ocr))
+    accepted_suggestions=[]
     for suggestion_index,suggestion in enumerate(data.get('group_suggestions', [])):
-        suggestion['member_block_ids'] = dedupe(suggestion.get('member_block_ids', []))
-        suggestion['member_asset_ids'] = dedupe(suggestion.get('member_asset_ids', []))
-        bids = set(suggestion['member_block_ids'])
-        aids = set(suggestion['member_asset_ids'])
-        if not bids <= candidate_blocks or not aids <= candidate_assets:
-            invalid('归组成员不能定位到候选')
-        members = {i for i, c in enumerate(data['material_candidates']) if bids & set(c['source_block_ids']) or aids & set(c.get('visual_asset_ids', []))}
-        if len(bids) + len(aids) < 2 or len(members) < 2 or not (suggestion['source_refs'] or suggestion.get('visual_refs')):
-            invalid('归组至少两个独立候选并有依据',{'path':['group_suggestions',suggestion_index], 'rule':'明确member_block_ids或member_asset_ids定位至少两个不同候选；source_refs不是成员列表；没有逻辑证据关系则不建议归组'})
-        refs(suggestion['source_refs'], context, bids)
-        visual(suggestion.get('visual_refs', []))
+        try:
+            suggestion['member_block_ids'] = dedupe(suggestion.get('member_block_ids', []))
+            suggestion['member_asset_ids'] = dedupe(suggestion.get('member_asset_ids', []))
+            bids = set(suggestion['member_block_ids'])
+            aids = set(suggestion['member_asset_ids'])
+            if not bids <= candidate_blocks or not aids <= candidate_assets:
+                invalid('归组成员不能定位到候选',{'path':['group_suggestions',suggestion_index,'member_block_ids']})
+            members = {i for i, c in enumerate(data['material_candidates']) if bids & set(c['source_block_ids']) or aids & set(c.get('visual_asset_ids', []))}
+            if len(bids) + len(aids) < 2 or len(members) < 2 or not (suggestion['source_refs'] or suggestion.get('visual_refs')):
+                invalid('归组至少两个独立候选并有依据',{'path':['group_suggestions',suggestion_index], 'rule':'明确member_block_ids或member_asset_ids定位至少两个不同候选；source_refs不是成员列表；没有逻辑证据关系则不建议归组'})
+            refs(suggestion['source_refs'], context, bids,
+                 path=['group_suggestions',suggestion_index,'source_refs'])
+            visual(suggestion.get('visual_refs', []))
+        except DomainError as error:
+            # Grouping is advisory; it must never reject otherwise usable
+            # material extraction.  Drop only the suggestion and tell the
+            # reviewer why, preserving all candidates and facts.
+            if error.code != 'AI_OUTPUT_INVALID':
+                raise
+            data.setdefault('questions',[])
+            question=(f'归组建议 {suggestion_index+1} 未通过来源或成员校验，已丢弃该建议，'
+                      f'不影响材料提取；需人工判断是否归组（{error.message}）。')
+            if question not in data['questions']:
+                data['questions'].append(question)
+            continue
+        accepted_suggestions.append(suggestion)
+    data['group_suggestions']=accepted_suggestions
     return data
 
 

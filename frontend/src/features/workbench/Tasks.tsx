@@ -27,7 +27,7 @@ const JOB_ERROR_TEXT: Record<string, string> = {
   FILE_UNSUPPORTED: "暂不支持这种文件格式，请上传 PDF、Word 或图片。",
   FILE_TOO_LARGE: "文件太大，暂时无法处理。可以压缩或拆分后再上传。",
   MATERIAL_EXTRACTION_INCOMPLETE:
-    "材料没有全部识别完整，系统没有用不完整的结果覆盖现有材料。可以重试，或先检查文件是否清晰、页数是否完整。",
+    "材料没有全部识别完整：已识别的部分可能已作为待复核材料保留，未知或未处理部分只留历史。可以查看当前材料并重试剩余文件，或先检查文件是否清晰、页数是否完整。",
   INPUT_NOT_READY: "这份文件的文字或图片还没准备好，暂时不能提取。请等识别完成后再试。",
   AI_OUTPUT_INVALID: "识别结果没有通过校验，这次没有采用。可以重试。",
   AI_UPSTREAM_FAILED: "识别服务暂时没有返回可用结果，请稍后重试。",

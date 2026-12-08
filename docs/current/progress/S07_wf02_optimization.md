@@ -516,3 +516,38 @@ Headless Chrome 实际渲染校验（`--dump-dom`，非仅构建）：证据清�
 - 无头 Chromium 实际渲染材料库：勾选文件后“按文件夹各作为一份材料”默认选中；勾选“这些文件是同一套材料”后文件夹选项禁用；关闭文件夹选项后提示改为“逐份识别”。只做了界面状态检查，没有提交新的提取任务或修改项目数据。
 
 限制：文件夹只提供默认边界，不能保证真实模型一定正确拆分或合并；未用新的真实模型批次重跑 47 张材料，不能把本次测试当作业务准确率或全量验收。材料组仍须人工确认，不能由文件夹或包名自动创建。
+
+## 2026-12-07 方案 B：OCR 降为辅助证据，降低整批失败
+
+用户确认采用方案 B：OCR 仍参与阅读，但不再承担“每个事实必须能逐字回引”的证明责任；扫描件以页面图像/视觉观察为主，原生文字继续严格逐字引用。同步检查“关闭 OCR 开关”后决定**暂不做该开关**：当前 `ZB_OCR_PROVIDER=none` 会让图片页进入 `TEXT_COVERAGE_UNRESOLVED`、解析变 `partial`，进而阻断材料选择、扫描招标提取和补材，不是“关闭后仍正常”的产品级能力；改造成跨解析、招标、材料、核验、补材和前端的改造，超出本轮授权。
+
+实现：
+
+- `wf02.txt`：来源优先级改为原生文字逐字引用、视觉观察或确实逐字匹配的 OCR；OCR 不再是必填项；扫描件优先写视觉观察；`clear` 无任何来源时要求模型改为 `unclear`；OCR 未归类可作为辅助上下文，不再要求为了“完整率”硬塞；原生文字仍不能漏。
+- `validators.materials`：先逐条检查来源范围和方法伪装，伪造/越界块仍硬失败；原生文字引用仍按连续子串校验；OCR 引用无法逐字核验时，若有视觉观察或另一条有效引用，只丢弃坏引用并留复核问题；若只有 OCR 坏引用，事实降级为 `unclear`、清空假引用，不再让整批 WF02 失败；原生文字坏引用没有任何有效来源时仍失败。
+- 清晰事实无 `source_refs`/`visual_refs` 时，不再报 `清晰事实缺少来源` 导致整批失败，而是保留原值、置为 `unclear` 并追加复核问题；该事实不能支撑 WF03 通过。
+- OCR 未归类块由校验器自动补入 `unclassified_block_ids`；材料覆盖率新增 `ocr_unclassified_block_ids`/`blocking_unclassified_block_ids`。只有原生文字未归类才阻断 `coverage.complete`，OCR 未归类保留提示并强制 `needs_review`，不影响图片覆盖、未解决资产和页就绪的严格判断。
+- 材料状态新增“仅 OCR 来源不能自动 usable”：视觉来源原本已强制 `needs_review`，现在纯 OCR 来源同样保持 `needs_review`，直到人工确认；人工确认/修订路径的既有 `human_verified` 门槛不变。
+- 弱的新提取不能静默替换人工确认的 `usable`：旧当前集合中存在 `usable`、而新批次不能全部达到 `usable` 时，不切换当前集合，新产物只留历史，任务明确 `MATERIAL_EXTRACTION_INCOMPLETE`，避免自动降级覆盖人工确认结果。
+
+测试与边界：
+
+- `backend/.venv/bin/python -m pytest backend/tests/test_s07.py -q`：**70 passed, 1 warning**。
+- `backend/.venv/bin/python -m pytest backend/tests/test_s05.py -q`：**65 passed, 1 warning**（提示词装配未破坏）。
+- 全量 `backend/.venv/bin/python -m pytest backend/tests -q`：**280 passed, 1 skipped, 1 warning in 103.12s**。
+- `python3 docs/current/design_source/validate_documentation.py`：通过。
+- 新增/调整用例覆盖：清晰事实无来源降级、OCR 坏引用无视觉时降级、原生文字坏引用仍失败、OCR 未归类不阻断发布、弱批次不替换 usable；视觉坏块、伪造 block id、越界区域等既有硬失败用例保留。
+
+限制：以上为显式模拟语义和确定性边界测试，不是真实模型业务准确率验收；未重新跑 47 张真实材料，未启用 OCR 开关，也没有把 OCR 未归类、视觉观察或人工确认写成自动通过。材料仍须人工复核，WF03 仍须满足 `usable`/人工确认门槛。
+
+## 2026-12-08 真实失败复盘后的五项容错
+
+背景：真实项目 `PRJ-69dbfa1b-20b1-470e-ab89-f12552bc4482` 在 2026-12-08 的 7 次材料任务中 5 次失败。失败并非单一 OCR 错字：两个任务在候选事实引用处报 `原文引用不存在、超范围或摘录不匹配`；一个任务的 32 个候选因 1 个 unknown 导航页和 pending 文件被整批置为 superseded；两个任务分别因可选归组建议、10 个 OCR 块同时进入候选与 unclassified 而失败。逐任务证据保留在上轮分析记录中。
+
+实现（详见 [S07](S07.md) 同日增补）：
+
+- `backend/app/ai/validators.py`：候选引用错误增加精确诊断；同页 OCR 漏列可补入；OCR 重叠按候选消解；归组建议校验失败改为丢弃建议并生成复核问题；`refs()` 也带块级诊断。
+- `backend/app/services/materials.py`：首次批次在覆盖完整、无旧 current、仅 unknown 不可发布时，发布已知子集并保留 unknown 历史；任务仍标记不完整。旧 current 仍优先，弱批次不替换。
+- `backend/app/ai/prompts/wf02.txt`：明确不要依赖同页补全、不要重复归类、归组不合法会被丢弃，以及首轮 unknown 页面只留历史、部分发布不等于全批通过。
+
+验证：S07 **77 passed**；全量 **287 passed, 1 skipped, 1 warning in 96.93s**；`npm --prefix frontend run build` 通过；文档校验通过。未重跑真实 40 页批次，未修改 OCR 开关，未提交或部署。

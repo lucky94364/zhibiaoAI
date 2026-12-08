@@ -164,7 +164,7 @@ Scope 对齐 requirement_domains 和 selection_mode。labels/chapters 作为模�
 - POST `/materials/{id}/corrections`：MaterialCorrectionRequest，fact/source 必须属于当前材料，返回新事实及 manual_correction 来源的新材料。
 - POST `/projects/{id}/material-groups`：MaterialGroupRequest，人工确认来源关系，模型建议不会自动调用。兼容新增可选 supersedes_material_id，供关系修订；旧组必须当前，禁止引用被替代组或其上级。duplicate_views 必须有组内 canonical，其他关系不接受 canonical。
 
-任务 output 保留 call 的 provider/is_simulated、coverage 的逐页 image_state/ocr_state/model_state、实际交付图像指纹、processed/unresolved 和 unclassified、questions、未确认 group_suggestions，以及 current/unpublished_material_ids。部分发布与技术失败分别记录，不能只看技术任务状态推断材料缺失。来源通过现有文件详情/历史 parse_job_id 与页面 API 定位；visual_observation 与 manual_correction 方法显式区分 OCR。
+任务 output 保留 call 的 provider/is_simulated、coverage 的逐页 image_state/ocr_state/model_state、实际交付图像指纹、processed/unresolved 和 unclassified、questions、未确认 group_suggestions，以及 current/unpublished_material_ids。部分发布与技术失败分别记录，不能只看技术任务状态推断材料缺失。来源通过现有文件详情/历史 parse_job_id 与页面 API 定位；visual_observation 与 manual_correction 方法显式区分 OCR。 引用校验失败时 `error.details.attempts` 保留失败尝试的 `path`、`block_id`、`reason`、`block_method`、`block_file_id`、`block_page_index`，便于定位候选/事实/引用；不返回 quote 或原文。
 
 所有人工变动递增 input_revision 并保存 invalidation，核验/局部重检仍未实现。没有开放任意客户端视觉观察上传、结果确认改结论或替换旧文件的旁路。机器契约保持2.1.1，仅增加组修订的可选属性；当前前端原型未接线。
 

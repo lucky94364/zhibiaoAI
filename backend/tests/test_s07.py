@@ -183,8 +183,8 @@ def test_unclear_fact_may_be_description_only_and_stays_unusable(material_inputs
         assert item['facts'][0]['extraction_state']=='unclear'
 
 
-def test_clear_fact_without_any_source_still_fails(material_inputs):
-    """A clear claim must stay traceable even when its prose description exists."""
+def test_clear_fact_without_any_source_degrades_to_unclear(material_inputs):
+    """A model-only clear claim stays visible but cannot be used as evidence."""
     case=material_inputs
     def clear_without_source(data,payload):
         for candidate in data['material_candidates']:
@@ -193,9 +193,13 @@ def test_clear_fact_without_any_source_still_fails(material_inputs):
                 fact['source_refs']=[];fact['visual_refs']=[];fact['extraction_state']='clear'
     accepted,_=accept(case);run(case,Adapter(clear_without_source))
     job=JobStore(case[0][0]).get(accepted['job_id'])
-    assert job['state']=='failed',job
-    assert job['error']['code']=='AI_OUTPUT_INVALID'
-    assert not listing(case)['items']
+    assert job['state']=='succeeded',job
+    items=listing(case)['items'];assert len(items)==3
+    for item in items:
+        assert item['extraction_state']=='needs_review'
+        assert item['facts'] and all(f['extraction_state']=='unclear' for f in item['facts'])
+        assert all(f['source_refs']==[] for f in item['facts'])
+        assert any('清晰事实缺少可核验来源' in q for q in item['questions'])
 
 
 def test_duplicate_fact_field_is_conflicting_not_a_batch_failure(material_inputs):
@@ -276,8 +280,8 @@ def test_one_untraceable_extra_ref_keeps_traceable_fact(material_inputs):
         assert any('多条原文引用' in q for q in item['questions'])
 
 
-def test_untraceable_ocr_reference_without_visual_still_fails(material_inputs):
-    """Removing OCR strictness must not permit a fact with no traceable evidence at all."""
+def test_untraceable_native_reference_without_visual_still_fails(material_inputs):
+    """Native text remains strict: a bad quote with no visual fallback fails closed."""
     case=material_inputs
     def add_untraceable_ref_no_visual(data,payload):
         assert payload['blocks']
@@ -292,6 +296,163 @@ def test_untraceable_ocr_reference_without_visual_still_fails(material_inputs):
     assert job['state']=='failed',job
     assert job['error']['code']=='AI_OUTPUT_INVALID'
     assert not listing(case)['items']
+
+
+def test_untraceable_ocr_reference_without_visual_degrades_to_unclear(material_inputs):
+    """An OCR-only quote that cannot be traced stays reviewable, not batch-fatal."""
+    db,client,settings=material_inputs[0];pid=material_inputs[1]
+    # Make the retained source rows genuinely OCR; the fixture normally parses
+    # with OCR off, but the degradation rule must not depend on that test setup.
+    with db.transaction() as c:
+        c.execute(update(source_blocks).where(source_blocks.c.project_id==pid).values(method='ocr'))
+    def degrade(data,payload):
+        targets=[candidate for candidate in data['material_candidates'] if candidate['source_block_ids']]
+        assert targets
+        for candidate in targets:
+            for fact in candidate['facts']:
+                fact['source_refs']=[{'block_id':candidate['source_block_ids'][0],'quote':'OCR-NOT-PRESENT'}]
+                fact['visual_refs']=[]
+    accepted,_=accept(material_inputs);run(material_inputs,Adapter(degrade))
+    job=JobStore(db).get(accepted['job_id'])
+    assert job['state']=='succeeded',job
+    items=listing(material_inputs)['items'];assert len(items)==3
+    degraded=[f for item in items for f in item['facts'] if f['field_key']=='entity_name' and not f['source_refs']]
+    assert degraded and all(f['extraction_state']=='unclear' for f in degraded)
+    assert any('OCR 原文引用无法逐字核验' in q for item in items for q in item['questions'])
+    assert all(item['extraction_state']=='needs_review' for item in items)
+
+
+def test_omitted_ocr_block_is_advisory_not_a_publication_blocker(material_inputs):
+    """OCR unclassified is visible in coverage and review, but not a hard gate."""
+    db,client,settings=material_inputs[0];pid=material_inputs[1]
+    with db.engine.connect() as c:
+        block=c.execute(select(source_blocks).where(source_blocks.c.project_id==pid)).mappings().first()
+    assert block
+    with db.transaction() as c:
+        c.execute(update(source_blocks).where(source_blocks.c.id==block['id']).values(method='ocr'))
+    def omit_ocr(data,payload):
+        for candidate in data['material_candidates']:
+            candidate['source_block_ids']=[bid for bid in candidate['source_block_ids'] if bid!=block['id']]
+        data['unclassified_block_ids']=[]
+    accepted,_=accept(material_inputs);run(material_inputs,Adapter(omit_ocr))
+    job=JobStore(db).get(accepted['job_id'])
+    assert job['state']=='succeeded',job
+    coverage=job['output']['coverage']
+    assert block['id'] in coverage['ocr_unclassified_block_ids']
+    assert coverage['complete'] is True
+    assert coverage['all_blocks_classified'] is False
+    assert any('OCR 块未归属' in q for q in job['output']['questions'])
+    items=listing(material_inputs)['items'];assert items and all(i['extraction_state']=='needs_review' for i in items)
+
+
+def test_same_page_ocr_block_omitted_from_candidate_is_adopted(material_inputs):
+    """A same-page OCR locator is bookkeeping, not a foreign evidence source."""
+    case=material_inputs;(db,_,_),_,ids=case
+    with db.engine.begin() as c:
+        c.execute(update(source_blocks).where(source_blocks.c.project_id==case[1]).values(method='ocr'))
+    seen={}
+    def omit_and_cite(data,payload):
+        candidate=next(c for c in data['material_candidates'] if c['source_block_ids'])
+        target_id=candidate['source_block_ids'][0]
+        hit=next(b for b in payload['blocks'] if b['block_id']==target_id)
+        candidate['source_block_ids']=[bid for bid in candidate['source_block_ids'] if bid!=target_id]
+        candidate['facts'][0]['source_refs']=[{'block_id':target_id,'quote':hit['text']}]
+        candidate['facts'][0]['visual_refs']=[]
+        seen['target_id']=target_id
+    accepted,_=accept(case);run(case,Adapter(omit_and_cite))
+    job=JobStore(db).get(accepted['job_id'])
+    assert job['state']=='succeeded',job
+    item=next(i for i in listing(case)['items'] if seen['target_id'] in i['source_block_ids'])
+    assert seen['target_id'] in item['source_block_ids']
+    assert item['facts'][0]['source_refs'][0]['block_id']==seen['target_id']
+    assert any('自动补入候选' in q for q in item['questions'])
+    assert item['extraction_state']=='needs_review'
+
+
+@pytest.mark.parametrize('mode,method',[('unknown',None),('native','native_text')])
+def test_scope_relaxation_never_adopts_unknown_or_native(material_inputs,mode,method):
+    """Unknown ids and native blocks stay fail-closed, with actionable diagnostics."""
+    case=material_inputs;(db,_,_),_,ids=case
+    if method:
+        with db.engine.begin() as c:
+            c.execute(update(source_blocks).where(source_blocks.c.project_id==case[1]).values(method=method))
+    seen={}
+    def cite_invalid(data,payload):
+        candidate_index=next(i for i,c in enumerate(data['material_candidates']) if c['source_block_ids'])
+        candidate=data['material_candidates'][candidate_index]
+        if mode=='unknown':
+            target_id='BLK-NOT-FOUND';quote='NOT-PRESENT'
+        else:
+            target_id=candidate['source_block_ids'][0]
+            quote=next(b for b in payload['blocks'] if b['block_id']==target_id)['text']
+            candidate['source_block_ids']=[bid for bid in candidate['source_block_ids'] if bid!=target_id]
+        candidate['facts'][0]['source_refs']=[{'block_id':target_id,'quote':quote}]
+        candidate['facts'][0]['visual_refs']=[]
+        seen.update(target_id=target_id,candidate_index=candidate_index)
+    accepted,_=accept(case);run(case,Adapter(cite_invalid))
+    job=JobStore(db).get(accepted['job_id'])
+    assert job['state']=='failed' and job['error']['code']=='AI_OUTPUT_INVALID',job
+    details=job['error']['details']['attempts'][0]
+    assert details['block_id']==seen['target_id']
+    assert details['path']==['material_candidates',seen['candidate_index'],'facts',0,'source_refs',0]
+    if mode=='unknown':
+        assert details['reason']=='unknown_block'
+    else:
+        assert details['reason']=='outside_candidate' and details['block_method']==method
+    assert not listing(case)['items']
+
+
+def test_ocr_overlap_between_candidate_and_unclassified_is_reconciled(material_inputs):
+    """The candidate owns a duplicated OCR block; remove the duplicate bookkeeping row."""
+    case=material_inputs;(db,_,_),_,ids=case
+    with db.engine.begin() as c:
+        c.execute(update(source_blocks).where(source_blocks.c.project_id==case[1]).values(method='ocr'))
+    seen={}
+    def duplicate(data,payload):
+        candidate=next(c for c in data['material_candidates'] if c['source_block_ids'])
+        target=candidate['source_block_ids'][0]
+        data['unclassified_block_ids']=[target]
+        seen['target_id']=target
+    accepted,_=accept(case);run(case,Adapter(duplicate))
+    job=JobStore(db).get(accepted['job_id'])
+    assert job['state']=='succeeded',job
+    assert job['output']['coverage']['complete'] is True
+    assert seen['target_id'] not in job['output']['coverage']['unclassified_block_ids']
+    assert any('同时出现在候选来源' in q for q in job['output']['questions'])
+    assert len(listing(case)['items'])==3
+
+
+def test_native_overlap_between_candidate_and_unclassified_still_fails(material_inputs):
+    """Native text cannot be both published evidence and unclassified context."""
+    case=material_inputs;(db,_,_),_,ids=case
+    with db.engine.begin() as c:
+        c.execute(update(source_blocks).where(source_blocks.c.project_id==case[1]).values(method='native_text'))
+    def duplicate(data,payload):
+        candidate=next(c for c in data['material_candidates'] if c['source_block_ids'])
+        data['unclassified_block_ids']=[candidate['source_block_ids'][0]]
+    accepted,_=accept(case);run(case,Adapter(duplicate))
+    job=JobStore(db).get(accepted['job_id'])
+    assert job['state']=='failed' and job['error']['code']=='AI_OUTPUT_INVALID',job
+    details=job['error']['details']['attempts'][0]
+    assert details['reason']=='native_overlap'
+    assert details['overlap_block_ids']
+
+
+def test_invalid_group_suggestion_is_dropped_without_blocking_materials(material_inputs):
+    """Grouping is advisory; one bad suggestion cannot reject the extraction batch."""
+    case=material_inputs
+    def bad_group(data,payload):
+        first,second=data['material_candidates'][:2]
+        data['group_suggestions']=[{
+            'member_block_ids':[], 'member_asset_ids':[first['visual_asset_ids'][0],second['visual_asset_ids'][0]],
+            'relation_kind':'same_document','reason':'仅模拟错误归组建议',
+            'source_refs':[{'block_id':'BLK-NOT-FOUND','quote':'NOT-PRESENT'}],'visual_refs':[]}]
+    accepted,_=accept(case);run(case,Adapter(bad_group))
+    job=JobStore(case[0][0]).get(accepted['job_id'])
+    assert job['state']=='succeeded',job
+    assert job['output']['group_suggestions']==[]
+    assert any('归组建议 1 未通过' in q and '已丢弃' in q for q in job['output']['questions'])
+    assert len(listing(case)['items'])==3
 
 
 def test_default_unseen_mock_keeps_unknown_not_current(material_inputs):
@@ -363,6 +524,25 @@ def test_field_confirmation_appends_human_source_and_promotes_only_when_gate_pas
     assert usable['provenance']['origin_kind']=='manual_confirmation'
     assert usable['material_id'] in {m['material_id'] for m in client.get(f'/api/v1/projects/{pid}/materials').json()['items']}
     assert service(case).evidence_units(pid,[usable['material_id']])
+
+
+def test_weaker_reextraction_does_not_evict_human_confirmed_usable(material_inputs):
+    """A new review-only batch is history; it cannot silently replace usable."""
+    case=material_inputs;(db,client,settings),pid,_=case
+    items,_,_=published(case);old=items[0]
+    with db.transaction() as c:
+        c.execute(update(materials).where(materials.c.id==old['material_id']).values(extraction_state='usable'))
+    accepted,_=accept(case,'weak-reextract')
+    assert run_once(JobStore(db),{'extract_materials':service(case,Adapter()).handle})
+    job=JobStore(db).get(accepted['job_id'])
+    assert job['state']=='failed' and job['error']['code']=='MATERIAL_EXTRACTION_INCOMPLETE'
+    assert job['output']['published_current'] is False
+    current=listing(case)['items']
+    assert {i['material_id'] for i in current} == {i['material_id'] for i in items}
+    assert next(i for i in current if i['material_id']==old['material_id'])['extraction_state']=='usable'
+    new_ids=set(job['output']['material_ids'])
+    assert new_ids and new_ids.isdisjoint({i['material_id'] for i in current})
+    assert all(i['artifact_state']=='superseded' for i in listing(case,True)['items'] if i['material_id'] in new_ids)
 
 
 def test_material_page_profile_is_read_only_and_reports_quality_hints(material_inputs):
@@ -841,16 +1021,36 @@ def test_lost_lease_cannot_write_sources_or_materials(material_inputs):
         assert not list(c.execute(select(source_blocks).where(source_blocks.c.method=='visual_observation')))
 
 
-def test_pending_partial_extraction_stays_history_without_effective_publication(material_inputs):
+def test_pending_partial_extraction_publishes_known_subset_without_unknown(material_inputs):
+    """One unknown navigation page must not suppress all known first-batch materials."""
     case=material_inputs
     def mutate(o,p):
         o['material_candidates'][0]['material_type']='unknown';o['material_candidates'][0]['labels']=['unknown']
     accepted,_=accept(case);run(case,Adapter(mutate));job=JobStore(case[0][0]).get(accepted['job_id'])
     assert job['state']=='failed' and job['error']['code']=='MATERIAL_EXTRACTION_INCOMPLETE'
-    # S09: initial pending files cannot partially enter the formal input.
-    assert job['output']['partial'] and not job['output']['published_current']
-    assert len(job['output']['unpublished_material_ids'])==3
-    assert listing(case)['total']==0 and listing(case,True)['total']==3
+    # The unknown candidate stays history; the two known candidates are a
+    # reviewable current subset.  Activating the batch pins is required for the
+    # current rows to remain valid after publication.
+    assert job['output']['partial'] and job['output']['published_current']
+    assert len(job['output']['current_material_ids'])==2
+    assert len(job['output']['unpublished_material_ids'])==1
+    assert listing(case)['total']==2 and listing(case,True)['total']==3
+    assert all(i['artifact_state']=='current' for i in listing(case)['items'])
+    with case[0][0].engine.connect() as c:
+        assert {r[0] for r in c.execute(select(files.c.active_state).where(files.c.id.in_(case[2])))}=={'active'}
+
+
+def test_existing_current_set_is_not_replaced_by_unknown_partial_batch(material_inputs):
+    """A later unknown/partial batch must leave the prior complete current set intact."""
+    case=material_inputs
+    before,_,_=published(case)
+    def mutate(o,p):
+        o['material_candidates'][0]['material_type']='unknown';o['material_candidates'][0]['labels']=['unknown']
+    accepted,_=accept(case,key='retry-unknown',ids=[case[2][0]]);run(case,Adapter(mutate))
+    job=JobStore(case[0][0]).get(accepted['job_id'])
+    assert job['state']=='failed' and not job['output']['published_current']
+    assert listing(case)['items']==before
+    assert all(i['artifact_state']=='current' for i in listing(case)['items'])
 
 
 def test_final_asset_pin_change_rejects_publication(material_inputs):
