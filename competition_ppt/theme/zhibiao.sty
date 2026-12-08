@@ -94,7 +94,7 @@
         {2026 校园创客 AI 挑战赛\enspace{\color{zbLine}|}\enspace 赛道二 \zbdot{} AI＋业务流程再造};
       \node[anchor=center,inner sep=0,text=zbGray,font=\zbtiny]
         at ([yshift=0.29cm]current page.south)
-        {{\color{zbBlue}\rule{1.15mm}{1.15mm}}\hspace{1.5mm}智标 AI\hspace{1.7mm}{\color{zbLine}|}\hspace{1.7mm}海纳云产业};
+        {{\color{zbBlue}\rule{1.15mm}{1.15mm}}\hspace{1.5mm}智标 AI\hspace{1.7mm}{\color{zbLine}|}\hspace{1.7mm}海纳云};
       \node[anchor=east,inner sep=0,text=zbGray,font=\zbtiny]
         at ([xshift=-0.9cm,yshift=0.29cm]current page.south east)
         {{\color{zbGrayLight}NO.}\hspace{0.8mm}{\color{zbInk}\zbnum\bfseries\fontsize{7.6}{8}\selectfont\insertframenumber}%
@@ -302,12 +302,12 @@
   \end{tikzpicture}}
 
 % ------------------------------ 章节分隔页 ------------------------------
-% \zbsectionframe{编号}{标题}{说明}{评分标签}
-\newcommand{\zbsectionframe}[4]{%
+% \zbsectionframe{编号}{标题}{说明}
+\newcommand{\zbsectionframe}[3]{%
   \begin{zbdark}
     \begin{tikzpicture}[remember picture,overlay]
       % 左侧竖线
-      \fill[zbBlue] ([xshift=1.06cm,yshift=2.25cm]current page.south west) rectangle ++(0.055,3.55);
+      \fill[zbBlue] ([xshift=1.06cm,yshift=3.80cm]current page.south west) rectangle ++(0.055,2.00);
       % 章节编号
       \node[anchor=south west,inner sep=0,text=zbBlue,
         font=\zbnum\bfseries\fontsize{15}{15}\selectfont]
@@ -320,10 +320,6 @@
       \node[anchor=north west,inner sep=0,text=white!72!zbNavy,
         font=\zbsmall,text width=9.4cm]
         at ([xshift=1.42cm,yshift=4.12cm]current page.south west) {#3};
-      % 评分标签
-      \node[anchor=west,inner sep=0] at ([xshift=1.42cm,yshift=2.62cm]current page.south west)
-        {\tikz{\node[draw=zbBlue!55,line width=0.5pt,text=zbBlue!60!white,rounded corners=1.1mm,
-          inner xsep=2.2mm,inner ysep=1.1mm,font=\zbsmall\bfseries]{#4};}};
       % 右下角大号幽灵编号
       \node[anchor=south east,inner sep=0,text=white,opacity=0.055,
         font=\zbnum\bfseries\fontsize{110}{110}\selectfont]
@@ -331,7 +327,7 @@
       % 页脚信息（深色页同样保留页名与页码）
       \node[anchor=west,inner sep=0,text=white,opacity=0.34,font=\zbmicro]
         at ([xshift=1.06cm,yshift=0.30cm]current page.south west)
-        {智标 AI \zbdot{} 海纳云产业（海尔集团）};
+        {智标 AI \zbdot{} 海纳云};
       \node[anchor=east,inner sep=0,text=white,opacity=0.5,font=\zbmicro]
         at ([xshift=-0.95cm,yshift=0.30cm]current page.south east)
         {NO.~\insertframenumber\,/\,\inserttotalframenumber};
@@ -366,7 +362,7 @@
         ([xshift=1.42cm,yshift=3.30cm]current page.south west) -- ++(1.5,0);
       \node[anchor=west,inner sep=0,text=white,opacity=0.34,font=\zbmicro]
         at ([xshift=1.42cm,yshift=1.55cm]current page.south west)
-        {智标 AI \zbdot{} 海纳云产业（海尔集团）};
+        {智标 AI \zbdot{} 海纳云};
       \node[anchor=east,inner sep=0,text=white,opacity=0.5,font=\zbmicro]
         at ([xshift=-0.95cm,yshift=1.55cm]current page.south east)
         {NO.~\insertframenumber\,/\,\inserttotalframenumber};
