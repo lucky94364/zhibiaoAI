@@ -2,75 +2,120 @@
   {
     "file": "01_projects.png",
     "url": "http://127.0.0.1:5173/projects",
-    "title": "项目工作区：项目列表",
-    "description": "项目工作区：真实 SQLite 项目列表（7 个项目，含测试项目）。截图前用 DOM display:none 隐藏 probe/回归测试项目行（仅显示层，未改数据库），只保留真实演示项目「数字孪生大屏--公开招标文件(1)」",
-    "captured_at": "2026-12-06T14:23:33.381Z",
+    "title": "项目首页：项目列表与招标文件上传入口",
+    "description": "项目首页：真实项目列表（数据库内共 15 个项目，含测试与重复项目）。截图前用 DOM display:none 隐藏 probe/回归/空白上传项目和重名项目卡片（仅显示层，未改数据库）",
+    "captured_at": "2026-12-08T13:53:20.667Z",
     "width": 3360,
     "height": 2100,
-    "notes": "显示层隐藏 6 行测试项目（display:none，未改数据库）: probe、probe2、probe-req、probe-req2、回归-数字孪生大屏-全流程、回归-数字孪生大屏-全流程"
+    "sha256": "286d63a0e9f342b4c6f5869bcf93bc518d9ca58eb52c50170802f25bbc9b1cfe",
+    "notes": "显示层隐藏 12 张测试/重复项目卡片（display:none，未改数据库）: probe、probe2、probe-req、probe-req2、回归-数字孪生大屏-全流程、回归-数字孪生大屏-全流程、重复:数字孪生大屏--公开招标文件(1)、重复:1南职大数字孪生大屏--公开招标文件(1)、招标文件、招标文件、招标文件、招标文件；截图内可见项目: 核验中 → 数字孪生大屏--公开招标文件(1) 投标主体 待补充 投标截止 未设置 供应商与商务要求 进入项目、核验中 → 1南职大数字孪生大屏--公开招标文件(1) 投标主体 待补充 投标截止 未设置 供应商与商务要求 进入项目、核验中 → 2智慧产教融合实训共享服务平台及配套应用设施建设项目招标文件 投标主体 待补充 投标截止 未设置 供应商与商"
   },
   {
     "file": "02_requirements.png",
     "url": "http://127.0.0.1:5173/projects/PRJ-98462dfb-8c5f-4508-abc5-73022bc6c002/requirements",
-    "title": "要求清单：核验清单投影与来源页码",
-    "description": "要求清单：核验清单投影 18 项（资格 13 项 / 商务 5 项），对应已发布要求 79 条；提取覆盖 306 / 306 块、未解决 0；每条保留证明材料、核验状态与「原文」页码入口",
-    "captured_at": "2026-12-06T14:23:36.776Z",
+    "title": "招标要求：审查项、需准备材料与原文页码",
+    "description": "招标要求（材料核验要求）：11 个审查项、投标注意事项 68 个，共 79 条已提取要求；每项给出关联原文要求、需准备材料、复核状态与「第 N 页」原文入口；当前材料核验要求已确认 0 / 待确认 11，页面如实提示「招标要求基于较早版本、需重新确认」",
+    "captured_at": "2026-12-08T13:53:23.682Z",
     "width": 3360,
-    "height": 2100
+    "height": 2100,
+    "sha256": "bb1ba42c41b71a2e930bb3619faf2c83eeeaf8561705c94eeb3b69521c2ea9e3",
+    "metrics": {
+      "materialItems": "11",
+      "attentionItems": "68",
+      "requirementCount": "11"
+    }
   },
   {
     "file": "03_materials.png",
     "url": "http://127.0.0.1:5173/projects/PRJ-98462dfb-8c5f-4508-abc5-73022bc6c002/materials",
-    "title": "文件与材料：原件、版本与解析状态",
-    "description": "文件与材料：48 份原件、57 项当前目录；展示材料版本、有效/解析状态与「原文与页面」「重新解析」入口",
-    "captured_at": "2026-12-06T14:23:39.924Z",
+    "title": "材料库：原件被读成可核验的结构化信息",
+    "description": "材料库：57 项当前材料、48 份原件与识别记录；每张材料卡片展示从原件读到的字段、材料类型与「需要人工复核」提示，页面上方如实显示「识别完整 / 待核对」计数；标签与归类只用于整理，不代表材料已经可用",
+    "captured_at": "2026-12-08T13:53:26.648Z",
     "width": 3360,
-    "height": 2100
+    "height": 2100,
+    "sha256": "23df27021a68cf4ac000f288f86afc7503a4fec51a16590b4eb0a8da8efc0e8a",
+    "metrics": {
+      "currentMaterials": "57",
+      "identified": "0",
+      "pendingReview": "57",
+      "materialTypes": "13"
+    }
   },
   {
     "file": "04_evidence_manifest.png",
     "url": "http://127.0.0.1:5173/projects/PRJ-98462dfb-8c5f-4508-abc5-73022bc6c002/evidence",
-    "title": "证据清单：c02 近三年同类业绩 manifest",
-    "description": "证据清单（c02 近三年同类业绩）：manifest 结构校验通过，3 个项目实例、22 个引用材料、按原文预计得分 5/6、缺合同实例 0",
-    "captured_at": "2026-12-06T14:23:43.420Z",
+    "title": "业绩证据：按业绩项目归集合同、发票与验收",
+    "description": "业绩证据：按近三年同类业绩归集合同、发票、验收与公告，每个业绩项目一段证据链；逐项标注「需要人工复核」，并说明原文预估分只按原文口径计算、最终以评标结果为准",
+    "captured_at": "2026-12-08T13:53:29.807Z",
     "width": 3360,
-    "height": 2100
+    "height": 2100,
+    "sha256": "f14fcc1eb5ca01fb9106cbd1a774dc25c88f2fdb2ff91fe1f1b1ae60248623c1",
+    "metrics": {
+      "instances": "3",
+      "citedMaterials": "22",
+      "estimatedScore": "5|6",
+      "missingContract": "0"
+    }
   },
   {
     "file": "05_material_classification.png",
     "url": "http://127.0.0.1:5173/projects/PRJ-98462dfb-8c5f-4508-abc5-73022bc6c002/classification",
-    "title": "材料归类：清单项到材料节点",
-    "description": "材料归类：18 个清单项 → 已关联 7 项、无直接材料 7 项、不适用 4 项；57 个当前材料归为 12 个归类节点",
-    "captured_at": "2026-12-06T14:23:46.699Z",
+    "title": "材料对照：每个审查项手头有哪些材料",
+    "description": "材料对照：按审查项查看手头材料，区分「有相关材料 / 暂无直接材料 / 不适用」；页面明确“有相关材料”不代表满足要求，“暂无直接材料”不能直接当成材料缺失",
+    "captured_at": "2026-12-08T13:53:32.488Z",
     "width": 3360,
-    "height": 2100
+    "height": 2100,
+    "sha256": "479efd00e893bd882e5ba09ac90673b50c1177fa2c92a96226098bfbcfcf8003",
+    "metrics": {
+      "items": "18",
+      "linked": "7",
+      "missing": "7",
+      "notApplicable": "4",
+      "currentAndGroups": "57|12"
+    }
   },
   {
     "file": "06_checks.png",
-    "url": "http://127.0.0.1:5173/projects/PRJ-0d51b8ce-4491-4076-9455-e43f0d5a663c/checks",
-    "title": "核验与待办：真实核验矩阵",
-    "description": "核验与待办：真实核验矩阵 2 项（任务 JOB-140eb1cd-7fb1-44d6-95da-ff4509407565，输入版本 28），业务结论包含 needs_review；来源为项目「回归-数字孪生大屏-全流程」，因为主项目尚未运行核验（不修改数据库）",
-    "captured_at": "2026-12-06T14:23:53.930Z",
+    "url": "http://127.0.0.1:5173/projects/PRJ-6ff9673c-c861-497b-875b-b0496d04e49b/checks",
+    "title": "核验结果：逐项对照要求与材料",
+    "description": "核验结果：项目「1南职大数字孪生大屏--公开招标文件(1) 」的真实核验矩阵 10 条（任务 JOB-4f699044-877e-424f-8fed-78d1657e2d49，输入版本 5），状态包含 needs_review；主项目当前 0 条核验结果（要求尚未确认），脚本不调用核验任务、不改数据库，因此改用该项目并保留主项目空态证据",
+    "captured_at": "2026-12-08T13:53:39.937Z",
     "width": 3360,
-    "height": 2100
+    "height": 2100,
+    "sha256": "b0ba6d4cdd663cfe75ff0432a4b2f9c492273eafc0e5e558e0c113461e78de4f",
+    "metrics": {
+      "total": "10",
+      "supported": "0",
+      "missing": "0",
+      "needsReview": "10",
+      "unchecked": "0"
+    },
+    "notes": "06 来源项目: 1南职大数字孪生大屏--公开招标文件(1) （PRJ-6ff9673c-c861-497b-875b-b0496d04e49b）"
   },
   {
     "file": "07_tasks.png",
-    "url": "http://127.0.0.1:5173/projects/PRJ-98462dfb-8c5f-4508-abc5-73022bc6c002/tasks",
-    "title": "任务记录：后端持久任务与状态",
-    "description": "任务记录：后端持久任务 100 条历史记录（extract_materials 48 / parse 51 / extract_requirements 1），展示任务状态、尝试次数与重试入口",
-    "captured_at": "2026-12-06T14:23:56.659Z",
+    "url": "http://127.0.0.1:5173/projects/PRJ-98462dfb-8c5f-4508-abc5-73022bc6c002/records",
+    "title": "处理记录：系统做过什么、结果如何",
+    "description": "处理记录：后端持久任务记录，区分完成 / 失败 / 进行中；失败的任务不会自动重试，失败识别不把材料判成缺失，同一文件重试会保留多条记录",
+    "captured_at": "2026-12-08T13:53:42.340Z",
     "width": 3360,
-    "height": 2100
+    "height": 2100,
+    "sha256": "27c42160a2f87cb3858ef46ea1584545de885e2623bcdbf6b64ef28f3a072516",
+    "metrics": {
+      "done": "80",
+      "failed": "20",
+      "total": "100"
+    }
   },
   {
     "file": "08_source_drawer.png",
     "url": "http://127.0.0.1:5173/projects/PRJ-98462dfb-8c5f-4508-abc5-73022bc6c002/requirements",
-    "title": "原文定位：「来源与原页」抽屉",
-    "description": "原文定位：在要求清单点击某条要求的来源按钮，打开「来源与原页」抽屉，显示招标文件原文页图（实际第 11 / 27 页、页脚原印 9）、页码、原文摘录、文件版本与解析任务；页图由后端 /files/.../pages/11 实时提供",
-    "captured_at": "2026-12-06T14:24:00.181Z",
+    "title": "原文定位：点开页码，看到原件页图与原文",
+    "description": "原文定位：在招标要求里点击「第 11 页」打开「查看原文」抽屉，显示招标文件原件页图、原件页脚标注、引用内容、页码与解析任务；页图由后端 /files/.../pages/11 实时提供",
+    "captured_at": "2026-12-08T13:53:44.961Z",
     "width": 3360,
     "height": 2100,
-    "notes": "来源: P9 · PDF 11 · 原文 1；实际第 11 / 27 页；页面图 1191x1684"
+    "sha256": "c7fa65cd75e458bf6a6e290a9aaf6154240e7aa1ab6ed9bd769628848c651d7c",
+    "notes": "来源入口: 第 11 页；抽屉「查看原文」；第 11 页 / 共 27 页；原件页脚标注 9；页面图 1191x1684"
   }
 ]

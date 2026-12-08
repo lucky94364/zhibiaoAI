@@ -154,21 +154,25 @@ competition_ppt/
 
 ### 6.2 系统截图（`assets/screenshots/`）
 
-| 文件 | 页面 | 本版用在哪一页 |
+| 文件 | 新版前端页面 | 本版用在哪一页 |
 |---|---|---|
-| `01_projects.png` | 项目工作区 | P24 演示起点 |
-| `02_requirements.png` | 要求清单 | P10 创新一 |
-| `03_materials.png` | 文件与材料 | P11 创新二 |
-| `04_evidence_manifest.png` | c02 证据清单 | P25 演示结果 |
-| `05_material_classification.png` | 材料归类 | 备用 |
-| `06_checks.png` | 核验矩阵 | 备用（完整版使用，图注注明“示意项目”） |
-| `07_tasks.png` | 任务记录 | 备用 |
-| `08_source_drawer.png` | 来源抽屉 | 备用（完整版 WF02 使用） |
+| `01_projects.png` | 项目首页（项目列表 + 招标文件上传） | 演示起点 |
+| `02_requirements.png` | 招标要求（审查项 / 需准备材料 / 原文页码） | 创新一 |
+| `03_materials.png` | 材料库（材料卡片与待核对状态） | 创新二 |
+| `04_evidence_manifest.png` | 业绩证据（按业绩项目归集） | 演示结果 |
+| `05_material_classification.png` | 材料对照（审查项 ↔ 材料） | 备用 |
+| `06_checks.png` | 核验结果（主项目无结果时用真实核验项目兜底） | 备用 |
+| `07_tasks.png` | 处理记录（持久任务与失败保留） | 备用 |
+| `08_source_drawer.png` | 查看原文抽屉（原件页图 + 引用内容） | 备用 |
 
 - 截图规格：3360×2100（`deviceScaleFactor=2`），16:10，浅色主题、浏览器缩放 100%。
 - 重截：先启动前后端（`http://127.0.0.1:5173` / `:8000`），再执行
   `node tools/capture_screenshots.mjs`（只需要读接口，脚本内全部为 GET/只读页面操作）。
-- **替换原则**：不要 P 图、不要拼接不存在的状态；界面上是“待复核”就保留“待复核”。截图里的 run ID、数量必须与 `research/facts.md` 一致。
+- **替换原则**：不要 P 图、不要拼接不存在的状态；界面上是“待复核”就保留“待复核”。
+  截图内的项目名、数量与状态以 `assets/screenshots/manifest.json` 记录为准（含采集时间与来源项目）。
+- **测试项目处理**：项目首页的 probe / 回归 / 空白上传 / 重名项目卡片只在页面显示层用 `display:none` 隐藏，
+  不修改数据库；`06_checks.png` 在主项目没有核验结果时改用真实跑过核验的项目，并保留主项目空态证据
+  （`_evidence/06_checks_main_empty.png` 与 `_evidence/06_checks_说明.md`）。
 
 ## 7. 当前占位 / 待补内容
 
