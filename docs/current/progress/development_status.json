@@ -45,8 +45,8 @@
       "status": "integrated",
       "evidence_file": "S05.md",
       "scope": "真实文本及部署绑定多图协议已验证，严格JSON/逻辑/引用校验及有界格式重生成；MinerU保真与完整性未通过，WF03未验收",
-      "last_verified_on": "2026-11-23",
-      "verification": "真实文本、随机码异图及空白对照通过；图像能力证据仅绑定实际部署，不认证业务语义；最终回归见S12.md"
+      "last_verified_on": "2026-12-07",
+      "verification": "2026-12-07 三份工作流提示词业务化整理：移除正文及运行时追加文本的阶段/迁移/契约版本标题，统一角色—输入—规则—输出结构，保留来源、逻辑、材料状态、核验与 JSON-only 规则；新增提示词卫生与关键契约回归。test_s05 65 passed；全量 277 passed, 1 skipped, 1 warning in 93.78s；未调用真实模型、未做业务准确率验收。历史真实接入证据见 S12.md。"
     },
     {
       "id": "S06",

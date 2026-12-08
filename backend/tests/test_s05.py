@@ -1,5 +1,7 @@
 from copy import deepcopy
 import json
+from pathlib import Path
+import re
 import pytest
 from sqlalchemy import update
 from app.models import files
@@ -34,8 +36,31 @@ class FixtureAdapter:
     def __init__(self, output): self.output, self.received = output, None
     def invoke(self, op, prompt, payload, images):
         self.received = images
-        assert 's05.1' in prompt
+        assert '只返回一个 JSON 对象' in prompt
+        assert 's05.1' not in prompt
         return json.dumps(self.output, ensure_ascii=False)
+
+PROMPT_DIR = Path(__file__).resolve().parents[1] / 'app/ai/prompts'
+
+
+def test_workflow_prompts_are_business_facing_and_have_consistent_layout():
+    """Prompt text is business facing, not a development-stage note."""
+    for name in ('wf01', 'wf02', 'wf03'):
+        text = (PROMPT_DIR / f'{name}.txt').read_text()
+        assert text.startswith('# ')
+        assert '## 角色与目标' in text
+        assert '## 输入说明' in text
+        assert '只返回一个 JSON 对象' in text
+        assert not re.search(r'(?<![A-Za-z0-9])(?:s05\.1|S0[1-9]|WF0[1-9]|P0[1-4]|2\.1\.1)(?![A-Za-z0-9])', text)
+        assert '由旧' not in text
+        assert '开发安排' not in text
+        assert '进度标识' not in text
+        if name == 'wf01':
+            assert '顶层的 `questions`' in text
+            assert '候选中的 `questions`' not in text
+        if name == 'wf03':
+            assert '`condition_results[].state` 只能取' in text
+            assert '`check_state` 只能取' in text
 
 
 def visual_output(context):
