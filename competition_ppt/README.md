@@ -27,6 +27,29 @@ open build/main.pdf
 - 排版自检：`grep -cE "^!" build/run1.log` 应为 0；`grep -c "Overfull" build/run2.log` 当前仅剩 ≤6pt 的告警（肉眼不可见）。
 - 单页预览：`pdftoppm -png -r 110 -f 3 -l 3 build/main.pdf build/pg`。
 
+## 1.5 在 VS Code 里构建与查看（推荐）
+
+仓库根目录的 `.vscode/` 已经为这份 PPT 配好 LaTeX Workshop（`james-yu.latex-workshop`，未安装时打开工作区会提示安装）。
+
+| 操作 | 快捷键 / 位置 | 说明 |
+|---|---|---|
+| 构建 | `Ctrl+Alt+B`（macOS：`Cmd+Alt+B` 若冲突则用命令面板） | 跑 `XeLaTeX ×2 → competition_ppt/build/`，不需要手动敲 make |
+| 查看 PDF | `Ctrl+Alt+V` | 在右侧标签页打开 `build/main.pdf`（内置阅读器） |
+| 源码 ↔ PDF 定位 | `Ctrl+Alt+J` | 构建时已生成 `.synctex.gz`，双击 PDF 可跳回源码 |
+| 选配方 | 命令面板 → `LaTeX Workshop: Build with recipe` | 只有一个配方，随便选也只会用它 |
+| 清理辅助文件 | 命令面板 → `LaTeX Workshop: Clean up auxiliary files` | 只删 aux/log/synctex，不会删 PDF |
+| 系统「预览」打开 | 命令面板 → `Tasks: Run Task` → `PPT: 用 macOS 预览打开 PDF` | 需要外置阅读器时用 |
+| 用 make 构建 | 命令面板 → `Tasks: Run Task` → `PPT: 构建（make -B）` | 与命令行 `make -B` 等价 |
+
+配置要点（`.vscode/settings.json`）：
+
+- 工具固定用 `/Library/TeX/texbin/xelatex`（避免 VS Code 图形界面 PATH 里没有 TeX）；
+- `outDir = %DIR%/build`：所有中间文件与 PDF 都进 `competition_ppt/build/`，仓库根目录不会再出现 `main.aux` / `main.pdf`；
+- 关闭自动编译（`autoBuild.run = never`）：自动编译在连续保存时会中断上一次 xelatex，容易留下写了一半的 PDF；
+- PDF 用内置标签页打开（`view.pdf.viewer = tab`），不再依赖系统默认阅读器。
+
+> **为什么以前点 `main.pdf` 打不开**：插件默认配方是 `latexmk`（实际调用 **pdflatex**），而本模板必须用 XeLaTeX（`fontspec` / `xeCJK`）。pdflatex 在 `theme/palette.sty:38` 报错，却仍在 `competition_ppt/` 根目录留下一个 54 KB 的**截断 PDF**（`pdfinfo` 报 `Invalid XRef entry`），任何阅读器都打不开。旧的坏文件已移到 `build/_stray-root/`，确认无用可直接删除。
+
 ## 2. 目录结构
 
 ```
@@ -37,7 +60,7 @@ competition_ppt/
 │   ├── palette.sty           # 颜色与字号体系（海尔蓝 #005EB8 为唯一主色）
 │   └── zhibiao.sty           # 版式与组件：页眉页脚、章节引导页、卡片、截图、五态标签、深色收束页……
 ├── sections/                 # 正文，一章一个文件，便于替换与协作
-│   ├── 00_opening.tex        # 封面 + 汇报路线（对齐评分标尺）
+│   ├── 00_opening.tex        # 封面 + 汇报路线（六章卡片）
 │   ├── 01_pain.tex           # 01 痛点与判断：章节页 + 4 页
 │   ├── 02_solution.tex       # 02 方案与创新：章节页 + 5 页
 │   ├── 03_technology.tex     # 03 技术与 AI：章节页 + 4 页
@@ -65,7 +88,7 @@ competition_ppt/
 | 页 | 内容 | 建议用时 | 评分对应 |
 |---|---|---|---|
 | 1 | 封面：品牌 / 标题 / 证据链四段 | 0:15 | — |
-| 2 | 汇报路线 + 评分权重（A20 / B25 / C20 / D15 / E20） | 0:15 | 全章 |
+| 2 | 汇报路线：六章卡片 + 六个问题（一页看全） | 0:15 | 全章 |
 | 3 | 章节页：01 痛点与判断 | 0:03 | — |
 | 4 | 一次投标，真正耗人的是“核验”这一步（五步流程 + 最耗人环节） | 0:30 | B |
 | 5 | 难在“找全”和“对上”：要求散、材料杂 + 比对矩阵示意 | 0:40 | A / B |

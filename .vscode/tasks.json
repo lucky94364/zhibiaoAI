@@ -1,0 +1,63 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "PPT: 构建（make -B，xelatex ×2）",
+      "detail": "等价于在 competition_ppt/ 下执行 make -B，产物在 competition_ppt/build/main.pdf",
+      "type": "shell",
+      "command": "make",
+      "args": ["-C", "competition_ppt", "-B"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "PPT: 用 macOS 预览打开 PDF",
+      "detail": "用系统「预览」打开 competition_ppt/build/main.pdf",
+      "type": "shell",
+      "command": "open",
+      "args": ["-a", "Preview", "competition_ppt/build/main.pdf"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "PPT: 清理辅助文件（keep PDF）",
+      "detail": "删除 build/ 里的 aux/log/synctex 等中间文件，保留 PDF 与预览图",
+      "type": "shell",
+      "command": "find",
+      "args": [
+        "competition_ppt/build",
+        "-type",
+        "f",
+        "(",
+        "-name",
+        "*.aux",
+        "-o",
+        "-name",
+        "*.log",
+        "-o",
+        "-name",
+        "*.nav",
+        "-o",
+        "-name",
+        "*.out",
+        "-o",
+        "-name",
+        "*.snm",
+        "-o",
+        "-name",
+        "*.toc",
+        "-o",
+        "-name",
+        "*.fls",
+        "-o",
+        "-name",
+        "*.synctex.gz",
+        ")",
+        "-delete"
+      ],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}

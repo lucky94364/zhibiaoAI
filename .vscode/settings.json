@@ -1,0 +1,50 @@
+{
+  // ============================================================
+  // 智标 AI · PPT（competition_ppt）的 LaTeX Workshop 配置
+  // 只用 XeLaTeX 编译，产物统一放到 competition_ppt/build/
+  // ============================================================
+
+  // 只在 competition_ppt/ 里找根文件，避免扫描 var/ 下的第三方 .tex
+  "latex-workshop.latex.search.rootFiles.include": [ "competition_ppt/**/*.tex" ],
+  "latex-workshop.latex.search.rootFiles.exclude": [ "**/build/**", "**/_stray-root/**" ],
+
+  // 输出目录：%DIR% = 根文件（competition_ppt/main.tex）所在目录
+  "latex-workshop.latex.outDir": "%DIR%/build",
+  "latex-workshop.latex.auxDir": "%OUTDIR%",
+
+  // 工具：xelatex（用绝对路径，避免 VS Code 图形界面 PATH 缺少 TeX 目录）
+  "latex-workshop.latex.tools": [
+    {
+      "name": "xelatex",
+      "command": "/Library/TeX/texbin/xelatex",
+      "args": [
+        "-synctex=1",
+        "-interaction=nonstopmode",
+        "-file-line-error",
+        "-halt-on-error",
+        "-output-directory=%OUTDIR%",
+        "%DOCFILE_EXT%"
+      ],
+      "env": {}
+    }
+  ],
+
+  // 配方：跑两遍 xelatex（第一遍生成 .aux/.nav，第二遍总页数才对）
+  "latex-workshop.latex.recipes": [
+    {
+      "name": "XeLaTeX ×2（PPT → build/）",
+      "tools": ["xelatex", "xelatex"]
+    }
+  ],
+  "latex-workshop.latex.recipe.default": "first",
+
+  // 不自动编译：若改成保存时/改动时自动编译，连续保存会中断上一次编译，
+  // 可能留下写了一半的 PDF（这正是之前 main.pdf 打不开的原因之一）。
+  "latex-workshop.latex.autoBuild.run": "never",
+  "latex-workshop.latex.autoClean.run": "never",
+
+  // 查看 PDF：内置标签页；构建完自动 SyncTeX 定位
+  "latex-workshop.view.pdf.viewer": "tab",
+  "latex-workshop.view.pdf.tab.editorGroup": "right",
+  "latex-workshop.synctex.afterBuild.enabled": true
+}
