@@ -1,0 +1,132 @@
+% =====================================================================
+%  06 团队与过程（放在最后）
+% =====================================================================
+
+\zbsectionframe{06}{团队与过程}{八类岗位、五阶段协作、双人复核：业务定规则在前，技术实现与验收在后。}{评分对应：D 团队协作与过程质量}
+
+% ---------------------------------------------------------------- 6.2
+\begin{frame}{八个岗位，一条交付链}{TEAM \zbdot{} 谁定规则、谁做实现、谁负责复核}
+  {\zbsmall\color{zbGray}团队由业务、技术、职能三类角色组成：售前定“什么叫满足”，技术负责让 AI 读得懂，财务法务把关专业条件。}\par\vspace{1.6mm}
+
+  \noindent
+  \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
+    {\zbtiny\bfseries\color{zbBlue}1 \zbdot{} 项目负责人 / Agent 工程师}\par\vspace{0.4mm}
+    {\zbmicro\color{zbInkSoft}定范围、拆任务、把标准；负责工作流编排与整体联调。}\par\vspace{1.6mm}
+    {\zbtiny\bfseries\color{zbTeal}2 \zbdot{} 算法工程师}\par\vspace{0.4mm}
+    {\zbmicro\color{zbInkSoft}让 AI 读得懂标书与材料：提取、识别、评估识别质量。}\par\vspace{1.6mm}
+    {\zbtiny\bfseries\color{zbBlue}3 \zbdot{} 软件工程师}\par\vspace{0.4mm}
+    {\zbmicro\color{zbInkSoft}把 AI 产出接进流程：工作台、任务、版本、补材重检。}\par\vspace{1.6mm}
+    {\zbtiny\bfseries\color{zbGold}4 \zbdot{} 解决方案 1（售前 1）}\par\vspace{0.4mm}
+    {\zbmicro\color{zbInkSoft}定义核验规则：哪些算满足、需要什么材料、按什么口径判。}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
+    {\zbtiny\bfseries\color{zbGold}5 \zbdot{} 解决方案 2（售前 2）}\par\vspace{0.4mm}
+    {\zbmicro\color{zbInkSoft}独立复核：交叉标注、组织模拟材料、设计补材与异常场景。}\par\vspace{1.6mm}
+    {\zbtiny\bfseries\color{zbViolet}6 \zbdot{} 人力同事}\par\vspace{0.4mm}
+    {\zbmicro\color{zbInkSoft}节奏与进度：任务板、阶段评审、材料归档与汇报。}\par\vspace{1.6mm}
+    {\zbtiny\bfseries\color{zbGreen}7 \zbdot{} 财务同事}\par\vspace{0.4mm}
+    {\zbmicro\color{zbInkSoft}财务字段与判断条件；财务类反例与专业复核。}\par\vspace{1.6mm}
+    {\zbtiny\bfseries\color{zbRust}8 \zbdot{} 法务同事}\par\vspace{0.4mm}
+    {\zbmicro\color{zbInkSoft}主体、资质与证明形式要求；合规口径与异常材料复核。}
+  \end{minipage}
+
+  \vspace{2.0mm}
+  {\zbmicro\color{zbGray}\faIcon{info-circle}\enspace 岗位来自项目团队文档；成员姓名、工时与个人贡献待团队补充授权材料后在下一版补入。}
+\end{frame}
+
+% ---------------------------------------------------------------- 6.3
+\begin{frame}{协作过程：五个阶段，每个阶段有“出口条件”}{PROCESS \zbdot{} 不按日历排期，按阶段门禁推进}
+  {\zbsmall\color{zbGray}从“把规则讲清楚”到“演示验收”，每个阶段都留下可检查的产物，上一阶段没过门禁，不进入下一阶段。}\par\vspace{1.2mm}
+
+  \begin{center}
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    \foreach \i/\x/\t/\s/\f in {%
+      1/0.10/业务共创/售前 \zbdot{} 财务 \zbdot{} 法务讲规则、给样例/users,%
+      2/2.65/规则确认/口径写成文档，样例标注冻结/comments,%
+      3/5.20/原型验证/真实标书试跑，失败样本复盘/flask,%
+      4/7.75/双人复核/售前 1 标注、售前 2 独立复核/user-check,%
+      5/10.30/阶段验收/演示 + 留痕 + 下一版范围/calendar-check} {
+      \node[fill=zbBlue!9,text=zbBlue,rounded corners=1.5mm,minimum width=0.86cm,minimum height=0.86cm,inner sep=0pt,font=\fontsize{10}{11}\selectfont] (p\i) at (\x+0.43,2.95) {\faIcon{\f}};
+      \node[anchor=north west,inner sep=0,text=zbInk,font=\zbsmall\bfseries] at (\x,2.40) {\t};
+      \node[anchor=north west,inner sep=0,text=zbGray,font=\zbmicro,text width=2.10cm] at (\x,2.08) {\s};
+    }
+    \foreach \a/\b in {0.96/2.55,3.51/5.10,6.06/7.65,8.61/10.20} {
+      \draw[-{Stealth[length=1.6mm,width=1.2mm]},zbGrayLight,line width=0.9pt] (\a,2.95) -- (\b,2.95);
+    }
+    \node[anchor=west,inner sep=0,text=zbGreen,font=\zbmicro\bfseries] at (0.10,1.42) {\faIcon{check-circle}\enspace 出口条件：规则口径签认 \zbdot{} 首轮真实运行报告 \zbdot{} 复核记录与分歧清单 \zbdot{} 验收结论};
+  \end{tikzpicture}
+  \end{center}
+
+  \vspace{0.6mm}
+  \noindent
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    {\zbtiny\bfseries\color{zbInk}业务先定规则}\par\vspace{0.4mm}
+    {\zbmicro\color{zbInkSoft}规则不明确标“待确认”，开发不自行补判断标准。}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    {\zbtiny\bfseries\color{zbInk}复核独立进行}\par\vspace{0.4mm}
+    {\zbmicro\color{zbInkSoft}售前 2 不看售前 1 的标注先复核，分歧上会讨论。}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    {\zbtiny\bfseries\color{zbInk}迭代留记录}\par\vspace{0.4mm}
+    {\zbmicro\color{zbInkSoft}每次迭代留决策记录：为什么这样取舍、谁确认的。}
+  \end{minipage}
+\end{frame}
+
+% ---------------------------------------------------------------- 6.4
+\begin{frame}{过程质量：把“经验”变成“资产”}{QUALITY \zbdot{} 可复核的不只是结论，还有过程}
+  {\zbsmall\color{zbGray}团队不是“做完就交”，而是把规则、样例、失败和分歧都沉淀成下一轮能用的资产。}\par\vspace{1.6mm}
+
+  \noindent
+  \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
+    {\zbtiny\color{zbInkSoft}\faIcon{book-open}\enspace \textbf{留痕}：阶段记录、决策记录、评审结论、失败作业都保留，可复盘“当时为什么这样定”。}\par\vspace{1.1mm}
+    {\zbtiny\color{zbInkSoft}\faIcon{user-check}\enspace \textbf{复核}：双人独立标注 + 分歧复盘 + 财务法务专业复核，口径对齐再开发。}\par\vspace{1.1mm}
+    {\zbtiny\color{zbInkSoft}\faIcon{database}\enspace \textbf{沉淀}：规则库、材料样例库、测试用例、培训手册——新人按这套材料就能上手。}\par\vspace{1.1mm}
+    {\zbtiny\color{zbInkSoft}\faIcon{redo}\enspace \textbf{复用}：同类项目直接复用规则与模板，只补新材料。}\par\vspace{1.4mm}
+    {\zbtiny\color{zbGray}\faIcon{quote-left}\enspace 三句话：业务定义在前、AI 不替人决定、真实 / 模拟 / 边界分开记。}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.47\linewidth}\vspace{0pt}
+    \begin{tikzpicture}[x=1cm,y=1cm]
+      \foreach \i/\n/\t in {1/14/阶段记录（每个阶段一份）,2/27/决策记录（含关键取舍）,3/265/程序自检测试通过,4/39/份文档 \zbdot{} 451 条引用校验} {
+        \node[anchor=west,inner sep=0,font=\zbnum\bfseries\zbsmall,text=zbBlue] at (0,{3.30-\i*0.62}) {\n};
+        \node[anchor=west,inner sep=0,font=\zbtiny,text=zbInkSoft] at (1.55,{3.30-\i*0.62}) {\t};
+      }
+    \end{tikzpicture}
+    \vspace{-1.6mm}
+    {\zbaccent{过程资产}}\par\vspace{0.8mm}
+    {\zbmicro\color{zbGrayLight}\faIcon{info-circle}\enspace 这些数字只证明工程质量与文档可追溯；业务结论仍由人确认，不当作业务验收。}
+  \end{minipage}
+\end{frame}
+
+% ---------------------------------------------------------------- 6.5 收束页
+\zbendframe{让核验成为可复用的团队能力}{智标 AI \zbdot{} 招标要求与材料证据核验助手 \zbdot{} 海纳云产业（海尔集团）\\ 2026 校园创客 AI 挑战赛 \zbdot{} 赛道二 \zbdot{} 汇报人：毕士征}
+
+\begin{frame}{一页纸总结与下一步}{SUMMARY \zbdot{} 我们做了什么、证明了什么、还差什么}
+  {\zbsmall\color{zbGray}感谢评委与业务导师。用一页把结论收住：已经能演示的、已经跑出来的、下一步要补的。}\par\vspace{1.8mm}
+
+  \noindent
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    {\zbiconbox[zbBlue]{clipboard-list}{我们做了什么}}\par\vspace{1.0mm}
+    {\zbtiny\color{zbInkSoft}三条 AI 工作流：读标拆要求、材料看懂、逐项核对；五态结论、缺口显式、版本追踪。}\par\vspace{0.8mm}
+    {\zbmicro\color{zbGray}AI 提议、规则校验、人做确认。}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    {\zbiconbox[zbTeal]{flask}{已经证明了什么}}\par\vspace{1.0mm}
+    {\zbtiny\color{zbInkSoft}一本标书 1553 块、13 分钟出 170 条待复核要求；47 份材料出 57 个核验单元；每条可回原文。}\par\vspace{0.8mm}
+    {\zbmicro\color{zbGray}真实运行，不是演示数据。}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
+    {\zbiconbox[zbGold]{calendar-check}{下一步做什么}}\par\vspace{1.0mm}
+    {\zbtiny\color{zbInkSoft}人工基线对照、1 个真实项目试点、补姓名与工时、演示录屏与环境备份。}\par\vspace{0.8mm}
+    {\zbmicro\color{zbGray}不承诺：完整闭环、准确率、提效比例、生产部署。}
+  \end{minipage}
+
+  \vspace{2.6mm}
+  \zbc[colback=zbMist,colframe=zbLine,top=2.0mm,bottom=2.0mm]{%
+    {\zbsmall\color{zbInk}\faIcon{quote-left}\enspace 投标前，先把要求核验清楚：\textbf{哪条满足了、哪条差材料、差什么，一页看清。}}
+  }
+  \vspace{2.2mm}
+  \begin{center}
+    {\zbsmall\color{zbGray}欢迎评委老师指出证据链中任何一处“说不通”的地方。}
+  \end{center}
+\end{frame}

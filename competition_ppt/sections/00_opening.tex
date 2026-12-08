@@ -37,11 +37,11 @@
       at ([xshift=1.18cm,yshift=4.98cm]current page.south west)
       {{\zbcnbold\fontsize{38}{42}\selectfont 智标}{\color{zbBlueLight}\fontsize{34}{42}\selectfont\enspace AI}};
     \node[anchor=base west,inner sep=0,text=white,font=\fontsize{12.8}{18}\selectfont]
-      at ([xshift=1.22cm,yshift=3.98cm]current page.south west) {让每一条招标要求，都有可追溯的证据};
+      at ([xshift=1.22cm,yshift=3.98cm]current page.south west) {投标前，先把要求核验清楚};
     \node[anchor=north west,inner sep=0,text=white,opacity=0.62,
       font=\fontsize{8.4}{12.6}\selectfont,text width=6.9cm]
       at ([xshift=1.22cm,yshift=3.60cm]current page.south west)
-      {面向售前投标的招标要求与材料证据核验助手：从原文到要求，从材料到证据，从判断到留痕。};
+      {面向售前投标的 AI 核验助手：读懂标书要求、看懂证明材料，给出可回查的核验结论，让售前把精力留给判断与写作。};
     \draw[zbBlue,line width=1.2pt]
       ([xshift=1.22cm,yshift=2.58cm]current page.south west) -- ++(1.9,0);
 
@@ -71,12 +71,12 @@
         ([xshift=9.92cm,yshift=6.40cm]current page.south west) -- ([xshift=14.72cm,yshift=6.40cm]current page.south west);
     \end{scope}
 
-    \zbcoverrow{5.55}{file-alt}{招标原文}{块级切分，保留页码与章节归属}
-    \zbcoverrow{4.65}{clipboard-list}{可执行要求}{主体 \zbdot{} 条件 \zbdot{} 时限 \zbdot{} 处理方式}
-    \zbcoverrow{3.75}{images}{材料证据}{图像＋OCR＋原文，逐页可回查}
-    \zbcoverrow{2.85}{shield-alt}{五态结论}{支持 \zbdot{} 部分 \zbdot{} 缺失 \zbdot{} 矛盾 \zbdot{} 待复核}
+    \zbcoverrow{5.55}{file-alt}{读懂标书}{几百页条款，逐条摘出来、定位到页}
+    \zbcoverrow{4.65}{clipboard-list}{列成清单}{资格 \zbdot{} 评分 \zbdot{} 否决项，标注要不要材料}
+    \zbcoverrow{3.75}{images}{看懂材料}{证书 \zbdot{} 合同 \zbdot{} 截图，OCR＋视觉识别}
+    \zbcoverrow{2.85}{shield-alt}{给出结论}{支持 \zbdot{} 部分 \zbdot{} 缺失 \zbdot{} 矛盾 \zbdot{} 待复核}
     \node[anchor=west,inner sep=0,text=white,opacity=0.42,font=\zbmicro]
-      at ([xshift=9.92cm,yshift=2.22cm]current page.south west) {AI 提议，规则校验，人来确认，系统留痕。};
+      at ([xshift=9.92cm,yshift=2.22cm]current page.south west) {AI 先核一遍，人只做确认与判断。};
 
     % 右下：海纳云标识占位
     \node[anchor=east,inner sep=0,text=white,opacity=0.9]
@@ -86,7 +86,7 @@
 
 % ------------------------------ 汇报路线 ------------------------------
 \begin{frame}{汇报路线}{AGENDA \zbdot{} 与赛道二的评分标尺对齐}
-  {\zbsmall\color{zbGray}六个章节回答六个问题：为什么做、怎么做、AI 在哪、证据是什么、谁来做、如何复用。}\par\vspace{-2.4mm}
+  {\zbsmall\color{zbGray}六个章节回答六个问题：难在哪、我们怎么做、AI 怎么落地、效果如何、现场能看到什么、谁在做。}\par\vspace{-2.4mm}
   \begin{center}
   \begin{tikzpicture}[x=1cm,y=1cm]
     % ---- 左：章节表 ----
@@ -95,12 +95,12 @@
     \node[anchor=west,inner sep=0,text=zbGray,font=\zbmicro] at (3.95,4.16) {本稿要回答的问题};
     \node[anchor=east,inner sep=0,text=zbGray,font=\zbmicro] at (8.35,4.16) {评分项};
     \foreach \i/\n/\t/\d/\r in {%
-      1/01/痛点与判断/售前“证据焦虑”从哪来/A·B,%
-      2/02/方案与创新/从文档问答到证据核验/A,%
-      3/03/技术与 AI/三条工作流的真实链路/C,%
-      4/04/验证与价值/实测、反例与前后对比/B·C,%
-      5/05/团队与过程/八类角色与复核机制/D,%
-      6/06/演示与收束/现场路径与适用边界/E} {
+      1/01/痛点与判断/投标前的核验为什么这么难/A·B,%
+      2/02/方案与创新/我们怎么用 AI 把核验做轻/A,%
+      3/03/技术与 AI/三条 AI 工作流怎么落地/C,%
+      4/04/验证与价值/实测耗时、效率与业务价值/B·C,%
+      5/05/演示与验收/拿最新项目现场走一遍/E,%
+      6/06/团队与过程/八个人如何协作交付/D} {
       \pgfmathsetmacro{\yy}{3.50-(\i-1)*0.62}
       \draw[zbLine!55,line width=0.35pt] (0,\yy-0.36) -- (8.35,\yy-0.36);
       \node[anchor=west,inner sep=0,text=zbBlue,font=\zbnum\bfseries\fontsize{13}{14}\selectfont] at (0,\yy) {\n};

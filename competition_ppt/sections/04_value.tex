@@ -1,115 +1,116 @@
 % =====================================================================
-%  04 验证与价值
+%  04 验证与价值（实测、效率、可核验性、业务价值）
 % =====================================================================
 
-\zbsectionframe{04}{验证与价值}{真实运行数据、失败样本与 c02 原型：证明跑到哪、还差什么。}{评分对应：B 业务价值 \zbdot{} D 过程质量}
+\zbsectionframe{04}{验证与价值}{真实跑过的规模与耗时、干出来的效率、以及“人因失误”怎么被系统兜住。}{评分对应：B 业务价值 \zbdot{} C 技术实现}
 
 % ---------------------------------------------------------------- 4.2
-\begin{frame}{真实跑出来的数，和它们的边界}{EVIDENCE \zbdot{} 哪些是实测，哪些只是程序边界}
-  {\zbsmall\color{zbGray}这一页只用有 run ID 或测试报告支撑的数字；相邻的老结果不混用，避免“看起来更大”。}\par\vspace{2.2mm}
+\begin{frame}{实测：一本标书 13 分钟跑完，出 170 条待复核清单}{MEASURED \zbdot{} 哪些是实跑数据，哪些还不能说}
+  {\zbsmall\color{zbGray}这一页只用有运行记录支撑的数字：同一份招标文件、同一条工作流，跑完、留痕、可回放。}\par\vspace{2.0mm}
 
   \noindent
   \begin{minipage}[t]{0.235\linewidth}\vspace{0pt}
-    \zbstat{3.3cm}{1553}{块}{整份招标文件解析单元}\par\vspace{1.4mm}
+    \zbstat{3.3cm}{1553}{块}{整本招标文件的解析单元}\par\vspace{1.2mm}
     {\zbmicro\color{zbGreen}\faIcon{check-circle}\enspace 真实运行}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.235\linewidth}\vspace{0pt}
-    \zbstat{3.3cm}{170}{条}{待复核要求，全部人工复核}\par\vspace{1.4mm}
+    \zbstat{3.3cm}{170}{条}{待复核要求，逐条带原文页}\par\vspace{1.2mm}
     {\zbmicro\color{zbGreen}\faIcon{check-circle}\enspace 真实运行}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.235\linewidth}\vspace{0pt}
-    \zbstat{3.3cm}{793.10}{秒}{21 批 \zbdot{} 2 并发 \zbdot{} 37 run}\par\vspace{1.4mm}
+    \zbstat{3.3cm}{793.10}{秒}{约 13 分钟，21 批 \zbdot{} 2 并发}\par\vspace{1.2mm}
     {\zbmicro\color{zbGreen}\faIcon{check-circle}\enspace 真实运行}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.235\linewidth}\vspace{0pt}
-    \zbstat{3.3cm}{57}{current}{47 原子 + 10 人工归组}\par\vspace{1.4mm}
+    \zbstat{3.3cm}{57}{单元}{47 份材料 \ensuremath{\rightarrow} 57 个核验单元}\par\vspace{1.2mm}
     {\zbmicro\color{zbGreen}\faIcon{check-circle}\enspace 真实运行}
   \end{minipage}
 
-  \vspace{4.0mm}
+  \vspace{3.6mm}
   \noindent
   \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
     {\zbaccent{这些数字能证明}}\par\vspace{0.9mm}
-    {\zbtiny\color{zbInkSoft}整文件真实处理跑通过；失败与未解析块被保留；每条结论都能回到 run 与页 / 块。}
+    {\zbtiny\color{zbInkSoft}整本标书能被完整处理；要求能被成规模摘出来并带页码；材料能被逐份识别成核验单元；每条结论都能回到运行记录与原文。}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.485\linewidth}\vspace{0pt}
-    {\zbaccent{这些数字不能证明}}\par\vspace{0.9mm}
-    {\zbtiny\color{zbInkSoft}准确率、完整覆盖率、人工提效比例；12 块 unresolved 与 complete=false 必须一起讲。}
+    {\zbaccent{这些数字还不能证明}}\par\vspace{0.9mm}
+    {\zbtiny\color{zbInkSoft}识别准确率、完整覆盖率、人工提效比例。12 块 OCR 未解析与 complete=false 必须一起讲，不能挑好看的数字说。}
   \end{minipage}
 
-  \vspace{2.8mm}
-  {\zbtiny\color{zbGray}\faIcon{flask}\enspace 程序边界：265 passed / 1 skipped（2026-12-06），只证明程序行为，不等于业务正确。}
+  \vspace{2.2mm}
+  {\zbtiny\color{zbGray}\faIcon{flask}\enspace 程序自检：265 项通过 / 1 项跳过——只证明程序行为正确，不等于业务判断正确。}
 \end{frame}
 
 % ---------------------------------------------------------------- 4.3
-\begin{frame}{反例与守卫：把“不知道”留在系统里}{QUALITY \zbdot{} 失败样本比成功样本更能说明可靠性}
-  {\zbsmall\color{zbGray}下面三类是真实遇到或真实失败的情况；系统选择“显式失败 / 待复核”，而不是给一个像样的答案。}\par\vspace{1.4mm}
+\begin{frame}{效率：把“按天算”的活，变成“按清单确认”}{EFFICIENCY \zbdot{} 人工经验 vs 系统能力的真实位置}
+  {\zbsmall\color{zbGray}系统不替人下结论，但把“翻、找、抄”这三件最耗时间的事接了过去，人只需要在清单上确认。}\par\vspace{1.4mm}
 
-  \noindent
-  \begin{minipage}[t]{0.505\linewidth}\vspace{0pt}
-    \zbcardplain[zbRust!40]{反例 1：空白信用查询页}{页面空白 / 未加载，OCR 无文字：不判“无记录”，保留待复核。}\par\vspace{1.2mm}
-    \zbcardplain[zbGold!40]{反例 2：过期证书}{字段识别到了，但有效期已过：给“矛盾”而非“支持”。}\par\vspace{1.2mm}
-    \zbcardplain[zbViolet!40]{反例 3：47 份一次性批处理}{5 次失败、全部 needs\_review：保留失败作业，改分组处理。}
-  \end{minipage}\hfill
-  \begin{minipage}[t]{0.465\linewidth}\vspace{0pt}
-    {\zbaccent{程序守卫（不是提示词）}}\par\vspace{1.2mm}
-    {\zbtiny\color{zbInkSoft}\faIcon{check}\enspace 来源逐字命中：引用必须能在原文找到；\par\vspace{0.9mm}
-    \faIcon{check}\enspace 块归属与页坐标：不能跨块拼证据；\par\vspace{0.9mm}
-    \faIcon{check}\enspace fragments\_v1 原子发布：一篇材料一次成功；\par\vspace{0.9mm}
-    \faIcon{check}\enspace 覆盖对账：未处理文件单列，不判缺失；\par\vspace{0.9mm}
-    \faIcon{check}\enspace 版本租约 + stale：旧任务不能覆盖新输入。}\par\vspace{2.2mm}
-    {\zbtiny\color{zbGray}\faIcon{quote-left}\enspace 这些守卫让“AI 说得像”无法绕过“程序查得到”。}
-  \end{minipage}
+  \begin{center}
+  {\zbsmall\renewcommand{\arraystretch}{1.02}
+  \begin{tabular}{@{}p{1.9cm}p{4.15cm}p{3.5cm}p{2.9cm}@{}}
+    \toprule
+    {\color{zbGray}\bfseries 环节} & {\color{zbGray}\bfseries 现在的人工做法} & {\color{zbBlue}\bfseries 系统接过去的部分} & {\color{zbBlue}\bfseries 人的角色}\\
+    \midrule
+    {\color{zbInk}读标} & 通读 200--400 页，手工摘要求（1--2 个工作日*） & 13 分钟出 170 条待复核清单 & 复核、修订、确认口径\\
+    {\color{zbInk}找材料} & 翻材料夹、对文件名、找关键页（约 1 天*） & 逐份识别，定位到页 / 区域 & 判断材料能不能用\\
+    {\color{zbInk}逐项核对} & 一条要求翻几份材料（2--3 天*） & 给状态建议、缺口与引用 & 只确认支持 / 待复核\\
+    {\color{zbInk}补材重检} & 每补一次材料，整体重核一遍 & 只重检受影响项，旧结论保留 & 确认新版本是否可用\\
+    \bottomrule
+  \end{tabular}}
+  \end{center}
+
+  \vspace{1.2mm}
+  {\zbmicro\color{zbGrayLight}\faIcon{info-circle}\enspace * 人工耗时为售前经验估算，不是正式测量；已排期做“人工 vs 系统”同题对照测试，届时用真实基线替换。}\par\vspace{1.2mm}
+  \zbcq[top=1.2mm,bottom=1.2mm]{效率不是“AI 比人快”，而是\textbf{人不用再干重复劳动}：翻找、抄写、对页码，交给系统。}
 \end{frame}
 
 % ---------------------------------------------------------------- 4.4
-\begin{frame}{c02 证据清单：原型能读到“实例级”}{BUSINESS VALUE \zbdot{} 从清单项到材料节点}
-  {\zbsmall\color{zbGray}以一份商务评分清单为例：只读原型完成清单投影、材料归类与实例级证据整理，不写库、不跑正式评分。}\par\vspace{1.8mm}
+\begin{frame}{准确性：不赌“AI 判得准”，保证“看得见、查得到”}{ACCURACY \zbdot{} 把不确定显式标出来，比给个漂亮结论更重要}
+  {\zbsmall\color{zbGray}高后果场景里，最危险的不是“判错”，是“判错了还看不出来”。系统用三条规矩兜住这件事。}\par\vspace{1.2mm}
 
   \noindent
   \begin{minipage}[t]{0.505\linewidth}\vspace{0pt}
-    \zbshot[0.92]{assets/screenshots/04_evidence_manifest.png}{证据清单（只读原型）：c02 近三年同类业绩的实例与材料}
+    {\zbtiny\color{zbInkSoft}\faIcon{check-circle}\enspace \textbf{每条结论要有出处}：引用必须能在原文逐字找到，对不上就失败。}\par\vspace{1.0mm}
+    {\zbtiny\color{zbInkSoft}\faIcon{check-circle}\enspace \textbf{不确定就标出来}：识别不清、材料冲突、空白页，一律“待复核”。}\par\vspace{1.0mm}
+    {\zbtiny\color{zbInkSoft}\faIcon{check-circle}\enspace \textbf{失败要留痕}：图片损坏、批次失败、未解析块，保留作业，不删不藏。}\par\vspace{1.4mm}
+    {\zbaccent{所以“准确性”分成两层}}\par\vspace{0.6mm}
+    {\zbtiny\color{zbInkSoft}\textbf{判断准确性}：由人确认——AI 只给建议，人做最终判断；\par\vspace{0.5mm}
+    \textbf{过程可核验性}：由系统保证——结论能打开原文、看到版本、追到确认人。}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.465\linewidth}\vspace{0pt}
-    \begin{tikzpicture}[x=1cm,y=1cm]
-      \foreach \i/\n/\t in {1/18/清单项（资格 13 + 商务 5）,2/31/投影要求,3/307/来源引用（200 可定位到页）,4/3/项目实例（近三年同类业绩）} {
-        \node[anchor=west,inner sep=0,font=\zbnum\bfseries\zbsmall,text=zbBlue] at (0,3.55-\i*0.60) {\n};
-        \node[anchor=west,inner sep=0,font=\zbtiny,text=zbInkSoft] at (1.45,3.55-\i*0.60) {\t};
-      }
-    \end{tikzpicture}
-    \vspace{-0.2mm}
-    \zbc[colback=zbIce,colframe=zbIce,top=1.6mm,bottom=1.6mm]{%
-      {\zbtiny\bfseries\color{zbBlue}按原文预计：3 个实例合计 5 / 6 分}\par\vspace{0.5mm}
-      {\zbmicro\color{zbInkSoft}3 实例 \ensuremath{\rightarrow} 22 材料节点 \ensuremath{\rightarrow} 60 原子事实；缺验收报告的实例单列。}\par\vspace{0.5mm}{\zbmicro\color{zbRust}只读原型的“预计”，不是正式评分。}
-    }
+    \zbc[colback=zbRust!4,colframe=zbRust!30,top=1.6mm,bottom=1.6mm]{%
+      {\zbtiny\bfseries\color{zbRust}三个真实反例}\par\vspace{1.2mm}
+      {\zbtiny\color{zbInkSoft}\faIcon{times-circle}\enspace \textbf{空白信用查询页}：不判“无记录”，保留待复核。}\par\vspace{1.0mm}
+      {\zbtiny\color{zbInkSoft}\faIcon{times-circle}\enspace \textbf{过期证书}：给“矛盾”，不给“支持”。}\par\vspace{1.0mm}
+      {\zbtiny\color{zbInkSoft}\faIcon{times-circle}\enspace \textbf{47 份一次批处理}：失败 5 次、全部待复核，改分组重跑。}
+    }\par\vspace{2.0mm}
+    {\zbtiny\color{zbGray}\faIcon{quote-left}\enspace 这三件事系统都选择“说不知道”，而不是给一个像样的答案。}
   \end{minipage}
 \end{frame}
 
-
 % ---------------------------------------------------------------- 4.5
-\begin{frame}{价值框架：省时间、降漏项、可交代}{VALUE \zbdot{} 方法已定义，结果待真实基线}
-  {\zbsmall\color{zbGray}我们不编“提效 80\%”这类数字。先把价值拆成可测指标，再做一次带人工基线的对比测试。}\par\vspace{2.4mm}
+\begin{frame}{价值：少出错、少依赖人、能复用}{VALUE \zbdot{} 对人因失误的兜底，对团队能力的沉淀}
+  {\zbsmall\color{zbGray}投标最怕的不是“不会写”，是“人盯不住”。系统把核验变成清单、证据和状态，把人从重复劳动里换出来。}\par\vspace{1.8mm}
 
   \noindent
   \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
-    \zbiconbox[zbBlue]{stopwatch}{效率：读标与核验耗时}\par\vspace{1.0mm}
-    {\zbtiny\color{zbInkSoft}同一份招标文件，从“人工通读 + 逐项查材料”到“系统给出待复核清单 + 人工只做确认”的总耗时。}\par\vspace{1.0mm}
-    {\zbtiny\color{zbGray}指标：首次可核验清单时间 / 单条处理时间}
+    \zbiconbox[zbBlue]{shield-alt}{少出错}\par\vspace{0.9mm}
+    {\zbtiny\color{zbInkSoft}漏项、错配、拿去“差不多”的材料，在页面上直接标出来；判不了的写“待复核”，不硬给结论。}\par\vspace{0.8mm}
+    {\zbmicro\color{zbGray}兜住的是人因失误，不是人的判断。}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
-    \zbiconbox[zbTeal]{tasks}{质量：漏项与回查成本}\par\vspace{1.0mm}
-    {\zbtiny\color{zbInkSoft}要求是否被漏、材料是否被误判、结论能否在 1 分钟内回到原文页；售前 1 标注、售前 2 独立复核。}\par\vspace{1.0mm}
-    {\zbtiny\color{zbGray}指标：漏项数 / 误判数 / 平均回查时间}
+    \zbiconbox[zbTeal]{user-check}{少依赖“老师傅”}\par\vspace{0.9mm}
+    {\zbtiny\color{zbInkSoft}核验逻辑沉淀成清单和规则，新人也能按同一份清单做；不再靠某一个人记得住。}\par\vspace{0.8mm}
+    {\zbmicro\color{zbGray}经验留在系统里，不随人走。}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.315\linewidth}\vspace{0pt}
-    \zbiconbox[zbGreen]{shield-alt}{风险：可解释与可追责}\par\vspace{1.0mm}
-    {\zbtiny\color{zbInkSoft}每条结论有证据、有版本、有确认人；对外能解释“为什么这样判”，对内能追溯“谁在何时改了什么”。}\par\vspace{1.0mm}
-    {\zbtiny\color{zbGray}指标：有证据结论占比 / 复核留痕完整率}
+    \zbiconbox[zbGreen]{redo}{能复用}\par\vspace{0.9mm}
+    {\zbtiny\color{zbInkSoft}同类项目下次再来：材料上传、要求复用，直接出核验结果；规则和材料库越用越厚。}\par\vspace{0.8mm}
+    {\zbmicro\color{zbGray}不用每次都从“读标书”开始。}
   \end{minipage}
 
-  \vspace{2.6mm}
-  \zbc[colback=zbMist,colframe=zbLine,top=2.2mm,bottom=2.2mm]{%
-    {\zbtiny\bfseries\color{zbInk}当前进展与下一步}\hspace{2mm}{\zbtiny\color{zbInkSoft}指标、材料与记录模板已就绪；人工基线与对照测试尚未执行。下一步：选 1 份公开招标文件 + 1 名售前，做“人工 vs 系统”同题对照。}}
-  \par\vspace{1.0mm}
-  {\zbmicro\color{zbGrayLight}\faIcon{info-circle}\enspace 框架页：不写未测结论，不引用未经授权的业务数据。}
+  \vspace{2.4mm}
+  \zbc[colback=zbMist,colframe=zbLine,top=2.0mm,bottom=2.0mm]{%
+    {\zbtiny\color{zbInkSoft}\faIcon{quote-left}\enspace 对售前团队的一句话：\textbf{投标前先有一份“体检报告”}——哪条要求满足了、哪条差材料、差什么，一页看清，再决定怎么投、怎么补。}
+  }
 \end{frame}
